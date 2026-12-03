@@ -125,6 +125,11 @@ key rules:
   sentence.
 - If someone asks for a text ("Write me a blog post …"), the answer points to
   creative mode instead of cobbling a blog post together from excerpts.
+- Advisory and case questions ("You are a consultant … what should I consider?") get
+  a structure: framing, concepts from the sources with `[n]`, transfer to the case,
+  3–5 guiding questions. The transfer carries no citation but is recognisable as such
+  ("For your case this means …"). Statements about the BetaCodex itself still need a
+  citation (idea ffd7eda8: answers to such questions were too thin).
 
 On top comes an **advisor voice**: the text file `app/prompts/beraterstimme.md`
 describes how the answer should sound (weighing, with visible perspectives and
@@ -250,6 +255,7 @@ welcome.
 | Setting | Value | Location |
 |---|---|---|
 | Model for answers, follow-up rewriting, revisions | `claude-haiku-4-5-20251001` | `app/llm.py: MODEL_NAME` |
+| Max. tokens per answer (conversation) | `3072` | `app/llm.py: ASK_MAX_TOKENS` |
 | Model for the first creative draft | `claude-sonnet-5` | `app/llm.py: CREATIVE_FIRST_DRAFT_MODEL` |
 | Model for summaries and key terms on import | `claude-haiku-4-5-20251001` | `app/summarization.py: MODEL_NAME` |
 | Embedding model (local) | `intfloat/multilingual-e5-base` | `app/embeddings.py: MODEL_NAME` |
@@ -273,7 +279,7 @@ welcome.
 
 This table is generated from the code. If prompts or settings change, `tests/test_how_it_works_doc.py` fails until the text above has been reviewed and `python scripts/how_it_works.py --write` has been run.
 
-<!-- fingerprint: e592a45d71e0 -->
+<!-- fingerprint: d109a1d0966f -->
 <!-- END generiert -->
 
 ## How this document stays current

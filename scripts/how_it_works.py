@@ -24,6 +24,7 @@ BEGIN, END = "<!-- BEGIN generiert: scripts/how_it_works.py -->", "<!-- END gene
 # (Wert, Fundstelle, Beschreibung DE, Beschreibung EN)
 PARAMS = [
     (llm.MODEL_NAME, "app/llm.py: MODEL_NAME", "Modell für Antworten, Folgefragen-Umformulierung, Überarbeitungen", "Model for answers, follow-up rewriting, revisions"),
+    (llm.ASK_MAX_TOKENS, "app/llm.py: ASK_MAX_TOKENS", "Max. Tokens pro Antwort (Konversation)", "Max. tokens per answer (conversation)"),
     (llm.CREATIVE_FIRST_DRAFT_MODEL, "app/llm.py: CREATIVE_FIRST_DRAFT_MODEL", "Modell für den ersten Kreativ-Entwurf", "Model for the first creative draft"),
     (summarization.MODEL_NAME, "app/summarization.py: MODEL_NAME", "Modell für Zusammenfassungen und Schlagworte beim Import", "Model for summaries and key terms on import"),
     (embeddings.MODEL_NAME, "app/embeddings.py: MODEL_NAME", "Embedding-Modell (lokal)", "Embedding model (local)"),
