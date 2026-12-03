@@ -8,6 +8,9 @@ from app import usage as usage_log
 from app import web_search_tool
 
 MODEL_NAME = "claude-haiku-4-5-20251001"
+# Idee ffd7eda8: Beratungsantworten (Gliederung + Leitfragen) brauchen mehr als 1536;
+# bezahlt werden nur tatsächlich erzeugte Tokens.
+ASK_MAX_TOKENS = 3072
 
 # Nutzerwunsch (2026-08-28): erkennt das Modell in der strikten
 # Konversationsansicht eine eigentliche Generierungsanfrage (siehe Regel in
@@ -398,7 +401,7 @@ def stream_answer_question(
     usage: dict | None = None,
     system_prompt: str | None = None,
     model: str = MODEL_NAME,
-    max_tokens: int = 1536,
+    max_tokens: int = ASK_MAX_TOKENS,
     info: dict | None = None,
 ):
     """Wie answer_question, liefert die Antwort aber als Generator einzelner
