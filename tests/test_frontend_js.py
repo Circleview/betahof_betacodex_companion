@@ -6260,3 +6260,27 @@ def test_ai_notice_below_input_and_linked_for_screen_readers(filename, form_patt
 @pytest.mark.parametrize("filename", ["datenschutz.html", "privacy.html"])
 def test_privacy_policy_names_ai_act(filename):
     assert "2024/1689" in (STATIC_DIR / filename).read_text()
+
+
+def _run_question_log_version(entry: dict):
+    """Idee 7a0fe1f7: appendVersion aus question-log.js per Node mit Mini-DOM."""
+    js_source = (STATIC_DIR / "question-log.js").read_text()
+    func = re.search(r"function appendVersion\(.*?\n\}", js_source, re.S)
+    assert func, "appendVersion fehlt."
+    assert "innerHTML" not in func.group(0)
+    script = f"""
+class El {{ constructor(tag) {{ this.tag = tag; this.children = []; this.className = ''; this.textContent = ''; }}
+  appendChild(c) {{ this.children.push(c); return c; }} }}
+global.document = {{ createElement: (t) => new El(t) }};
+{func.group(0)}
+const time = new El('span');
+appendVersion(time, {json.dumps(entry)});
+console.log(JSON.stringify(time.children.map((c) => ({{ cls: c.className, text: c.textContent }}))));
+"""
+    return _run_node(script)
+
+
+def test_question_log_shows_version_tag_only_when_entry_has_one():
+    assert _run_question_log_version({"version": "v0.101.0"}) == [{"cls": "question-log-version", "text": "v0.101.0"}]
+    assert _run_question_log_version({"version": None}) == []
+    assert _run_question_log_version({}) == []

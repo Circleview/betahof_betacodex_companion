@@ -1,5 +1,5 @@
 """Speichert anonymisiert Ereignisse aus Konversation und Kreativ-Modus
-(kein Bezug zu Nutzerkonto oder IP, nur Text + Zeitstempel):
+(kein Bezug zu Nutzerkonto oder IP, nur Text + Zeitstempel + Version der Instanz, Idee 7a0fe1f7):
 - "first_question" (Backlog #97): die erste Frage jeder Konversation -
   Grundlage für eine Trend-/Lücken-Analyse.
 - "follow_up" (Idee 56580b6e): jede weitere Frage derselben Konversation.
@@ -22,6 +22,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from app import jsonstore
+from app.version import APP_VERSION
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 QUESTION_LOG_FILE = BASE_DIR / "data" / "question_log.json"
@@ -77,7 +78,10 @@ def _append(entry: dict) -> str | None:
         if entries is None:
             return None
         entry_id = uuid.uuid4().hex
-        entries.append({**entry, "id": entry_id, "timestamp": datetime.now(timezone.utc).isoformat()})
+        # Idee 7a0fe1f7: Version je Eintrag, um Antwortqualität über Versionen zu vergleichen.
+        entries.append(
+            {"version": APP_VERSION, **entry, "id": entry_id, "timestamp": datetime.now(timezone.utc).isoformat()}
+        )
         return entry_id if _try_save(entries) else None
 
 

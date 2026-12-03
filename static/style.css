@@ -2838,6 +2838,11 @@ button.send-button {
   color: var(--color-text-muted);
 }
 
+.question-log-version {
+  margin-left: 0.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
 .question-log-text {
   margin: 0.2rem 0 0;
   color: var(--color-text);

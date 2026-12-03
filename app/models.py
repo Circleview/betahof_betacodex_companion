@@ -168,6 +168,8 @@ class QuestionLogEntryOut(BaseModel):
     mode: str | None = None
     # True bei einer Abschnitts-Überarbeitung im Kreativ-Modus (2026-09-24).
     section: bool | None = None
+    # Idee 7a0fe1f7: Version der Instanz beim Anlegen; fehlt bei Altbestand.
+    version: str | None = None
     # Die Antwort wird auf der Fragen-Log-Seite erst beim Aufklappen einzeln
     # nachgeladen (GET /api/question-log?include_answers=false liefert sie
     # nicht mit) - has_answer zeigt trotzdem an, ob es eine gibt.

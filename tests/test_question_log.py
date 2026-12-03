@@ -276,3 +276,41 @@ def test_log_file_is_written_compact(tmp_path, monkeypatch):
 
     raw = question_log.QUESTION_LOG_FILE.read_text()
     assert "\n" not in raw and json.loads(raw)[0]["text"] == "Frage"
+
+
+def test_every_new_entry_stores_the_app_version(tmp_path, monkeypatch):
+    # Idee 7a0fe1f7: Antwortqualität über Versionen vergleichen.
+    _isolate(tmp_path, monkeypatch)
+    monkeypatch.setattr(question_log, "APP_VERSION", "v9.9.9")
+
+    question_log.log_question("Frage", CID)
+    question_log.log_creative("Anweisung", "Text", section=False)
+    question_log.log_mcp("MCP", "Antwort")
+    question_log.log_feedback("Ohne Treffer", "Antwort", "good")
+
+    entries = question_log.list_entries()
+    assert len(entries) == 4
+    assert [e["version"] for e in entries] == ["v9.9.9"] * 4
+
+
+def test_feedback_keeps_the_version_of_the_question(tmp_path, monkeypatch):
+    _isolate(tmp_path, monkeypatch)
+    monkeypatch.setattr(question_log, "APP_VERSION", "v1.0.0")
+    entry_id = question_log.log_question("Frage", CID)
+    question_log.set_answer(entry_id, "Antwort")
+
+    monkeypatch.setattr(question_log, "APP_VERSION", "v2.0.0")
+    question_log.log_feedback("Frage", "Antwort", "bad", conversation_id=CID)
+
+    [entry] = question_log.list_entries()
+    assert entry["feedback"] == "bad" and entry["version"] == "v1.0.0"
+
+
+def test_old_entries_without_version_stay_readable(tmp_path, monkeypatch):
+    _isolate(tmp_path, monkeypatch)
+    question_log.QUESTION_LOG_FILE.write_text(
+        json.dumps([{"id": "alt", "event_types": ["first_question"], "text": "Alt", "timestamp": "2026-01-01T00:00:00+00:00"}])
+    )
+
+    [entry] = question_log.list_entries()
+    assert "version" not in entry
