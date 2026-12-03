@@ -7,7 +7,6 @@ import logging
 import os
 import queue
 import re
-import subprocess
 import sys
 import tempfile
 import threading
@@ -164,24 +163,7 @@ AUDIO_UPLOAD_STAGING_DIR = DATA_DIR / "audio_uploads"
 
 DATA_DIR.mkdir(exist_ok=True)
 
-
-def _get_version() -> str:
-    try:
-        return (
-            subprocess.check_output(
-                ["git", "describe", "--tags", "--abbrev=0"],
-                cwd=BASE_DIR,
-                stderr=subprocess.DEVNULL,
-                timeout=2,
-            )
-            .decode()
-            .strip()
-        )
-    except Exception:
-        return "dev"
-
-
-APP_VERSION = _get_version()
+from app.version import APP_VERSION  # noqa: E402
 
 
 # Fix (2026-08-23, realer Datenverlust auf Dev): alle Hintergrund-Threads

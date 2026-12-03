@@ -521,7 +521,7 @@ Turnstile (`app/captcha.py`) abgesichert, dazu eine pfadabhängige
 Content-Security-Policy (eigene, schlankere Variante für das eingebettete
 `/embed.html`). Änderungen an Quellen werden diff-basiert in einem
 Audit-Log protokolliert (`app/audit.py`, mit Revert-Endpunkt), Fragen und Antworten je Konversation ohne IP-Adresse oder Konto in einem
-separaten Log (`app/question_log.py`) – das Audit-Log für
+separaten Log (`app/question_log.py`, jeder Eintrag mit der Version der Instanz, um Antwortqualität über Versionen zu vergleichen; Feedback ohne passenden Eintrag trägt die Version zum Zeitpunkt des Feedbacks) – das Audit-Log für
 Quellen-Pfleger:innen/System-Admins, das Fragen-Log nur für System-Admins
 einsehbar. Rechenintensive Hintergrund-Jobs
 (Audio-Transkription) laufen über einen begrenzten Worker-Pool

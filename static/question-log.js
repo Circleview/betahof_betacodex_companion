@@ -144,6 +144,15 @@ function buildMoreButton(entry, textEl) {
   return btn;
 }
 
+// Idee 7a0fe1f7: Version der Instanz neben der Uhrzeit (fehlt bei Altbestand).
+function appendVersion(time, entry) {
+  if (!entry.version) return;
+  const tag = document.createElement('span');
+  tag.className = 'question-log-version';
+  tag.textContent = entry.version;
+  time.appendChild(tag);
+}
+
 // Fragetext (Link) + ggf. "Mehr"-Knopf. Der Knopf erscheint nur, wenn der
 // gekürzte Text wirklich überläuft (gebündelte Messung, siehe runClampChecks).
 function appendQuestionText(li, entry) {
@@ -240,6 +249,7 @@ function buildEntryElement(entry, k, n, blockStart) {
     ? `${entryDate.toLocaleDateString(getLang() === 'de' ? 'de-DE' : 'en-US', { day: '2-digit', month: '2-digit' })} `
     : '';
   time.textContent = dateHint + formatTime(entryDate);
+  appendVersion(time, entry);
   li.appendChild(time);
   if (entry.conversation_id) li.appendChild(buildChatChip(entry.conversation_id, k, n));
 
