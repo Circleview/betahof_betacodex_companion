@@ -460,6 +460,9 @@ Fragen stellen (den Chat nutzen).
    `PYTHONPATH=. python tools/retrieval_eval.py`.
    Quellen und Autor:innen je Frage (ohne Modellaufruf, vor einem Tag
    mit einer Kopie der Produktionsdaten): `--quellen fragen.txt`.
+   Antwortlänge und -struktur bei Beratungsfragen (kostenpflichtig, gegen
+   den Dev-Server, `ENVIRONMENT=development`): `PYTHONPATH=. python
+   tools/beratung_messung.py --varianten basis,sonnet --laeufe 2`.
 4. Die relevantesten Chunks (roher Text, keine Zusammenfassung) werden
    zusammen mit der Frage an das Sprachmodell geschickt, mit der
    Anweisung: Nur auf Basis dieser Textstellen antworten und sie zitieren.
