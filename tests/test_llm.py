@@ -809,13 +809,13 @@ def test_rewrite_and_creative_prompts_have_no_voice():
             assert "Die Regeln oben gehen immer vor." not in text
 
 
-def test_default_call_uses_haiku_and_1536_tokens():
+def test_default_call_uses_haiku_and_3072_tokens():
     client = _fake_client("x")
     with patch.object(llm, "_get_client", return_value=client):
         llm.answer_question("Frage?", [])
     kwargs = client.messages.stream.call_args.kwargs
     assert kwargs["model"] == "claude-haiku-4-5-20251001"
-    assert kwargs["max_tokens"] == 1536
+    assert kwargs["max_tokens"] == 3072
 
 
 def test_call_overrides_system_model_and_max_tokens_and_bills_that_model():

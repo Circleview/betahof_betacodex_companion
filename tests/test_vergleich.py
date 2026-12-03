@@ -108,7 +108,7 @@ def test_each_column_gets_its_own_history_and_search_uses_left_one(env):
 def test_sonnet_only_when_requested_with_own_model_and_tokens(env):
     post(env)
     assert {s["model"] for s in env["calls"]["stream"]} == {llm.MODEL_NAME}
-    assert {s["max_tokens"] for s in env["calls"]["stream"]} == {1536}
+    assert {s["max_tokens"] for s in env["calls"]["stream"]} == {3072}
     env["calls"]["stream"].clear()
     cols = post(env, variants=["basis", "stimme", "sonnet"]).json()["columns"]
     assert set(cols) == {"basis", "stimme", "sonnet"}
