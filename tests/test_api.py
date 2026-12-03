@@ -2189,6 +2189,28 @@ def test_get_question_log_returns_entries_for_admin_with_conversation_id(admin_c
     assert by_text["Altbestand-artig"]["conversation_id"] is None
 
 
+def test_ask_logs_the_app_version(client, monkeypatch):
+    # Idee 7a0fe1f7
+    monkeypatch.setattr(main_module, "IS_DEV_ENVIRONMENT", False)
+    monkeypatch.setattr(question_log, "APP_VERSION", "v9.9.9")
+
+    client.post("/api/ask", json={"question": "Mit Version", "is_first_message": True})
+
+    assert question_log.list_entries()[0]["version"] == "v9.9.9"
+
+
+def test_get_question_log_returns_version_and_null_for_old_entries(admin_client, monkeypatch):
+    monkeypatch.setattr(question_log, "APP_VERSION", "v9.9.9")
+    question_log.log_question("Neu", CID)
+    entries = question_log.list_entries()
+    question_log._save(entries + [{"id": "alt", "event_types": ["first_question"], "text": "Alt", "timestamp": "2026-01-01T00:00:00+00:00"}])
+
+    by_text = {e["text"]: e for e in admin_client.get("/api/question-log?include_answers=false").json()}
+    assert by_text["Neu"]["version"] == "v9.9.9"
+    assert by_text["Alt"]["version"] is None
+    assert admin_client.get(f"/api/question-log/{entries[0]['id']}").json()["version"] == "v9.9.9"
+
+
 def test_get_question_log_can_omit_answers_and_flag_which_entries_have_one(admin_client):
     entry_id = question_log.log_question("Mit Antwort?", CID)
     question_log.set_answer(entry_id, "Ja, hier.")
