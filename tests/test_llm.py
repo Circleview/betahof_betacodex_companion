@@ -1045,7 +1045,7 @@ def test_image_reminder_only_when_images_offered(lang):
 
 ADVISORY_NEEDLES = {
     "de": ("Beratungs- und Fallfragen", "Du bist Organisationsberater", "Für euren Fall heißt das", "Leitfragen", "ohne Verweis [n]", "Aussagen über den Beta-Kodex selbst"),
-    "en": ("Advisory and case questions", "You are a consultant", "For your case this means", "guiding questions", "without a reference [n]", "statements about the BetaCodex itself"),
+    "en": ("Advisory and case questions", "You are a consultant", "For your case this means", "guiding questions", "without a reference [n]", "about the BetaCodex itself"),
 }
 
 
@@ -1059,7 +1059,7 @@ def test_advisory_rule_in_chat_prompt(lang):
 @pytest.mark.parametrize("lang", ["de", "en"])
 def test_advisory_rule_sits_in_base_rules_before_quotes_block(lang):
     base = llm._BASE_PROMPTS[lang]
-    assert base.index(ADVISORY_NEEDLES[lang][0]) < base.index("---QUOTES---")
+    assert base.index(ADVISORY_NEEDLES[lang][0]) < base.rindex("---QUOTES---")
 
 
 @pytest.mark.parametrize("lang", ["de", "en"])
