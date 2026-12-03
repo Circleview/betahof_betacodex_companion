@@ -310,7 +310,7 @@ def test_max_tokens_stop_warns_and_answer_continues(caplog):
     with patch.object(llm, "_get_client", return_value=client), caplog.at_level(logging.WARNING):
         out = list(llm.stream_answer_question("Frage?", [_chunk("a")]))
     assert out == ["Teil ", "zwei"]
-    assert client.messages.stream.call_args.kwargs["max_tokens"] == 1536
+    assert client.messages.stream.call_args.kwargs["max_tokens"] == 3072
     assert any("max_tokens" in r.getMessage() for r in caplog.records)
 
 

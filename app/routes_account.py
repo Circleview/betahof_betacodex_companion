@@ -159,8 +159,8 @@ DEV_VERGLEICH_FILES = {
 }
 # Variante -> (Modell, max_tokens, mit Stimme?). Sonnet: 4096 wegen Thinking.
 DEV_VERGLEICH_VARIANTS = {
-    "basis": (llm.MODEL_NAME, 1536, False),
-    "stimme": (llm.MODEL_NAME, 1536, True),
+    "basis": (llm.MODEL_NAME, llm.ASK_MAX_TOKENS, False),
+    "stimme": (llm.MODEL_NAME, llm.ASK_MAX_TOKENS, True),
     "sonnet": ("claude-sonnet-5", 4096, True),
 }
 

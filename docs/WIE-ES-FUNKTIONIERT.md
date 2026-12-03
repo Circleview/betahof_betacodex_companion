@@ -131,6 +131,11 @@ Die wichtigsten Regeln:
   Absage-Satz.
 - Bittet jemand um einen Text („Schreib mir einen Blogpost …“), verweist die
   Antwort auf den Kreativ-Modus, statt aus Ausschnitten einen Blogpost zu basteln.
+- Beratungs- und Fallfragen („Du bist Berater … was ist zu beachten?“) bekommen eine
+  Gliederung: Einordnung, Konzepte aus den Quellen mit `[n]`, Übertragung auf den Fall,
+  3–5 Leitfragen. Die Übertragung steht ohne Verweis, ist aber im Text als solche
+  erkennbar („Für euren Fall heißt das …“). Aussagen über den Beta-Kodex selbst brauchen
+  weiter einen Verweis (Idee ffd7eda8: Antworten auf solche Fragen waren zu knapp).
 
 Dazu kommt eine **Beraterstimme**: Die Textdatei `app/prompts/beraterstimme.md`
 beschreibt, wie die Antwort klingen soll (abwägend, mit erkennbaren Perspektiven und
@@ -264,6 +269,7 @@ sind willkommen.
 | Stellschraube | Wert | Fundstelle |
 |---|---|---|
 | Modell für Antworten, Folgefragen-Umformulierung, Überarbeitungen | `claude-haiku-4-5-20251001` | `app/llm.py: MODEL_NAME` |
+| Max. Tokens pro Antwort (Konversation) | `3072` | `app/llm.py: ASK_MAX_TOKENS` |
 | Modell für den ersten Kreativ-Entwurf | `claude-sonnet-5` | `app/llm.py: CREATIVE_FIRST_DRAFT_MODEL` |
 | Modell für Zusammenfassungen und Schlagworte beim Import | `claude-haiku-4-5-20251001` | `app/summarization.py: MODEL_NAME` |
 | Embedding-Modell (lokal) | `intfloat/multilingual-e5-base` | `app/embeddings.py: MODEL_NAME` |
@@ -287,7 +293,7 @@ sind willkommen.
 
 Diese Tabelle wird aus dem Code erzeugt. Ändern sich Prompts oder Parameter, schlägt `tests/test_how_it_works_doc.py` fehl, bis der Text oben geprüft und `python scripts/how_it_works.py --write` gelaufen ist.
 
-<!-- fingerprint: e592a45d71e0 -->
+<!-- fingerprint: d109a1d0966f -->
 <!-- END generiert -->
 
 ## Wie dieses Dokument aktuell bleibt

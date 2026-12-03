@@ -809,13 +809,13 @@ def test_rewrite_and_creative_prompts_have_no_voice():
             assert "Die Regeln oben gehen immer vor." not in text
 
 
-def test_default_call_uses_haiku_and_1536_tokens():
+def test_default_call_uses_haiku_and_3072_tokens():
     client = _fake_client("x")
     with patch.object(llm, "_get_client", return_value=client):
         llm.answer_question("Frage?", [])
     kwargs = client.messages.stream.call_args.kwargs
     assert kwargs["model"] == "claude-haiku-4-5-20251001"
-    assert kwargs["max_tokens"] == 1536
+    assert kwargs["max_tokens"] == 3072
 
 
 def test_call_overrides_system_model_and_max_tokens_and_bills_that_model():
@@ -1041,3 +1041,31 @@ def test_image_reminder_only_when_images_offered(lang):
         with patch.object(llm, "_get_client", return_value=client):
             "".join(llm.stream_answer_question("Frage?", chunks, lang=lang))
         assert (llm._IMAGE_REMINDERS[lang] in _last_user_message(client)) is expected
+
+
+ADVISORY_NEEDLES = {
+    "de": ("Beratungs- und Fallfragen", "Du bist Organisationsberater", "Für euren Fall heißt das", "Leitfragen", "ohne Verweis [n]", "Aussagen über den Beta-Kodex selbst"),
+    "en": ("Advisory and case questions", "You are a consultant", "For your case this means", "guiding questions", "without a reference [n]", "about the BetaCodex itself"),
+}
+
+
+@pytest.mark.parametrize("lang", ["de", "en"])
+def test_advisory_rule_in_chat_prompt(lang):
+    prompt = llm.SYSTEM_PROMPTS[lang]
+    for needle in ADVISORY_NEEDLES[lang]:
+        assert needle in prompt
+
+
+@pytest.mark.parametrize("lang", ["de", "en"])
+def test_advisory_rule_sits_in_base_rules_before_quotes_block(lang):
+    base = llm._BASE_PROMPTS[lang]
+    assert base.index(ADVISORY_NEEDLES[lang][0]) < base.rindex("---QUOTES---")
+
+
+@pytest.mark.parametrize("lang", ["de", "en"])
+def test_advisory_rule_is_not_creative_case_and_keeps_no_filler(lang):
+    base = llm._BASE_PROMPTS[lang]
+    rule = base[base.index(ADVISORY_NEEDLES[lang][0]):]
+    rule = rule.split("\n- ", 1)[0]
+    assert llm.CREATIVE_LINK_PLACEHOLDER not in rule
+    assert ("keine Längengrenze" if lang == "de" else "not a length limit") in rule

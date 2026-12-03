@@ -755,7 +755,7 @@ ASK_REWRITE_HISTORY_TURNS = 3
 # Nutzerwunsch (2026-08-26): Kreativ-Modus (siehe app/llm.py:
 # stream_creative_response) - eigene, deutlich engere Rate-Grenze als
 # /api/ask (Standard 10/60s). Ein Erstentwurf läuft auf claude-sonnet-5
-# (rund 5x Haikus Preis pro Token) mit einem 8x höheren max_tokens-Limit
+# (Sonnet 2/10 USD je Mio. Token, Haiku 1/5, siehe app/usage.py) mit einem 2,7x höheren max_tokens-Limit
 # als /api/ask PLUS bis zu 3 Websuchen (jede erhöht die Eingabe-Tokenzahl
 # real spürbar); selbst eine günstige Haiku-Überarbeitung schickt bei
 # jedem einzelnen Aufruf das KOMPLETTE Dokument erneut mit (Ganzdokument-
