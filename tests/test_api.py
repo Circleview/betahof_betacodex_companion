@@ -2453,6 +2453,7 @@ def test_ask_does_not_log_no_answer_event_in_dev_environment(client, monkeypatch
 
 def test_answer_feedback_logs_entry_with_question_answer_and_value(client, monkeypatch):
     monkeypatch.setattr(main_module, "IS_DEV_ENVIRONMENT", False)
+    monkeypatch.setattr(question_log, "APP_VERSION", "v9.9.9")
 
     response = client.post(
         "/api/answer-feedback",
@@ -2469,6 +2470,7 @@ def test_answer_feedback_logs_entry_with_question_answer_and_value(client, monke
         "answer": "Antworttext [1].",
         "feedback": "good",
         "timestamp": entries[0]["timestamp"],
+        "version": "v9.9.9",
     }
 
 
