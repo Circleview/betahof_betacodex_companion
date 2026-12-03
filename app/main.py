@@ -26,6 +26,7 @@ from starlette.routing import Route
 
 load_dotenv()
 
+from app.version import APP_VERSION  # noqa: E402,F401
 from app import (
     audit,
     auth,
@@ -162,9 +163,6 @@ IMAGE_STAGING_DIR = DATA_DIR / "image_staging"
 AUDIO_UPLOAD_STAGING_DIR = DATA_DIR / "audio_uploads"
 
 DATA_DIR.mkdir(exist_ok=True)
-
-from app.version import APP_VERSION  # noqa: E402
-
 
 # Fix (2026-08-23, realer Datenverlust auf Dev): alle Hintergrund-Threads
 # (Audio-Transkription, URL-Gesundheits-Check, Web-Allowlist-Crawl,

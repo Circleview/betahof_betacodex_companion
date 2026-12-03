@@ -1,5 +1,5 @@
 """Speichert anonymisiert Ereignisse aus Konversation und Kreativ-Modus
-(kein Bezug zu Nutzerkonto oder IP, nur Text + Zeitstempel):
+(kein Bezug zu Nutzerkonto oder IP, nur Text + Zeitstempel + Version der Instanz, Idee 7a0fe1f7):
 - "first_question" (Backlog #97): die erste Frage jeder Konversation -
   Grundlage für eine Trend-/Lücken-Analyse.
 - "follow_up" (Idee 56580b6e): jede weitere Frage derselben Konversation.
