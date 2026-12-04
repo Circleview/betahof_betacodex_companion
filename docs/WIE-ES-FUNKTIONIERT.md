@@ -102,6 +102,21 @@ seltene Eigennamen und Fachbegriffe. Bei „Was ist {Schlagwort}?“ enthielt nu
 Doppelmanagement, NUMMI, John Seddon). Mit der Hybrid-Suche waren es 100 % der
 Stichprobe. Gemessen wird ohne Modellkosten mit `tools/retrieval_eval.py`.
 
+### Welche Quellen in der Ansicht erscheinen
+
+Die Suche liefert 5 Ausschnitte. Das Modell bekommt sie nummeriert als [1] bis [5]
+und zitiert daraus. In der Konversationsansicht stehen nur die Quellen, die die
+Antwort tatsächlich mit [n] zitiert, je Quelle ein Eintrag, auch wenn zwei
+Ausschnitte derselben Quelle zitiert werden (`static/question.js`,
+`attachAnswerSources`). Gefundene, aber nicht zitierte Quellen erscheinen höchstens
+mit ihrem Bild in der Bildleiste.
+
+Die Markierung im aufgeklappten Ausschnitt kommt bevorzugt aus dem wörtlichen
+Zitat, das das Modell mitliefert. Findet sich das Zitat nicht im Text, wird der Satz
+markiert, der der jeweiligen Aussage der Antwort am nächsten kommt (lokales
+Embedding, keine Modellkosten). Der MCP-Zugang (`ask_question`) nutzt dieselbe
+Suche. Der Kreativ-Modus sucht getrennt davon (siehe Abschnitt 4).
+
 ### Die Anweisungen
 
 Die System-Prompts stehen in `app/llm_prompts.py` (`_BASE_PROMPTS`, Deutsch und Englisch).

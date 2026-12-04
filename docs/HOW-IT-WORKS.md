@@ -96,6 +96,20 @@ any excerpt containing the term at all (82 key terms, including
 "Doppelmanagement", NUMMI, John Seddon). With hybrid search it was 100 % of the
 sample. We measure this without model costs using `tools/retrieval_eval.py`.
 
+### Which sources appear in the view
+
+Search returns 5 excerpts. The model receives them numbered [1] to [5] and cites
+from them. The conversation view lists only the sources the answer actually cites
+with [n], one entry per source, even if two excerpts of the same source are cited
+(`static/question.js`, `attachAnswerSources`). Sources that were found but not cited
+appear at most with their image in the image strip.
+
+The highlight in the expanded excerpt preferably comes from the verbatim quote the
+model supplies. If that quote cannot be found in the text, the sentence closest to
+the respective statement in the answer is highlighted (local embedding, no model
+costs). The MCP access (`ask_question`) uses the same search. Creative mode searches
+separately (see section 4).
+
 ### Instructions
 
 The system prompts are in `app/llm_prompts.py` (`_BASE_PROMPTS`, German and English). The
