@@ -6,7 +6,7 @@ All curated sources, sorted by the (first) author's last name. Full texts are de
 
 License: [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), attribution “BetaCodex Chat (https://companion.betahof.com)” – see [LICENSE.md](LICENSE.md). Machine-readable: [sources.json](sources.json).
 
-Number of sources: 421
+Number of sources: 424
 
 ### Ackoff, Russell – Systems explained
 
@@ -1394,6 +1394,14 @@ Date: 2018-01-01 · Link: <https://www.researchgate.net/publication/323019564_By
 
 > Marketing emerged paradoxically as a separate function precisely when Frederick W. Taylor's management model replaced market orientation with internal control. During the Industrial Age, this Taylorist functional division was effective for stable mass markets. However, with the transition to the Knowledge Age from the 1970s onward, markets became increasingly dynamic and complex. Genuine market orientation has since failed in centrally controlled structures. The text argues for structural reintegration of marketing through decentralized leadership and radical decentralization of decision-making. Exemplary companies like Toyota demonstrate successful team-based alternatives. Organizations possess three structures—formal, informal, and functional—which explains why org charts are inadequate. Only through systems thinking and peripheralization can the marketing dilemma be resolved.
 
+### Pflaeging, Niels; Silke Hermann – Bye-bye Marketingabteilung!
+
+Date: 2017-12-05
+
+**Summary (AI-generated):**
+
+> The article argues that traditional marketing departments are not market-oriented but inward-focused. Paradoxically, this situation emerged with Taylor's management model during the Industrial Age, which eliminated complexity from value creation. Since the 1970s, complexity has returned through dynamic markets. Yet marketing departments position themselves as strategic-controlling functions rather than engaging with customers operationally. To achieve genuine market orientation, organizations must shift from centralized control to decentralized leadership and radically decentralize decision-making authority. The key lies in reintegrating the marketing function into operational value creation instead of further specializing it as a separate department.
+
 ### Pflaeging, Niels – Bye-Bye MbO! From fixed to relative performance
 
 Date: 2014-12-02 · Link: <https://www.linkedin.com/pulse/20141202203731-181606-bye-bye-mbo-from-fixed-to-relative-performance-contracts/>
@@ -1650,6 +1658,14 @@ Date: 2024-05-30 · Link: <https://www.linkedin.com/pulse/its-independence-day-o
 
 > The text describes the development of the BetaCodex, an organizational model for decentralized and self-organizing structures. Author Niels Pflaeging and colleague Silke Hermann developed three social technologies between 2018 and 2021—OpenSpace Beta, Cell Structure Design, and Relative Targets—that enable organizations to undertake transformations independently. The example of AWO Mönchengladbach demonstrates that successful Beta transformation is possible without external consulting, even in regulated industries and large corporate groups. The text argues that this capacity for self-directed transformation validates the BetaCodex concept and should encourage organizations to pursue bolder transformation paths, with or without external support.
 
+### Pflaeging, Niels – Komplexidee: Die Macht der Sprache
+
+Date: 2016-05-17 · Link: <https://www.linkedin.com/pulse/komplexidee-die-macht-der-sprache-niels-pflaeging/>
+
+**Summary (AI-generated):**
+
+> Self-organization and decentralized decision-making are scientifically well-understood but rarely practiced in management. The problem is not fear or lack of will, but speechlessness. Managers need new language to create complexity-robust organizations – a "language of light" that adequately describes phenomena of complexity and self-organization. Conversely, organizational language of the "dark side" – characterized by vague catchphrases, disempowering vocabulary, oxymorons, and control metaphors – must be overcome, as it cannot describe decentralized cell structures and Beta organizations with distributed leadership. Silke Hermann and Niels Pflaeging have compiled a comprehensive collection of these conceptual frameworks to support organizational transformation at any scale.
+
 ### Pflaeging, Niels – Konsultativer Einzelentscheid: Prozess und Praxis
 
 Date: 2014-08-01 · Link: <https://www.researchgate.net/publication/314285508_Organisation_fur_Komplexitat_Wie_Arbeit_wieder_lebendig_wird_-_und_Hochstleistung_entsteht>
@@ -1865,6 +1881,14 @@ Date: 2009-01-01 · Link: <https://betacodex.org/fileadmin/research/BetaCodex-10
 **Summary (AI-generated):**
 
 > The paper critiques traditional performance systems as fundamentally flawed. They rely on fixed performance contracts, centralized control, and a pessimistic view of human nature (Theory X) that portrays people as unmotivated and incapable of self-organization. The text shows that plan-based management fails under complex conditions: plans quickly become obsolete, processes are time-consuming, and they encourage counterproductive behavior. Instead, the BetaCodex model proposes relative, continuous performance contracts based on Theory Y assumptions about humans as motivated, creative, and self-directed beings. The focus shifts to preparation instead of planning, trust instead of control, and dynamic coordination between teams—similar to high-performing organizations like Formula 1 racing teams.
+
+### Pflaeging, Niels; Silke Hermann – Poster Macht der Sprache von Red42
+
+Date: 2018-05-16
+
+**Summary (AI-generated):**
+
+> The text presents two contrasting organizational languages: the "Dark Side" uses catch phrases, contradictions, oversimplifications, and blame assignment with metaphors of control, machinery, and autocracy. It describes commonly used management vocabulary such as hierarchy, control, and performance incentives. The "Light Side," conversely, draws on the language of self-organization, decentralization, and dialogue. It creates space for agreements, makes the invisible visible, and fosters entrepreneurial thinking. The contrast reveals how organizational language shapes culture: transparent, dialogue-oriented language promotes self-responsibility and participation, while command-and-control vocabulary reinforces dependency and blocks potential.
 
 ### Pflaeging, Niels – Ready to finally Work the System? with Niels Pflaeging
 

@@ -6,7 +6,7 @@ Alle kuratierten Quellen, sortiert nach Nachname der (ersten) Autor:in. Volltext
 
 Lizenz: [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), Namensnennung „BetaCodex Chat (https://companion.betahof.com)“ – siehe [LICENSE.md](LICENSE.md). Maschinenlesbar: [sources.json](sources.json).
 
-Anzahl Quellen: 421
+Anzahl Quellen: 424
 
 ### Ackoff, Russell – Systems explained
 
@@ -1394,6 +1394,14 @@ Datum: 2018-01-01 · Link: <https://www.researchgate.net/publication/323019564_B
 
 > Das Marketing entstand paradoxerweise als separate Funktion genau dann, als Frederick W. Taylors Managementmodell die Marktorientierung durch innere Steuerung verdrängte. Im Industriezeitalter war diese tayloristische Funktionalteilung effektiv für stabile Massenmärkte. Mit dem Übergang zum Wissenszeitalter ab den 1970er Jahren wurden Märkte jedoch dynamischer und komplexer. Echte Marktorientierung scheitert seither in zentralgesteuerten Strukturen. Der Text argumentiert für die strukturelle Rückintegration des Marketing durch dezentrale Führung und radikale Dezentralisierung von Entscheidungen. Exemplarische Unternehmen wie Toyota zeigen erfolgreiche teambasierte Alternativen. Organisationen besitzen drei Strukturen – formelle, informelle und funktionale –, weshalb Organigramme unzureichend sind. Nur durch Systemdenken und Peripheralisierung lässt sich das Marketing-Dilemma überwinden.
 
+### Pflaeging, Niels; Silke Hermann – Bye-bye Marketingabteilung!
+
+Datum: 2017-12-05
+
+**Zusammenfassung (KI-generiert):**
+
+> Der Artikel argumentiert, dass traditionelle Marketingabteilungen nicht marktorientiert sind, sondern innenfokussiert arbeiten. Diese Situation entstand paradoxerweise mit Taylors Management-Modell im Industriezeitalter, das Komplexität aus der Wertschöpfung verdrängte. Seit den 1970er-Jahren kehrt Komplexität in Form dynamischer Märkte zurück. Doch Marketingbereiche positionieren sich strategisch-steuernd statt kundenorientiert tätig. Um echte Marktorientierung zu erreichen, müssen Organisationen von zentraler Steuerung auf dezentrale Führung umstellen und Entscheidungskompetenzen radikal dezentralisieren. Der Schlüssel liegt in der Rückintegration der Marketingfunktion in die operative Wertschöpfung statt ihrer weiteren Spezialisierung als separate Abteilung.
+
 ### Pflaeging, Niels – Bye-Bye MbO! From fixed to relative performance
 
 Datum: 2014-12-02 · Link: <https://www.linkedin.com/pulse/20141202203731-181606-bye-bye-mbo-from-fixed-to-relative-performance-contracts/>
@@ -1650,6 +1658,14 @@ Datum: 2024-05-30 · Link: <https://www.linkedin.com/pulse/its-independence-day-
 
 > Der Text beschreibt die Entwicklung des Beta-Kodex, eines Organisationsmodells für dezentralisierte und selbstorganisierte Strukturen. Der Autor Niels Pflaeging und seine Kollegin Silke Hermann haben zwischen 2018 und 2021 drei soziale Technologien entwickelt – OpenSpace Beta, Cell Structure Design und Relative Targets – die es Organisationen ermöglichen, Transformationen eigenständig durchzuführen. Das Beispiel der AWO Mönchengladbach belegt, dass eine erfolgreiche Beta-Transformation auch ohne externe Beratung möglich ist, selbst in regulierten Branchen und großen Unternehmensgruppen. Der Text argumentiert, dass diese Fähigkeit zur Selbsttransformation das Beta-Kodex-Konzept validiert und Organisationen ermutigen sollte, mutigere Transformationswege zu gehen, unabhängig davon, ob mit oder ohne externer Unterstützung.
 
+### Pflaeging, Niels – Komplexidee: Die Macht der Sprache
+
+Datum: 2016-05-17 · Link: <https://www.linkedin.com/pulse/komplexidee-die-macht-der-sprache-niels-pflaeging/>
+
+**Zusammenfassung (KI-generiert):**
+
+> Selbstorganisation und dezentrale Entscheidungsfindung sind wissenschaftlich gut verstanden, fehlen aber in der Managementpraxis. Das Problem liegt nicht an Angst oder fehlender Willensstärke, sondern an Sprachlosigkeit. Manager benötigen neue Begriffe, um komplexitätsrobuste Organisationen zu schaffen – eine „Sprache des Lichts", die Phänomene von Komplexität und Selbstorganisation angemessen beschreibt. Hingegen muss die organisationale Sprache der „Dunklen Seite" – geprägt durch Klapperbegriffe, Entmündigungsvokabular, Oxymorone und Steuerungsmetaphern – überwunden werden. Sie passt nicht zu dezentralisierten Zellstrukturen und Beta-Organisationen mit verteilter Führung. Silke Hermann und Niels Pflaeging haben eine umfassende Sammlung dieser Begriffswelten zusammengestellt, um Organisationen jeder Größe beim Wandel zu unterstützen.
+
 ### Pflaeging, Niels – Konsultativer Einzelentscheid: Prozess und Praxis
 
 Datum: 2014-08-01 · Link: <https://www.researchgate.net/publication/314285508_Organisation_fur_Komplexitat_Wie_Arbeit_wieder_lebendig_wird_-_und_Hochstleistung_entsteht>
@@ -1865,6 +1881,14 @@ Datum: 2009-01-01 · Link: <https://betacodex.org/fileadmin/research/BetaCodex-1
 **Zusammenfassung (KI-generiert):**
 
 > Das Papier kritisiert traditionelle Performancesysteme als grundlegend fehlerhaft. Diese basieren auf fixierten Leistungsverträgen, zentralisierter Kontrolle und einem pessimistischen Menschenbild (Theorie X), das Menschen als unmotiviert und unfähig zur Selbstorganisation darstellt. Der Text zeigt, dass planbasierte Steuerung unter komplexen Bedingungen versagt: Pläne werden schnell obsolet, Prozesse dauern zu lange und fördern kontraproduktives Verhalten. Stattdessen schlägt das Beta-Kodex-Modell relative, fortlaufende Leistungsverträge vor. Diese basieren auf Theorie-Y-Annahmen über Menschen als motivierte, kreative und eigenverantwortliche Wesen. Der Fokus liegt auf Vorbereitung statt Planung, Vertrauen statt Kontrolle und dynamischer Abstimmung zwischen Teams – ähnlich wie in High-Performance-Organisationen wie Formel-1-Teams.
+
+### Pflaeging, Niels; Silke Hermann – Poster Macht der Sprache von Red42
+
+Datum: 2018-05-16
+
+**Zusammenfassung (KI-generiert):**
+
+> Der Text präsentiert zwei gegensätzliche Organisationssprachen: Die „Dunkle Seite" nutzt Klapperbegriffe, Widersprüche, Übervereinfachungen und Schuldizuweisungen mit Metaphern aus Steuerung, Maschinerie und Autokratie. Sie beschreibt häufig verwendete Management-Vokabeln wie Hierarchie, Kontrolle und Leistungsanreize. Die „Lichts Seite" hingegen bedient sich der Sprache von Selbstorganisation, Dezentralisierung und Dialog. Sie schafft Raum für Vereinbarungen, macht Unsichtbares sichtbar und fördert unternehmerisches Denken. Der Kontrast zeigt, wie Organisationssprache Kultur prägt: Eine transparente, dialogorientierte Sprache fördert Eigenverantwortung und Partizipation, während Command-and-Control-Vokabeln Abhängigkeit verstärken und Potenziale blockieren.
 
 ### Pflaeging, Niels – Ready to finally Work the System? with Niels Pflaeging
 
