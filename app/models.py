@@ -582,3 +582,19 @@ class GraphEdge(BaseModel):
 class KnowledgeGraphOut(BaseModel):
     nodes: list[GraphNode]
     edges: list[GraphEdge]
+
+
+class VariantenIn(BaseModel):
+    """Idee dce2e57f: Testfrage für die Variantenseite (nur System-Admin).
+    offen: nur für Variante C (ohne Themen-Check)."""
+
+    question: str = Field(max_length=8000)
+    offen: bool = False
+
+    @field_validator("question")
+    @classmethod
+    def _not_blank(cls, v):
+        v = v.strip()
+        if not v:
+            raise ValueError("leere Frage")
+        return v

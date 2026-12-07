@@ -340,7 +340,10 @@ async def add_security_headers(request: Request, call_next):
         response.headers["Content-Security-Policy"] = EMBED_CONTENT_SECURITY_POLICY
     else:
         response.headers["X-Frame-Options"] = "DENY"
-        response.headers["Content-Security-Policy"] = CONTENT_SECURITY_POLICY
+        # Idee dce2e57f: Bild-Proxy der Variantenseite liefert fremde Bilder - sandbox.
+        response.headers["Content-Security-Policy"] = (
+            "sandbox" if request.url.path == "/api/varianten/bild" else CONTENT_SECURITY_POLICY
+        )
     # Backlog #115: nur Dev/Stabil sollen nicht in Suchmaschinen-/KI-Indizes
     # auftauchen - deckt (anders als die HTML-Meta-Tags) auch Nicht-HTML-
     # Antworten ab. Die echte Produktivinstanz setzt ENVIRONMENT nie auf
@@ -940,7 +943,7 @@ from app.routes_ask import (  # noqa: E402,F401
 )
 
 
-from app import routes_account, routes_admin, routes_ask, routes_pflege, routes_sources  # noqa: E402
+from app import routes_account, routes_admin, routes_ask, routes_pflege, routes_sources, routes_varianten  # noqa: E402
 
 app.include_router(routes_sources.router)
 app.include_router(routes_admin.router)
@@ -954,6 +957,7 @@ app.include_router(routes_ask.router)
 app.router.routes.append(Route(mcp_server.MCP_PATH, endpoint=mcp_server.asgi_app))
 
 app.include_router(routes_account.router)
+app.include_router(routes_varianten.router)  # Idee dce2e57f: nur System-Admin
 
 
 

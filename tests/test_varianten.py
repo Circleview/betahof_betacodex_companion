@@ -1,0 +1,495 @@
+"""Idee dce2e57f (P3): Testbereich mit Varianten A, B, C. Alles gemockt - kein
+Modellaufruf, kein Netz, kein Fragen-Log-Eintrag."""
+import json
+import re
+from pathlib import Path
+from types import SimpleNamespace
+
+import anthropic
+import pytest
+from fastapi.testclient import TestClient
+
+from app import main as main_module  # zuerst: sonst zirkulärer Import über routes_ask
+from app import auth, llm, question_log, ratelimit, routes_varianten, usage, users, web_images
+from app.models import ChunkRef, ImageRef
+
+ROOT = Path(__file__).resolve().parent.parent
+ADMIN, PFLEGER, USERADMIN = "admin@test.local", "pfl@test.local", "ua@test.local"
+REAL = "https://real.example.org/artikel"
+CHUNK_IMG = "https://img.example.org/a.png"
+
+
+def _ref():
+    return ChunkRef(
+        chunk_id="c1", source_id="s1", title="Quelle Eins", authors=["A"], position=0, text="Text eins.",
+        url="https://quelle.example.org/1", images=[ImageRef(src=CHUNK_IMG, alt="Bild A")],
+    )
+
+
+def _login(client, email, role=None):
+    if role:
+        users.invite_user(email, role, invited_by="test")
+    token = auth.create_magic_link_token(email, auth.LOGIN_LINK_MAX_AGE_SECONDS)
+    client.get(f"/api/auth/verify?token={token}", follow_redirects=False)
+
+
+class FakeStream:
+    def __init__(self, final, events=2, clock=None, tick=0.0, raises=None, snapshot=None):
+        self.final, self.events, self.clock, self.tick, self.raises = final, events, clock, tick, raises
+        self.current_message_snapshot = snapshot or final
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def __iter__(self):
+        for _ in range(self.events):
+            if self.clock is not None:
+                self.clock[0] += self.tick
+            yield SimpleNamespace(type="content_block_delta")
+        if self.raises:
+            raise self.raises
+
+    def get_final_message(self):
+        return self.final
+
+
+class FakeClient:
+    def __init__(self):
+        self.options, self.calls, self.next_stream, self.title = [], [], None, "Ein Titel"
+        self.messages = SimpleNamespace(stream=self._stream, create=self._create)
+
+    def with_options(self, **kw):
+        self.options.append(kw)
+        return self
+
+    def _stream(self, **kw):
+        self.calls.append(kw)
+        if isinstance(self.next_stream, Exception):
+            raise self.next_stream
+        return self.next_stream
+
+    def _create(self, **kw):
+        self.calls.append(kw)
+        if isinstance(self.title, Exception):
+            raise self.title
+        return SimpleNamespace(content=[SimpleNamespace(type="text", text=self.title)], usage=_usage(10, 5))
+
+
+def _usage(inp=1000, out=500, searches=0):
+    return SimpleNamespace(
+        input_tokens=inp, output_tokens=out, cache_creation_input_tokens=0, cache_read_input_tokens=0,
+        server_tool_use=SimpleNamespace(web_search_requests=searches) if searches else None,
+    )
+
+
+def _msg(text, urls=(REAL,), stop="end_turn", searches=1, blocks=None):
+    content = blocks if blocks is not None else [
+        SimpleNamespace(type="server_tool_use", name="web_search"),
+        SimpleNamespace(type="web_search_tool_result", content=[SimpleNamespace(url=u, title=f"T {u}") for u in urls]),
+        SimpleNamespace(type="text", text=text),
+    ]
+    return SimpleNamespace(content=content, stop_reason=stop, usage=_usage(2000, 1000, searches))
+
+
+@pytest.fixture
+def env(tmp_path, monkeypatch):
+    monkeypatch.setattr(users, "USERS_FILE", tmp_path / "users.json")
+    monkeypatch.setattr(question_log, "QUESTION_LOG_FILE", tmp_path / "question_log.json")
+    monkeypatch.setattr(ratelimit, "_request_log", {})
+    monkeypatch.setattr(auth, "_consumed_jti", {})
+    monkeypatch.setattr(auth, "_JTI_FILE", tmp_path / "jti.json")
+    monkeypatch.setattr(main_module, "IS_DEV_ENVIRONMENT", True)
+    monkeypatch.setattr(main_module, "_load_sources", lambda: {})
+    monkeypatch.setattr(main_module, "_compute_occurrence_highlights", lambda a, docs, q: [[] for _ in docs])
+    monkeypatch.setattr(main_module, "_best_local_sentence", lambda *a: "")
+    skills = tmp_path / "skills"
+    skills.mkdir()
+    (skills / "b.md").write_text("SKILL-B-TEXT", encoding="utf-8")
+    (skills / "t.md").write_text("TONALITAET-TEXT", encoding="utf-8")
+    monkeypatch.setattr(routes_varianten, "SKILL_B_FILE", skills / "b.md")
+    monkeypatch.setattr(routes_varianten, "TONALITAET_FILE", skills / "t.md")
+
+    ctx = {"calls": [], "boom": None}
+
+    def fake_context(question, history, x_lang, top_k=5, usage_email=None, max_per_source=None, rewrite_channel="ask"):
+        ctx["calls"].append({"question": question, "history": history, "lang": x_lang, "email": usage_email})
+        if ctx["boom"]:
+            raise ctx["boom"]
+        return [{"title": "Quelle Eins", "author": "A", "date": "2020", "text": "Text eins.", "source_key": "s1"}], \
+            [_ref()], [], [0.0]
+
+    monkeypatch.setattr(main_module, "_ask_context", fake_context)
+
+    stream_calls, state = [], {"raw": "Eine These [1].\n\n---QUOTES---\n[1]: \"Text eins.\"\n", "clock": None, "tick": 0}
+
+    def fake_stream(question, chunks, lang="de", author_bios=None, history=None, usage=None, system_prompt=None,
+                    model=llm.MODEL_NAME, max_tokens=3072, info=None):
+        stream_calls.append({"question": question, "lang": lang, "system_prompt": system_prompt, "model": model,
+                             "usage": usage, "chunks": chunks})
+        yield state["raw"]
+        if state["clock"] is not None:
+            state["clock"][0] += state["tick"]
+        if info is not None:
+            info["stop_reason"] = "end_turn"
+            info["usage"] = {"model": model, "input_tokens": 1000, "output_tokens": 500,
+                             "cache_creation_input_tokens": 0, "cache_read_input_tokens": 0,
+                             "web_search_requests": 0, "incomplete": state["clock"] is not None}
+        yield "\nMehr Text."
+
+    monkeypatch.setattr(llm, "stream_answer_question", fake_stream)
+    client_stub = FakeClient()
+    monkeypatch.setattr(llm, "_get_client", lambda: client_stub)
+    monkeypatch.setattr(web_images, "og_images", lambda urls, **kw: {u: "https://cdn.example.org/x.png" for u in urls})
+
+    client = TestClient(main_module.app)
+    _login(client, ADMIN, users.SYSTEM_ADMIN)
+    return SimpleNamespace(client=client, ctx=ctx, stream_calls=stream_calls, state=state, claude=client_stub,
+                           tmp=tmp_path, skills=skills, monkeypatch=monkeypatch)
+
+
+def post(env, variant, question="Was ist Beta?", **extra):
+    headers = extra.pop("headers", {})
+    return env.client.post(f"/api/varianten/{variant}", json={"question": question, **extra}, headers=headers)
+
+
+# --- Zugang ---
+
+def _all_routes():
+    return [(m, r.path) for r in routes_varianten.router.routes for m in sorted(r.methods or [])]
+
+
+@pytest.mark.parametrize("role", [None, users.QUELLEN_PFLEGER, users.USER_ADMIN])
+def test_every_route_of_the_router_is_403_without_system_admin(env, role):
+    routes = _all_routes()
+    assert len(routes) >= 8  # Seite, js, css, a, b, c, titel, skills, bild
+    client = TestClient(main_module.app)
+    if role:
+        _login(client, PFLEGER, role)
+    for method, path in routes:
+        assert client.request(method, path).status_code == 403, (method, path)
+    assert env.stream_calls == [] and env.claude.calls == []
+
+
+def test_system_admin_gets_page_and_assets_without_inline_script(env):
+    html = env.client.get("/varianten")
+    assert html.status_code == 200 and "text/html" in html.headers["content-type"]
+    assert "<script>" not in html.text
+    assert "javascript" in env.client.get("/varianten/varianten.js").headers["content-type"]
+    assert "text/css" in env.client.get("/varianten/varianten.css").headers["content-type"]
+    assert "javascript" in env.client.get("/varianten/varianten-render.js").headers["content-type"]
+
+
+def test_router_is_included_before_api_catch_all(env):
+    assert env.client.post("/api/varianten/titel", json={"question": "x"}).status_code == 200
+    assert env.client.get("/api/varianten/gibts-nicht").status_code in (403, 404)
+
+
+@pytest.mark.parametrize("variant", ["a", "b", "c", "titel"])
+def test_empty_question_is_422_and_no_model_call(env, variant):
+    assert post(env, variant, "").status_code == 422
+    assert post(env, variant, "   ").status_code == 422
+    assert env.stream_calls == [] and env.claude.calls == []
+
+
+def test_rate_limit_40_per_10_minutes_only_on_model_routes(env):
+    for _ in range(40):
+        assert post(env, "titel").status_code == 200
+    assert post(env, "titel").status_code == 429
+    assert post(env, "a").status_code == 429
+    assert env.client.get("/api/varianten/skills").status_code == 200
+    assert env.client.get("/api/varianten/bild?u=x&s=y").status_code == 403  # Signatur, nicht Limit
+
+
+# --- Variante A ---
+
+def test_a_uses_todays_prompt_haiku_and_channel_and_never_logs(env):
+    r = post(env, "a")
+    assert r.status_code == 200
+    body = r.json()
+    call = env.stream_calls[0]
+    assert call["system_prompt"] is None and call["model"] == llm.MODEL_NAME
+    assert call["usage"] == {"channel": "varianten_a", "email": ADMIN}
+    assert body["status"] == "ok" and body["answer"].startswith("Eine These [1].")
+    assert body["sources"][0]["title"] == "Quelle Eins"
+    assert body["sources"][0]["images"][0]["src"] == CHUNK_IMG
+    assert body["cost_usd"] == pytest.approx((1000 * 1.0 + 500 * 5.0) / 1_000_000)
+    assert body["incomplete"] is False and body["model"] == llm.MODEL_NAME
+    assert question_log.list_entries() == []
+
+
+def test_a_no_answer_phrase_leaves_question_log_unchanged(env):
+    env.state["raw"] = "Die vorliegende Quellenlage gibt darauf keine Antwort.\n\n---QUOTES---\n"
+    assert post(env, "a").status_code == 200
+    assert not (env.tmp / "question_log.json").exists() or question_log.list_entries() == []
+
+
+def test_a_ignores_offen(env):
+    assert post(env, "a", offen=True).json()["status"] == "ok"
+    assert env.stream_calls[0]["system_prompt"] is None
+
+
+def test_a_deadline_gives_timeout_and_snapshot_cost(env, monkeypatch):
+    clock = [0.0]
+    monkeypatch.setattr(routes_varianten, "_now", lambda: clock[0])
+    env.state["clock"], env.state["tick"] = clock, 200  # jede Runde 200 s
+    body = post(env, "a").json()
+    assert body["status"] == "timeout" and body["incomplete"] is True
+    assert body["cost_usd"] > 0
+
+
+def test_a_context_error_is_a_column_error_not_a_crash(env):
+    from fastapi import HTTPException
+    env.ctx["boom"] = HTTPException(400, "Keine Quellen")
+    body = post(env, "a").json()
+    assert body["status"] == "error" and "Keine Quellen" in body["error"]
+
+
+def test_a_follows_ui_language(env):
+    post(env, "a", headers={"X-Lang": "en"})
+    assert env.stream_calls[0]["lang"] == "en" and env.ctx["calls"][0]["lang"] == "en"
+
+
+# --- Variante B ---
+
+def _b_ok(env, text, **kw):
+    env.claude.next_stream = FakeStream(_msg(text, **kw))
+    return post(env, "b").json()
+
+
+def test_b_request_kwargs_and_system(env):
+    body = _b_ok(env, "Antwort [1].")
+    kw = env.claude.calls[0]
+    assert kw["model"] == "claude-sonnet-5-5" and kw["max_tokens"] == 8192
+    assert kw["system"] == "SKILL-B-TEXT\n\nTONALITAET-TEXT"
+    assert kw["tool_choice"] == {"type": "auto"} and kw["tools"][0]["max_uses"] == 3
+    assert kw["output_config"] == {"effort": "medium"} and "thinking" not in kw
+    assert env.claude.options[0] == {"timeout": 180, "max_retries": 0}
+    assert body["status"] == "ok" and body["sources"][0]["title"] == "Quelle Eins"
+    assert "Kontext-Textausschnitte" in kw["messages"][0]["content"] and "Was ist Beta?" in kw["messages"][0]["content"]
+
+
+@pytest.mark.parametrize("missing", ["b.md", "t.md"])
+def test_b_missing_skill_file_is_column_error_without_model_call(env, missing):
+    (env.skills / missing).unlink()
+    body = post(env, "b").json()
+    assert body["status"] == "error" and "Skill-Datei fehlt" in body["error"]
+    assert env.claude.calls == []
+
+
+def test_b_skill_files_are_read_fresh_each_request(env):
+    _b_ok(env, "x")
+    (env.skills / "b.md").write_text("NEU", encoding="utf-8")
+    _b_ok(env, "x")
+    assert env.claude.calls[1]["system"].startswith("NEU")
+
+
+def test_b_fake_links_become_plain_text_real_links_stay(env):
+    text = f"Siehe [echt]({REAL}) und [falsch](https://erfunden.example.org/x) und [intern](/creative.html)."
+    body = _b_ok(env, text)
+    assert f"[echt]({REAL})" in body["answer"]
+    assert "falsch" in body["answer"] and "erfunden.example.org" not in body["answer"]
+    assert "intern" in body["answer"] and "/creative.html" not in body["answer"]
+    assert [s["url"] for s in body["web_sources"]] == [REAL]
+
+
+def test_b_invalid_image_marker_removed_valid_one_kept(env):
+    body = _b_ok(env, "Eins [bild:1.1] und zwei [bild:9.9] drei.")
+    assert "[bild:1.1]" in body["answer"] and "[bild:9.9]" not in body["answer"]
+
+
+def test_b_web_images_only_for_cited_pages_with_domain(env):
+    other = "https://other.example.org/nicht-zitiert"
+    body = _b_ok(env, f"Quelle [Text]({REAL}).", urls=(REAL, other))
+    assert [i["page"] for i in body["web_images"]] == [REAL]
+    img = body["web_images"][0]
+    assert img["src"].startswith("/api/varianten/bild?u=") and img["domain"] == "real.example.org"
+
+
+def test_b_user_message_asks_for_ui_language(env):
+    env.claude.next_stream = FakeStream(_msg("x"))
+    post(env, "b", headers={"X-Lang": "en"})
+    assert "Answer in English." in env.claude.calls[0]["messages"][0]["content"]
+
+
+def test_b_ignores_offen(env):
+    _b_ok(env, "x")
+    first = env.claude.calls[0]["system"]
+    env.claude.next_stream = FakeStream(_msg("x"))
+    post(env, "b", offen=True)
+    assert env.claude.calls[1]["system"] == first
+
+
+def test_b_records_cost_with_web_search_and_channel(env):
+    body = _b_ok(env, "x", searches=2)
+    entry = usage.list_entries()[-1]
+    assert entry["channel"] == "varianten_b" and entry["web_search_enabled"] is True
+    assert entry["model"] == "claude-sonnet-5-5" and entry["web_search_requests"] == 2 and entry["email"] == ADMIN
+    expected = (2000 * 2.0 + 1000 * 10.0) / 1_000_000 + 0.02
+    assert entry["cost_usd"] == pytest.approx(expected) and body["cost_usd"] == pytest.approx(expected)
+
+
+def test_usage_record_failure_never_breaks_the_column(env, monkeypatch):
+    monkeypatch.setattr(usage, "record", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("kaputt")))
+    assert _b_ok(env, "x")["status"] == "ok"
+
+
+# --- Variante C ---
+
+def _c(env, text, **extra):
+    env.claude.next_stream = FakeStream(_msg(text))
+    return post(env, "c", **extra).json()
+
+
+def test_c_request_kwargs_opus_medium_no_thinking(env):
+    body = _c(env, f"Antwort [Quelle]({REAL}).")
+    kw = env.claude.calls[0]
+    assert kw["model"] == "claude-opus-5-5" and kw["output_config"] == {"effort": "medium"}
+    assert "thinking" not in kw and kw["tool_choice"] == {"type": "auto"}
+    assert env.claude.options[0] == {"timeout": 180, "max_retries": 0}
+    assert "[[KEIN_BEZUG]]" in kw["system"]
+    assert body["status"] == "ok" and body["offer"] is False and body["sources"] == []
+    assert usage.list_entries()[-1]["channel"] == "varianten_c"
+    assert env.ctx["calls"] == []  # C braucht keine kuratierten Quellen
+
+
+def test_c_kein_bezug_gives_hint_and_offer_even_with_text_around(env):
+    for raw in ("[[KEIN_BEZUG]]", "Hmm, [[KEIN_BEZUG]] sorry."):
+        body = _c(env, raw)
+        assert body["offer"] is True and "[[KEIN_BEZUG]]" not in body["answer"]
+        assert body["answer"] == routes_varianten.NO_TOPIC_HINT["de"]
+
+
+def test_c_kein_bezug_hint_in_english(env):
+    env.claude.next_stream = FakeStream(_msg("[[KEIN_BEZUG]]"))
+    body = post(env, "c", headers={"X-Lang": "en"}).json()
+    assert body["answer"] == routes_varianten.NO_TOPIC_HINT["en"]
+
+
+def test_c_offen_drops_topic_rule(env):
+    body = _c(env, "[[KEIN_BEZUG]]", offen=True)
+    assert "[[KEIN_BEZUG]]" not in env.claude.calls[0]["system"]
+    assert body["offer"] is False
+
+
+def test_c_sources_only_from_real_search_results_and_empty_message(env):
+    body = _c(env, f"Siehe [x]({REAL}) und [y](https://erfunden.example.org/y) und [z](/creative.html).")
+    assert [s["url"] for s in body["web_sources"]] == [REAL]
+    assert "erfunden.example.org" not in body["answer"] and "/creative.html" not in body["answer"]
+    body = _c(env, "Ganz ohne Links.")
+    assert body["web_sources"] == [] and body["web_images"] == []
+
+
+def test_c_search_error_object_instead_of_list_is_survivable(env):
+    blocks = [
+        SimpleNamespace(type="web_search_tool_result", content=SimpleNamespace(error_code="unavailable")),
+        SimpleNamespace(type="text", text=f"Text [x]({REAL})"),
+    ]
+    env.claude.next_stream = FakeStream(_msg("", blocks=blocks))
+    body = post(env, "c").json()
+    assert body["status"] == "ok" and body["web_sources"] == [] and REAL not in body["answer"]
+
+
+# --- Status, Fristen, Fehler (B und C) ---
+
+@pytest.mark.parametrize("stop", ["refusal", "pause_turn", "max_tokens"])
+def test_stop_reasons_become_column_status(env, stop):
+    env.claude.next_stream = FakeStream(_msg("Teil", stop=stop))
+    body = post(env, "c").json()
+    assert body["status"] == stop and body["answer"] == "Teil"
+
+
+def test_no_text_block_is_a_status_not_a_crash(env):
+    env.claude.next_stream = FakeStream(_msg("", blocks=[SimpleNamespace(type="server_tool_use", name="web_search")]))
+    assert post(env, "b").json()["status"] == "no_text"
+
+
+def test_deadline_exceeded_gives_timeout_and_snapshot_cost_incomplete(env, monkeypatch):
+    clock = [0.0]
+    monkeypatch.setattr(routes_varianten, "_now", lambda: clock[0])
+    env.claude.next_stream = FakeStream(_msg("Teilantwort"), events=5, clock=clock, tick=100)
+    body = post(env, "c").json()
+    assert body["status"] == "timeout" and body["incomplete"] is True and body["cost_usd"] > 0
+    assert usage.list_entries()[-1]["incomplete"] is True
+
+
+def test_api_timeout_error_is_timeout_status(env):
+    env.claude.next_stream = FakeStream(_msg("x"), raises=anthropic.APITimeoutError(request=SimpleNamespace()))
+    assert post(env, "b").json()["status"] == "timeout"
+
+
+def test_one_variant_failing_does_not_affect_others(env):
+    env.claude.next_stream = RuntimeError("API weg")
+    body = post(env, "c").json()
+    assert body["status"] == "error" and "API weg" not in json.dumps(body)  # keine Interna
+    assert post(env, "a").json()["status"] == "ok"
+
+
+# --- Titel ---
+
+def test_title_uses_haiku_max_30_tokens_and_cost_channel(env):
+    body = post(env, "titel").json()
+    kw = env.claude.calls[0]
+    assert body == {"title": "Ein Titel"} and kw["model"] == llm.MODEL_NAME and kw["max_tokens"] == 30
+    assert usage.list_entries()[-1]["channel"] == "varianten_titel"
+
+
+def test_title_error_falls_back_to_first_60_chars(env):
+    env.claude.title = RuntimeError("weg")
+    question = "Wie " + "x" * 100
+    assert post(env, "titel", question).json()["title"] == question[:60]
+
+
+def test_title_ignores_offen(env):
+    assert post(env, "titel", offen=True).json()["title"] == "Ein Titel"
+
+
+# --- Skills und Bild-Proxy ---
+
+def test_skills_endpoint_returns_both_texts_and_404_when_missing(env):
+    assert env.client.get("/api/varianten/skills").json() == {"main": "SKILL-B-TEXT", "tonalitaet": "TONALITAET-TEXT"}
+    (env.skills / "t.md").unlink()
+    assert env.client.get("/api/varianten/skills").status_code == 404
+
+
+def test_image_proxy_requires_valid_signature(env):
+    url = "https://cdn.example.org/b.png"
+    assert env.client.get(f"/api/varianten/bild?u={url}&s=").status_code == 403
+    assert env.client.get(f"/api/varianten/bild?u={url}&s=abc").status_code == 403
+    assert env.client.get(f"/api/varianten/bild?u={url}x&s={web_images.sign(url)}").status_code == 403
+
+
+def test_image_proxy_headers_and_error_mapping(env, monkeypatch):
+    url = "https://cdn.example.org/b.png"
+    monkeypatch.setattr(web_images, "fetch_image", lambda u: (b"PNGDATA", "image/png"))
+    r = env.client.get(web_images.proxy_path(url))
+    assert r.status_code == 200 and r.content == b"PNGDATA" and r.headers["content-type"] == "image/png"
+    assert r.headers["x-content-type-options"] == "nosniff"
+    assert r.headers["content-security-policy"] == "sandbox"
+
+    def boom(u):
+        raise web_images.ImageError("type")
+    monkeypatch.setattr(web_images, "fetch_image", boom)
+    assert env.client.get(web_images.proxy_path(url)).status_code == 404
+
+
+def test_image_proxy_relative_target_is_rejected_even_when_signed(env):
+    assert env.client.get(web_images.proxy_path("/etc/passwd")).status_code == 404
+
+
+# --- Zweisprachigkeit ---
+
+def test_every_i18n_key_used_by_the_page_exists_in_both_languages():
+    de = json.loads((ROOT / "static/i18n/de.json").read_text())
+    en = json.loads((ROOT / "static/i18n/en.json").read_text())
+    page = ROOT / "app" / "varianten"
+    used = set()
+    for name in ("varianten.html", "varianten.js", "varianten-render.js"):
+        text = (page / name).read_text()
+        used |= set(re.findall(r"""(?:data-i18n(?:-title|-aria-label|-placeholder)?=|\bt\()["']([\w.]+)["']""", text))
+    used |= {k for k in de if k.startswith("varianten.")} | {k for k in en if k.startswith("varianten.")}
+    assert any(k.startswith("varianten.") for k in used)
+    for key in used:
+        assert key in de and key in en, key

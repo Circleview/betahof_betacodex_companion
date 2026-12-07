@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1c1c1c" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/icons/favicon.svg" type="image/svg+xml">
+<link rel="icon" type="image/png" href="/icons/favicon.png">
+<title>Testbereich &ndash; BetaCodex Chat</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/varianten/varianten.css">
+</head>
+<body>
+<a href="#vr-main" class="skip-link" data-i18n="common.skipToContent"></a>
+<header id="site-header">
+  <span id="lang-switcher" class="lang-switcher"></span>
+  <span id="auth-widget" class="auth-widget"></span>
+</header>
+
+<main id="vr-main" class="vr-main" tabindex="-1">
+  <div class="page-band page-band--aqua">
+    <h2 class="page-title" data-i18n="varianten.pageTitle"></h2>
+    <span class="vr-badge" data-i18n="varianten.adminOnly"></span>
+  </div>
+
+  <form id="vr-form" class="vr-ask">
+    <label for="vr-question" class="vr-ask-label" data-i18n="varianten.questionLabel"></label>
+    <div class="vr-ask-row">
+      <textarea id="vr-question" rows="2" maxlength="8000" required data-i18n-placeholder="varianten.questionPlaceholder"></textarea>
+      <button type="submit" id="vr-send" class="vr-send" data-i18n="varianten.send"></button>
+    </div>
+    <div class="vr-examples">
+      <span data-i18n="varianten.examplesLabel"></span>
+      <button type="button" class="vr-example" data-example="exBeta" data-i18n="varianten.exBetaLabel"></button>
+      <button type="button" class="vr-example" data-example="exPflaeging" data-i18n="varianten.exPflaegingLabel"></button>
+      <button type="button" class="vr-example" data-example="exForeign" data-i18n="varianten.exForeignLabel"></button>
+      <button type="button" class="vr-example" data-example="exLong" data-i18n="varianten.exLongLabel"></button>
+    </div>
+    <div class="vr-ask-meta">
+      <button type="button" id="vr-props-toggle" class="vr-props-toggle" aria-pressed="false"></button>
+    </div>
+  </form>
+
+  <p id="vr-status" class="vr-status" role="status"></p>
+
+  <section id="vr-result" class="vr-result" hidden>
+    <div class="vr-result-head">
+      <h3 id="vr-title" class="vr-result-title"></h3>
+      <span class="vr-badge vr-badge--light" data-i18n="varianten.titleBadge"></span>
+      <span id="vr-total" class="vr-total"></span>
+    </div>
+    <p id="vr-question-text" class="vr-question-text"></p>
+    <div id="vr-columns" class="vr-columns"></div>
+  </section>
+</main>
+
+<script type="module" src="/init-header.js"></script>
+<script type="module" src="/varianten/varianten.js"></script>
+</body>
+</html>

@@ -1,0 +1,361 @@
+"""Idee dce2e57f: Testbereich für System-Admins - dieselbe Frage an drei
+Varianten (A = heutiger Chat, B = Sonnet mit Skill, C = Opus frei).
+
+Bewusst nirgends ein Fragen-Log: Testläufe landen weder im Fragen-Log noch in
+der Konversation. Der ganze Router ist per Abhängigkeit auf System-Admins
+beschränkt (auch Seite, Skripte und Bild-Proxy)."""
+
+import json
+import logging
+import re
+import time
+from pathlib import Path
+from urllib.parse import urlsplit
+
+import anthropic
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from fastapi.responses import FileResponse, Response
+
+from app import i18n, llm, ratelimit, routes_ask, web_images, web_search_tool
+from app import usage as usage_log
+from app import users
+from app import main
+from app.models import VariantenIn
+from app.retrieval import _limit_restricted_images, _redact_restricted_refs, _with_images
+
+router = APIRouter(dependencies=[Depends(main.require_role(users.SYSTEM_ADMIN))])
+
+VARIANTEN_DIR = Path(__file__).parent / "varianten"
+PROMPTS_DIR = Path(__file__).parent / "prompts"
+SKILL_B_FILE = PROMPTS_DIR / "variante_b.md"
+TONALITAET_FILE = PROMPTS_DIR / "tonalitaet.md"
+
+MODEL_B = "claude-sonnet-5-5"
+MODEL_C = "claude-opus-5-5"
+MAX_TOKENS = 8192
+MAX_SEARCHES = 3
+DEADLINE_A = 90
+DEADLINE_BC = 180
+RATE_LIMIT = (40, 600)
+
+_now = time.monotonic  # in Tests ersetzbar
+
+PAGE_FILES = {
+    "/varianten": ("varianten.html", "text/html; charset=utf-8"),
+    "/varianten/varianten.js": ("varianten.js", "text/javascript; charset=utf-8"),
+    "/varianten/varianten-render.js": ("varianten-render.js", "text/javascript; charset=utf-8"),
+    "/varianten/varianten.css": ("varianten.css", "text/css; charset=utf-8"),
+}
+
+_C_BASE = {
+    "de": (
+        "Du bist ein hilfsbereiter, allgemeiner KI-Assistent. Beantworte die Frage frei und sachlich. "
+        "Nutze die Websuche für Aktuelles und Belege. Belege jede Sachaussage mit einem Markdown-Link "
+        "[Text](URL), und zwar nur mit URLs, die die Websuche in diesem Aufruf geliefert hat. "
+        "Erfinde keine Quelle, keinen Link und kein Zitat. Fehlt ein Beleg, sag das offen. "
+        "Antworte kurz: meist 2 bis 4 Absätze, keine Überschriften."
+    ),
+    "en": (
+        "You are a helpful, general-purpose AI assistant. Answer the question freely and factually. "
+        "Use web search for current facts and evidence. Support every factual claim with a Markdown link "
+        "[text](URL), using only URLs the web search returned in this call. "
+        "Never invent a source, link or quote. If evidence is missing, say so. "
+        "Keep it short: usually 2 to 4 paragraphs, no headings."
+    ),
+}
+KEIN_BEZUG = "[[KEIN_BEZUG]]"
+_C_THEMA = (
+    "Themen-Check: Hat die Frage keinerlei Bezug zu Organisationsmodellen, Führung, Selbstorganisation, "
+    f"Teamstrukturen, dem Beta-Kodex oder seinen Autor:innen, antworte genau mit {KEIN_BEZUG} und sonst nichts."
+)
+NO_TOPIC_HINT = {
+    "de": "Du kannst die Frage im allgemeinen KI-Chat stellen.",
+    "en": "You can ask this question in the general AI chat.",
+}
+_LANG_RULE = {"de": "Antworte auf Deutsch.", "en": "Answer in English."}
+_TITLE_SYSTEM = {
+    "de": "Formuliere einen kurzen Titel für diese Frage: höchstens 8 Wörter, keine Anführungszeichen, kein Punkt am Ende. Antworte nur mit dem Titel.",
+    "en": "Write a short title for this question: at most 8 words, no quotation marks, no trailing period. Reply with the title only.",
+}
+
+_MD_LINK_RE = re.compile(r"\[([^\[\]]+)\]\(([^\s()]+)\)")
+_STOP_STATUS = {"refusal", "pause_turn", "max_tokens"}
+
+
+def _lang(x_lang: str) -> str:
+    return x_lang if x_lang in ("de", "en") else i18n.DEFAULT_LANG
+
+
+def _email(request: Request) -> str | None:
+    return main._get_current_user_email(request)
+
+
+def _limit(request: Request):
+    if ratelimit.is_rate_limited(f"varianten:{_email(request)}", *RATE_LIMIT):
+        raise HTTPException(429, "Zu viele Testläufe, bitte später erneut versuchen.")
+
+
+def _file(name: str, media_type: str) -> FileResponse:
+    return FileResponse(VARIANTEN_DIR / name, media_type=media_type, headers={"Cache-Control": "no-cache"})
+
+
+for _path, (_name, _media) in PAGE_FILES.items():
+    router.add_api_route(_path, lambda n=_name, m=_media: _file(n, m), methods=["GET"], include_in_schema=False)
+
+
+# --- Ergebnis-Bausteine ---
+
+def _result(variant: str, model: str, started: float, **fields) -> dict:
+    out = {
+        "variant": variant, "status": "ok", "model": model, "seconds": round(_now() - started, 1),
+        "answer": "", "offer": False, "sources": [], "web_sources": [], "web_images": [],
+        "usage": None, "cost_usd": 0.0, "cost_eur": 0.0, "incomplete": False, "error": None,
+    }
+    out.update(fields)
+    return out
+
+
+def _with_cost(usage_dict: dict | None) -> dict:
+    """Verbrauch -> Kosten (USD, EUR zum Tageskurs); ohne Verbrauch 0."""
+    if not usage_dict:
+        return {}
+    usd = usage_log.cost_usd(usage_dict)
+    return {
+        "usage": {k: usage_dict[k] for k in ("input_tokens", "output_tokens", "web_search_requests")},
+        "cost_usd": round(usd, 6), "cost_eur": round(usd * usage_log.current_fx()["rate"], 6),
+        "incomplete": bool(usage_dict.get("incomplete")),
+    }
+
+
+def _slim(ref) -> dict:
+    d = ref.model_dump()
+    return {k: d[k] for k in ("source_id", "title", "authors", "date", "url", "is_web_fallback", "images")}
+
+
+def _failure(variant: str, model: str, started: float, exc: Exception) -> dict:
+    logging.getLogger("app.main").exception("Variante %s fehlgeschlagen", variant)
+    if isinstance(exc, HTTPException):
+        return _result(variant, model, started, status="error", error=str(exc.detail))
+    if isinstance(exc, FileNotFoundError):
+        return _result(variant, model, started, status="error", error=f"Skill-Datei fehlt: {Path(exc.filename or '').name}")
+    return _result(variant, model, started, status="error", error=type(exc).__name__)
+
+
+# --- A: heutiger Chat ---
+
+def _run_a(question: str, lang: str, email: str | None) -> dict:
+    started = _now()
+    try:
+        chunks, refs, bios, embedding = main._ask_context(question, [], lang, usage_email=email)
+        info: dict = {}
+        events = routes_ask._ask_event_stream(
+            question, chunks, lang, bios or None, refs, [r.text for r in refs], embedding, [], False, None,
+            {"channel": "varianten_a", "email": email}, True, info=info,
+        )
+        answer, sources, error, timed_out = "", [], None, False
+        try:
+            for line in events:
+                event = json.loads(line)
+                if event["type"] == "answer":
+                    answer = event["answer"]
+                elif event["type"] == "done":
+                    sources = event["sources"]
+                elif event["type"] == "error":
+                    error = event["message"]
+                if _now() - started > DEADLINE_A:
+                    timed_out = True
+                    break
+        finally:
+            events.close()  # Abbruch: llm erfasst den Verbrauch aus dem Snapshot
+        status = "timeout" if timed_out else "error" if error else "ok"
+        return _result(
+            "a", llm.MODEL_NAME, started, status=status, answer=answer, error=error,
+            sources=[{k: s.get(k) for k in ("source_id", "title", "authors", "date", "url", "is_web_fallback", "images")}
+                     for s in sources],
+            **_with_cost(info.get("usage")),
+        )
+    except Exception as exc:
+        return _failure("a", llm.MODEL_NAME, started, exc)
+
+
+# --- B und C: Claude mit Websuche ---
+
+def _text_after_last_search(content) -> str:
+    try:
+        return llm.clean_section_revision(content, "")
+    except llm.SectionRevisionError:
+        return ""
+
+
+def _cited_urls(content, answer: str, real: set[str]) -> list[str]:
+    """Echte Treffer-URLs, die die Antwort tatsächlich nennt (Links oder
+    Zitate der Websuche), in Reihenfolge des ersten Auftretens."""
+    urls = [m.group(2) for m in _MD_LINK_RE.finditer(answer)]
+    for block in content:
+        for citation in getattr(block, "citations", None) or []:
+            urls.append(getattr(citation, "url", None) or "")
+    return [u for u in dict.fromkeys(urls) if u in real]
+
+
+def _drop_unreal_links(text: str, real: set[str]) -> str:
+    return _MD_LINK_RE.sub(lambda m: m.group(0) if m.group(2) in real else m.group(1), text)
+
+
+def _titles(content) -> dict[str, str]:
+    out = {}
+    for block in content:
+        items = getattr(block, "content", None)
+        if getattr(block, "type", None) == "web_search_tool_result" and isinstance(items, list):
+            out.update({i.url: getattr(i, "title", "") or "" for i in items if getattr(i, "url", None)})
+    return out
+
+
+def _call_claude(model: str, system: str, user: str, channel: str, email: str | None, lang: str):
+    """Ein Aufruf mit Frist. Liefert (Nachricht, Verbrauch, Status). Rohe
+    Stream-Ereignisse statt text_stream, damit die Frist auch bei Suchpausen
+    greift; with_options begrenzt zusätzlich ein völlig stilles Netz."""
+    client = llm._get_client().with_options(timeout=DEADLINE_BC, max_retries=0)
+    started, timed_out, message = _now(), False, None
+    try:
+        with client.messages.stream(
+            model=model, max_tokens=MAX_TOKENS, system=system,
+            messages=[{"role": "user", "content": f"{user}\n\n{_LANG_RULE[lang]}"}],
+            tools=[web_search_tool.build_tool(MAX_SEARCHES)], tool_choice={"type": "auto"},
+            output_config={"effort": "medium"},
+        ) as stream:
+            for _event in stream:
+                if _now() - started > DEADLINE_BC:
+                    timed_out = True
+                    break
+            message = stream.current_message_snapshot if timed_out else stream.get_final_message()
+    except anthropic.APITimeoutError:
+        timed_out = True
+    usage_dict = None
+    if message is not None:
+        usage_dict = {**usage_log.anthropic_usage(model, message.usage), "incomplete": timed_out}
+        try:  # wie Kreativ-Modus: Kostenmessung darf nie die Spalte stören
+            entry = {k: v for k, v in usage_dict.items() if v or k != "incomplete"}
+            usage_log.record(entry, channel=channel, web_search=True, email=email)
+        except Exception:
+            logging.getLogger("app.main").exception("Kostenmessung (%s) fehlgeschlagen", channel)
+    return message, usage_dict, "timeout" if timed_out else getattr(message, "stop_reason", None)
+
+
+def _finish_claude(variant, model, started, message, usage_dict, stop, offer_allowed=False, lang="de", sources=None):
+    """Antwort bereinigen (nur echte Links, gültige Bild-Marker) und Bilder suchen."""
+    if message is None:
+        return _result(variant, model, started, status="timeout")
+    real = web_search_tool.real_search_result_urls(message)
+    text = _text_after_last_search(message.content)
+    status = stop if stop in _STOP_STATUS or stop == "timeout" else "ok"
+    if not text and status == "ok":
+        status = "no_text"
+    offer = False
+    if offer_allowed and KEIN_BEZUG in text:
+        text, offer, real = NO_TOPIC_HINT[lang], True, set()
+    offered = [len(s["images"]) for s in sources or []]
+    text = llm.filter_image_markers(_drop_unreal_links(text, real), offered)
+    cited = _cited_urls(message.content, text, real)
+    titles = _titles(message.content)
+    web_images_out = [
+        {"src": web_images.proxy_path(img), "page": page, "domain": urlsplit(page).hostname or ""}
+        for page, img in web_images.og_images(cited).items()
+    ]
+    return _result(
+        variant, model, started, status=status, answer=text, offer=offer, sources=sources or [],
+        web_sources=[{"url": u, "title": titles.get(u, ""), "domain": urlsplit(u).hostname or ""} for u in cited],
+        web_images=web_images_out, **_with_cost(usage_dict),
+    )
+
+
+def _read_skill(path: Path) -> str:
+    return path.read_text(encoding="utf-8").strip()
+
+
+def _run_b(question: str, lang: str, email: str | None) -> dict:
+    started = _now()
+    try:
+        system = f"{_read_skill(SKILL_B_FILE)}\n\n{_read_skill(TONALITAET_FILE)}"  # fehlt eine Datei: kein Modellaufruf
+        chunks, refs, bios, _emb = main._ask_context(question, [], lang, usage_email=email)
+        sources_by_id = main._load_sources()
+        offered = _limit_restricted_images(refs, sources_by_id)
+        with_images = _with_images(refs, offered)
+        llm_chunks = [
+            {**c, "images": [{**i.model_dump(), "from_source": i.from_source} for i in images]}
+            for c, images in zip(chunks, offered)
+        ]
+        context = llm._build_context(llm_chunks, lang, bios or None)
+        user = (
+            f"Kontext-Textausschnitte:\n\n{context}\n\nFrage: {question}\n\n"
+            f"{llm._LANGUAGE_REMINDERS[lang]}"
+            + (f"\n{llm._IMAGE_REMINDERS[lang]}" if any(c.get("images") for c in llm_chunks) else "")
+        )
+        message, usage_dict, stop = _call_claude(MODEL_B, system, user, "varianten_b", email, lang)
+        sources = [_slim(r) for r in _redact_restricted_refs(with_images, sources_by_id, True)]
+        return _finish_claude("b", MODEL_B, started, message, usage_dict, stop, lang=lang, sources=sources)
+    except Exception as exc:
+        return _failure("b", MODEL_B, started, exc)
+
+
+def _run_c(question: str, lang: str, email: str | None, offen: bool) -> dict:
+    started = _now()
+    try:
+        system = _C_BASE[lang] + ("" if offen else f"\n\n{_C_THEMA}")
+        message, usage_dict, stop = _call_claude(MODEL_C, system, f"Frage: {question}", "varianten_c", email, lang)
+        return _finish_claude("c", MODEL_C, started, message, usage_dict, stop, offer_allowed=not offen, lang=lang)
+    except Exception as exc:
+        return _failure("c", MODEL_C, started, exc)
+
+
+# --- Routen ---
+
+@router.post("/api/varianten/a", dependencies=[Depends(_limit)])
+def variante_a(body: VariantenIn, request: Request, x_lang: str = Header(default=i18n.DEFAULT_LANG)):
+    return _run_a(body.question, _lang(x_lang), _email(request))
+
+
+@router.post("/api/varianten/b", dependencies=[Depends(_limit)])
+def variante_b(body: VariantenIn, request: Request, x_lang: str = Header(default=i18n.DEFAULT_LANG)):
+    return _run_b(body.question, _lang(x_lang), _email(request))
+
+
+@router.post("/api/varianten/c", dependencies=[Depends(_limit)])
+def variante_c(body: VariantenIn, request: Request, x_lang: str = Header(default=i18n.DEFAULT_LANG)):
+    return _run_c(body.question, _lang(x_lang), _email(request), body.offen)
+
+
+@router.post("/api/varianten/titel", dependencies=[Depends(_limit)])
+def titel(body: VariantenIn, request: Request, x_lang: str = Header(default=i18n.DEFAULT_LANG)):
+    lang = _lang(x_lang)
+    try:
+        client = llm._get_client().with_options(timeout=15, max_retries=0)
+        response = client.messages.create(
+            model=llm.MODEL_NAME, max_tokens=30, system=_TITLE_SYSTEM[lang],
+            messages=[{"role": "user", "content": body.question}],
+        )
+        usage_log.track_anthropic(llm.MODEL_NAME, response.usage, "varianten_titel", _email(request))
+        title = "".join(b.text for b in response.content if getattr(b, "type", None) == "text").strip().strip("\"„“")
+        if title:
+            return {"title": title}
+    except Exception:
+        logging.getLogger("app.main").exception("Titel der Variantenseite fehlgeschlagen")
+    return {"title": body.question[:60]}
+
+
+@router.get("/api/varianten/skills")
+def skills():
+    try:
+        return {"main": _read_skill(SKILL_B_FILE), "tonalitaet": _read_skill(TONALITAET_FILE)}
+    except FileNotFoundError as exc:
+        raise HTTPException(404, f"Skill-Datei fehlt: {Path(exc.filename or '').name}")
+
+
+@router.get("/api/varianten/bild")
+def bild(u: str = "", s: str = ""):
+    if not web_images.verify(u, s):
+        raise HTTPException(403, "Ungültige Signatur")
+    try:
+        data, content_type = web_images.fetch_image(u)
+    except web_images.ImageError:
+        raise HTTPException(404, "Bild nicht verfügbar")
+    return Response(data, media_type=content_type, headers={"Cache-Control": "private, max-age=3600"})
