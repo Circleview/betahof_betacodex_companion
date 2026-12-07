@@ -54,3 +54,9 @@ def test_quellen_eval_lists_distinct_sources_and_authors_per_question(tmp_path, 
     out = capsys.readouterr().out
     assert calls == [("Was ist die Zellstruktur?", [], ev.TOP_K)]
     assert "Was ist die Zellstruktur? | Quellen 2 | Niels Pflaeging, Peter Pröll | f848 f848 7d19" in out
+
+
+def test_quellen_urteil_reports_treffer_or_fehlt_by_source_id_prefix():
+    assert ev.quellen_urteil(["4b77ca63-x", "aaaa"], "4b77") == "TREFFER"
+    assert ev.quellen_urteil(["aaaa"], "4b77") == "FEHLT"
+    assert ev.quellen_urteil(["aaaa"], "") == ""
