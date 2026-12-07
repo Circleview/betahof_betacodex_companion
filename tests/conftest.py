@@ -1,6 +1,6 @@
 import pytest
 
-from app import image_review, usage, vectorstore
+from app import extraction, image_review, llm, source_discovery, summarization, usage, vectorstore
 
 
 # 2026-09-26: Kostenmessung läuft an allen Claude-/TTS-/Transkriptions-
@@ -32,3 +32,21 @@ def _shared_vectorstore_client(tmp_path_factory):
 @pytest.fixture(autouse=True)
 def _no_image_review_api(monkeypatch):
     monkeypatch.setattr(image_review, "review_image", lambda *args, **kwargs: None)
+
+
+# Idee dce2e57f: nie die echte Anthropic-API aus Tests erreichen. Tests, die
+# einen Client brauchen, ersetzen den Getter selbst (patch/monkeypatch).
+def _no_real_client(*args, **kwargs):
+    raise RuntimeError("Test ruft die echte API auf - Client im Test ersetzen")
+
+
+@pytest.fixture(autouse=True)
+def _no_real_anthropic_client(monkeypatch):
+    for module, name in (
+        (llm, "_get_client"),
+        (source_discovery, "_get_client"),
+        (summarization, "_get_client"),
+        (image_review, "_get_client"),
+        (extraction, "_get_anthropic_client"),
+    ):
+        monkeypatch.setattr(module, name, _no_real_client)

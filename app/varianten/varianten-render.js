@@ -1,0 +1,78 @@
+// Idee dce2e57f: reine Hilfen der Variantenseite (ohne DOM, ohne Importe),
+// damit tests/varianten.test.mjs sie unter Node prüfen kann. Alles, was aus
+// Modellantworten oder fremden Seiten kommt, wird hier erst nach Prüfung
+// zu Markup; der Rest bleibt Text (textContent).
+
+// Nur http(s) wird zu einem Link; alles andere (javascript:, data:, ...) nicht.
+export function safeHref(url) {
+  try {
+    const u = new URL(url);
+    return u.protocol === 'https:' || u.protocol === 'http:' ? u.href : null;
+  } catch (err) {
+    return null;
+  }
+}
+
+// Bild-Quellen: https oder ein Bild der eigenen Quellenverwaltung bzw. des
+// Bild-Proxys; kein "//" (protokollrelativ), kein "..".
+export function safeImageSrc(src) {
+  if (typeof src !== 'string') return null;
+  if (/^https:\/\/[^\s]+$/.test(src)) return src;
+  if (/^\/api\/(sources\/[^\s?#]+|varianten\/bild\?[^\s]+)$/.test(src) && !src.includes('..')) return src;
+  return null;
+}
+
+const MARKER_RE = /\[bild:(\d{1,2})\.(\d{1,2})\]/;
+const ALL_MARKERS_RE = /\s*\[bild:\d{1,2}\.\d{1,2}\]/g;
+
+// Teilt den Antworttext hinter dem Absatz mit dem ersten gültigen Marker
+// [bild:n.m] (n = Ausschnitt wie [n], m = Bild der Quelle n). Ungültige oder
+// weitere Marker verschwinden. image ist null, wenn nichts Gültiges gefunden wurde.
+export function splitAtImageMarker(text, sources) {
+  let image = null;
+  let before = text;
+  let after = '';
+  const match = MARKER_RE.exec(text);
+  if (match) {
+    const source = (sources || [])[parseInt(match[1], 10) - 1];
+    const raw = source && Array.isArray(source.images) ? source.images[parseInt(match[2], 10) - 1] : null;
+    const src = raw && safeImageSrc(raw.src);
+    if (src) {
+      image = { src, alt: raw.alt || '', title: source.title || '' };
+      const end = text.indexOf('\n\n', match.index);
+      before = end === -1 ? text : text.slice(0, end);
+      after = end === -1 ? '' : text.slice(end);
+    }
+  }
+  return { before: before.replace(ALL_MARKERS_RE, ''), image, after: after.replace(ALL_MARKERS_RE, '') };
+}
+
+// Markdown (HTML wird vorher maskiert, siehe markdown.js) plus Beleg-Nummern [n]
+// als eigene Spans.
+export function answerHtml(text, renderMarkdown) {
+  // Nur Text außerhalb von Tags (sonst träfe es z. B. href="...[1]...").
+  return renderMarkdown(text)
+    .split(/(<[^>]*>)/)
+    .map((part, i) => (i % 2 ? part : part.replace(/\[(\d{1,2})\]/g, '<span class="vr-cite">[$1]</span>')))
+    .join('');
+}
+
+export function formatCost(eur, incomplete, lang) {
+  const text = new Intl.NumberFormat(lang === 'en' ? 'en-GB' : 'de-DE', {
+    minimumFractionDigits: 4,
+    maximumFractionDigits: 4,
+  }).format(eur || 0);
+  return `${incomplete ? '≥ ' : ''}${text} €`;
+}
+
+// Laufzähler: eine neue Frage macht alle noch laufenden Antworten der alten ungültig.
+export function createRunGuard() {
+  let current = 0;
+  return { next: () => ++current, isCurrent: (id) => id === current };
+}
+
+// Wie im Kreativmodus (static/creative.js): Cmd+Enter (Mac), Strg+Enter oder
+// Umschalt+Enter sendet; Enter allein bleibt Zeilenumbruch, IME nie.
+export function isSubmitShortcut(e) {
+  return e.key === 'Enter' && Boolean(e.shiftKey || e.metaKey || e.ctrlKey) && !e.isComposing;
+}

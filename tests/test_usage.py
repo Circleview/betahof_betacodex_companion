@@ -181,3 +181,12 @@ def test_monthly_history_includes_empty_months_and_filters_by_email():
     assert history[1]["calls"] == 2
     mine = usage.monthly_history([month], email="lena@test.local")
     assert mine[0]["calls"] == 1 and mine[0]["cost_usd"] == pytest.approx(0.03)
+
+
+# --- Idee dce2e57f: Preise für die 5.5-Modelle der Variantenseite ---
+
+
+@pytest.mark.parametrize("model,usd", [("claude-sonnet-5-5", 2.0 + 10.0), ("claude-opus-5-5", 4.0 + 20.0)])
+def test_cost_usd_known_for_5_5_models(model, usd):
+    entry = _usage(model=model, input_tokens=1_000_000, output_tokens=1_000_000)
+    assert usage.cost_usd(entry) == pytest.approx(usd)

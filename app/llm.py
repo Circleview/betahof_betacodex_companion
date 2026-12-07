@@ -475,9 +475,11 @@ def stream_answer_question(
             try:
                 if completed:
                     usage_log.track_anthropic_stream(model, stream, **usage_kwargs)
-                    stop_reason = stream.get_final_message().stop_reason
+                    final = stream.get_final_message()
+                    stop_reason = final.stop_reason
                     if info is not None:
                         info["stop_reason"] = stop_reason
+                        info["usage"] = {**usage_log.anthropic_usage(model, final.usage), "incomplete": False}
                     if stop_reason == "max_tokens":
                         logging.getLogger(__name__).warning("Antwort (ask) durch max_tokens abgeschnitten")
                 else:
@@ -487,6 +489,8 @@ def stream_answer_question(
                         snapshot_usage = None  # message_start fehlt noch: nichts zu erfassen
                     if snapshot_usage is not None:
                         usage_log.track_anthropic(model, snapshot_usage, **usage_kwargs)
+                        if info is not None:  # Idee dce2e57f: Untergrenze, Spalte zeigt "≥"
+                            info["usage"] = {**usage_log.anthropic_usage(model, snapshot_usage), "incomplete": True}
             except Exception:
                 logging.getLogger(__name__).exception("Kostenmessung (ask) fehlgeschlagen")
 

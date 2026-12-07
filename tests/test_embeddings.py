@@ -37,3 +37,38 @@ def test_get_model_is_thread_safe_and_loads_only_once(monkeypatch):
         t.join()
 
     assert call_count["n"] == 1
+
+
+def test_encode_is_serialized(monkeypatch):
+    """Idee dce2e57f: Der schnelle HF-Tokenizer verträgt keine parallelen
+    encode()-Aufrufe ("Already borrowed", auf macOS Segfault). Zwei Anfragen
+    gleichzeitig (z. B. Varianten A und B) dürfen nie zugleich kodieren."""
+    import threading, time
+
+    class ReentryModel:
+        active = 0
+
+        def encode(self, texts, normalize_embeddings=True):
+            ReentryModel.active += 1
+            try:
+                assert ReentryModel.active == 1, "encode parallel aufgerufen"
+                time.sleep(0.02)
+                import numpy as np
+                return np.zeros((len(texts), 3))
+            finally:
+                ReentryModel.active -= 1
+
+    monkeypatch.setattr(embeddings, "_model", ReentryModel())
+    errors = []
+
+    def work():
+        try:
+            embeddings.embed_query("x")
+            embeddings.embed_passages(["y"])
+        except AssertionError as exc:
+            errors.append(exc)
+
+    threads = [threading.Thread(target=work) for _ in range(4)]
+    [t.start() for t in threads]
+    [t.join() for t in threads]
+    assert errors == []

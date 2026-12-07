@@ -1,5 +1,6 @@
 import { initI18n, t } from '/i18n.js';
 import { initAuth, hasRole, onAuthChange } from '/auth.js';
+import { initMoreMenu, moreMenuState } from '/nav-more.js';
 
 // Gemeinsame Navigation (Backlog 2026-07-30): früher auf jeder Seite als
 // vier identische <a>-Blöcke von Hand kopiert - ein vergessenes Update an
@@ -99,6 +100,24 @@ const EXPLORE_ICON =
   '<circle cx="12" cy="18.5" r="2.2" fill="var(--color-bg)"></circle>' +
   '</svg>';
 
+// Idee dce2e57f: Testbereich für System-Admins - drei Spalten (Varianten).
+const VARIANTEN_ICON =
+  '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" ' +
+  'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+  '<rect x="3" y="4" width="4.5" height="16" rx="1"></rect>' +
+  '<rect x="9.75" y="4" width="4.5" height="16" rx="1"></rect>' +
+  '<rect x="16.5" y="4" width="4.5" height="16" rx="1"></rect>' +
+  '</svg>';
+
+// Drei Punkte im Kreis: Knopf des "Mehr"-Menüs auf dem Handy.
+const MORE_ICON =
+  '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" ' +
+  'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+  '<circle cx="6" cy="12" r="1.2" fill="currentColor"></circle>' +
+  '<circle cx="12" cy="12" r="1.2" fill="currentColor"></circle>' +
+  '<circle cx="18" cy="12" r="1.2" fill="currentColor"></circle>' +
+  '</svg>';
+
 // gated: Rolle, ab der der Link sichtbar ist (siehe updateNavVisibility;
 // Fragen-Log nur System-Admins, Änderungslog Quellen-Pfleger:innen) - Konversation und Quellenverzeichnis bleiben für
 // alle Besucher:innen sichtbar.
@@ -106,13 +125,16 @@ const EXPLORE_ICON =
 // einen defekten Link hat (siehe updateBrokenLinksBadge unten), damit das
 // von JEDER Seite aus auffällt, nicht erst nach dem Öffnen der
 // Quellenübersicht.
+// more: Idee dce2e57f - auf dem Handy (<= 480 px) wandert der Eintrag aus der
+// Leiste in das "Mehr"-Menü (siehe nav-more.js); am Desktop bleibt er in der Leiste.
 const NAV_LINKS = [
   { id: 'conversation-link', href: '/', icon: CONVERSATION_ICON, titleKey: 'index.viewConversation', gated: false },
   { id: 'creative-link', href: '/creative.html', icon: CREATIVE_ICON, titleKey: 'index.viewCreative', gated: false },
-  { id: 'explore-link', href: '/explore.html', icon: EXPLORE_ICON, titleKey: 'index.viewExplore', gated: false },
+  { id: 'explore-link', href: '/explore.html', icon: EXPLORE_ICON, titleKey: 'index.viewExplore', gated: false, more: true },
   { id: 'import-link', href: '/import.html', icon: IMPORT_ICON, titleKey: 'index.viewSources', gated: false, badge: true },
-  { id: 'question-log-link', href: '/question-log.html', icon: QUESTION_LOG_ICON, titleKey: 'index.viewQuestionLog', gated: 'system_admin' },
-  { id: 'changelog-link', href: '/changelog.html', icon: CHANGELOG_ICON, titleKey: 'index.viewChangelog', gated: 'quellen_pfleger' },
+  { id: 'question-log-link', href: '/question-log.html', icon: QUESTION_LOG_ICON, titleKey: 'index.viewQuestionLog', gated: 'system_admin', more: true },
+  { id: 'changelog-link', href: '/changelog.html', icon: CHANGELOG_ICON, titleKey: 'index.viewChangelog', gated: 'quellen_pfleger', more: true },
+  { id: 'varianten-link', href: '/varianten', icon: VARIANTEN_ICON, titleKey: 'index.viewVarianten', gated: 'system_admin', more: true },
 ];
 
 // Gleiches Warndreieck-Motiv wie das bestehende Vorbild für fehlgeschlagene
@@ -125,11 +147,12 @@ const NAV_WARNING_BADGE_ICON =
   '<circle cx="12" cy="17" r="0.6" fill="currentColor" stroke="none"></circle>' +
   '</svg>';
 
-function buildNavLink({ id, href, icon, gated, badge }) {
+function buildNavLink({ id, href, icon, gated, badge, more }) {
   const a = document.createElement('a');
   a.id = id;
   a.href = href;
   if (gated) a.classList.add('hidden');
+  if (more) a.classList.add('nav-more-item');
   a.innerHTML = icon;
   if (badge) {
     const badgeEl = document.createElement('span');
@@ -172,14 +195,45 @@ function applyNavTexts() {
     el.setAttribute('aria-label', label);
   });
   document.querySelector('.header-actions')?.setAttribute('aria-label', t('nav.main'));
+  const moreButton = document.getElementById('nav-more-button');
+  if (moreButton) {
+    moreButton.title = t('nav.moreTitle');
+    moreButton.setAttribute('aria-label', t('nav.moreTitle'));
+  }
+  document.getElementById('nav-more-menu')?.setAttribute('aria-label', t('nav.moreTitle'));
+  syncMoreMenu();
   const brandName = document.querySelector('#brand-link .brand-name');
   if (brandName) brandName.textContent = t('index.brandName');
+}
+
+// Idee dce2e57f: Einträge des Mehr-Menüs neu aufbauen (Rolle und Sprache
+// können sich ändern); ohne sichtbare Einträge verschwindet der Knopf.
+function syncMoreMenu() {
+  const wrapper = document.getElementById('nav-more');
+  const menu = document.getElementById('nav-more-menu');
+  if (!wrapper || !menu) return;
+  const { entries, showButton } = moreMenuState(NAV_LINKS, hasRole);
+  wrapper.hidden = !showButton;
+  menu.replaceChildren(
+    ...entries.map(({ href, icon, titleKey }) => {
+      const a = document.createElement('a');
+      a.href = href;
+      a.className = 'nav-more-link';
+      const label = document.createElement('span');
+      label.textContent = t(titleKey);
+      a.insertAdjacentHTML('afterbegin', icon);
+      a.appendChild(label);
+      return a;
+    }),
+  );
+  if (!showButton) menu.hidden = true;
 }
 
 function updateNavVisibility() {
   NAV_LINKS.filter((link) => link.gated).forEach(({ id, gated }) => {
     document.getElementById(id)?.classList.toggle('hidden', !hasRole(gated));
   });
+  syncMoreMenu();
   // Das Badge der defekten Links bleibt bei Quellen-Pfleger:innen.
   updateBrokenLinksBadge(hasRole('quellen_pfleger'));
 }
@@ -218,6 +272,24 @@ function renderHeaderShell() {
   actions.className = 'header-actions';
   actions.setAttribute('aria-label', t('nav.main'));
   NAV_LINKS.forEach((link) => actions.appendChild(buildNavLink(link)));
+  // Idee dce2e57f: "Mehr"-Menü, nur auf dem Handy sichtbar (style.css).
+  const moreWrapper = document.createElement('div');
+  moreWrapper.id = 'nav-more';
+  moreWrapper.className = 'nav-more';
+  moreWrapper.hidden = true;
+  const moreButton = document.createElement('button');
+  moreButton.type = 'button';
+  moreButton.id = 'nav-more-button';
+  moreButton.className = 'nav-more-button';
+  moreButton.setAttribute('aria-haspopup', 'true');
+  moreButton.setAttribute('aria-controls', 'nav-more-menu');
+  moreButton.innerHTML = MORE_ICON;
+  const moreMenu = document.createElement('div');
+  moreMenu.id = 'nav-more-menu';
+  moreMenu.className = 'popover nav-more-menu';
+  moreWrapper.append(moreButton, moreMenu);
+  actions.appendChild(moreWrapper);
+  initMoreMenu({ doc: document, wrapper: moreWrapper, button: moreButton, menu: moreMenu });
   if (langSwitcher) actions.appendChild(langSwitcher);
   if (authWidget) actions.appendChild(authWidget);
 

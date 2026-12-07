@@ -85,6 +85,7 @@ def _ask_event_stream(
     usage=None,
     can_view_full_text=True,
     answer_extra=None,
+    info=None,
 ):
     """Generator für die NDJSON-Stream-Antwort von /api/ask: ein frühes
     "sources"-Event (Titel/Autor:in/Link, siehe unten), dann ein "delta"-
@@ -133,8 +134,11 @@ def _ask_event_stream(
     creative_link_url = f"/creative.html?instruction={quote(question_text)}"
 
     try:
+        # info (Idee dce2e57f, Variantenseite): nimmt Verbrauch und Stopp-Grund
+        # der Antwort entgegen; nur übergeben, wenn der Aufrufer es verlangt.
+        extra = {} if info is None else {"info": info}
         for delta in llm.stream_answer_question(
-            question_text, llm_chunks, lang=lang, author_bios=author_bios, history=history, usage=usage
+            question_text, llm_chunks, lang=lang, author_bios=author_bios, history=history, usage=usage, **extra
         ):
             buffer += delta
             # Ersetzt eine bereits VOLLSTÄNDIG angekommene Platzhalter-

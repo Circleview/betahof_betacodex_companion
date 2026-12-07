@@ -6,6 +6,9 @@ MODEL_NAME = "intfloat/multilingual-e5-base"
 
 _model = None
 _model_lock = threading.Lock()
+# Der schnelle HF-Tokenizer ist nicht threadsicher ("Already borrowed",
+# auf macOS Segfault). ponytail: globaler Lock, Query-Embedding dauert ~20 ms.
+_encode_lock = threading.Lock()
 
 
 def _get_model() -> SentenceTransformer:
@@ -35,10 +38,12 @@ def preload_model() -> None:
 def embed_passages(texts: list[str]) -> list[list[float]]:
     model = _get_model()
     prefixed = [f"passage: {t}" for t in texts]
-    return model.encode(prefixed, normalize_embeddings=True).tolist()
+    with _encode_lock:
+        return model.encode(prefixed, normalize_embeddings=True).tolist()
 
 
 def embed_query(text: str) -> list[float]:
     model = _get_model()
-    embedding = model.encode([f"query: {text}"], normalize_embeddings=True)
+    with _encode_lock:
+        embedding = model.encode([f"query: {text}"], normalize_embeddings=True)
     return embedding[0].tolist()

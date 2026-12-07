@@ -31,6 +31,10 @@ RETENTION_DAYS = 730
 PRICES_USD_PER_MTOK = {
     "claude-sonnet-5": (2.00, 10.00),
     "claude-haiku-4-5-20251001": (1.00, 5.00),
+    # Idee dce2e57f (Variantenseite). 5.5-Modelle: Cache-Lesen kostet 0,05x
+    # statt 0,10x - hier ungenutzt, daher keine eigene Rechnung.
+    "claude-sonnet-5-5": (2.00, 10.00),
+    "claude-opus-5-5": (4.00, 20.00),
 }
 CACHE_WRITE_FACTOR = 1.25  # 5-Minuten-Cache
 CACHE_READ_FACTOR = 0.10

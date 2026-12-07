@@ -1069,3 +1069,39 @@ def test_advisory_rule_is_not_creative_case_and_keeps_no_filler(lang):
     rule = rule.split("\n- ", 1)[0]
     assert llm.CREATIVE_LINK_PLACEHOLDER not in rule
     assert ("keine Längengrenze" if lang == "de" else "not a length limit") in rule
+
+
+# --- Idee dce2e57f: info["usage"] (Verbrauch der Antwort für die Variantenseite) ---
+
+
+def _usage_obj(inp=10, out=20):
+    return MagicMock(
+        input_tokens=inp, output_tokens=out, cache_creation_input_tokens=0, cache_read_input_tokens=0,
+        server_tool_use=None,
+    )
+
+
+def test_stream_info_usage_filled_after_completed_stream():
+    client = _fake_client("Antwort")
+    stream = client.messages.stream.return_value.__enter__.return_value
+    stream.get_final_message.return_value = MagicMock(stop_reason="end_turn", usage=_usage_obj(11, 22))
+    info = {}
+    with patch.object(llm, "_get_client", return_value=client):
+        "".join(llm.stream_answer_question("Frage?", [], info=info))
+    assert info["usage"]["input_tokens"] == 11 and info["usage"]["output_tokens"] == 22
+    assert info["usage"]["model"] == llm.MODEL_NAME
+    assert info["usage"]["incomplete"] is False
+
+
+def test_stream_info_usage_marked_incomplete_on_abort():
+    client = MagicMock()
+    stream = client.messages.stream.return_value.__enter__.return_value
+    stream.text_stream = iter(["Erstes", "Zweites"])
+    stream.current_message_snapshot.usage = _usage_obj(5, 1)
+    info = {}
+    with patch.object(llm, "_get_client", return_value=client):
+        gen = llm.stream_answer_question("Frage?", [], info=info)
+        next(gen)
+        gen.close()
+    assert info["usage"]["input_tokens"] == 5
+    assert info["usage"]["incomplete"] is True

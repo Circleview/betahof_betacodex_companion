@@ -57,3 +57,32 @@ def test_markdown_table_has_one_row_per_question_and_variant():
     lines = bm.render_markdown(results).splitlines()
     assert lines[0].startswith("| Frage | Variante |")
     assert len([l for l in lines if l.startswith("| F1 | basis")]) == 1
+
+
+# --- Idee dce2e57f: Tonalität messen ---
+
+def test_dont_terms_come_from_tonalitaet_file():
+    terms = bm.dont_terms()
+    assert {"Mitarbeiter", "Abteilung", "Schnittstelle", "Budget", "abholen", "Leistungsträger"} <= set(terms)
+    assert "High Performer" in terms  # Klammer mit Großbuchstaben = eigener Begriff
+    assert "jemanden" not in terms and not any("(" in t for t in terms)
+
+
+def test_dont_hits_count_every_occurrence_whole_words_only():
+    assert bm.count_dont_hits("Die Abteilung und die Abteilungen, jede Schnittstelle.") == 3
+    assert bm.count_dont_hits("Mitarbeitende und Zellen.") == 0
+    assert bm.count_dont_hits("Man weiß es nicht, Mannschaft schon.") == 1  # "man" nur als ganzes Wort
+    assert bm.count_dont_hits("") == 0
+
+
+def test_cite_rate_is_sentences_with_reference_over_all_sentences():
+    assert bm.cite_rate("Eins [1]. Zwei. Drei [2][3]. Vier?") == 0.5
+    assert bm.cite_rate("") == 0.0
+
+
+def test_summarize_and_table_include_dont_hits_and_cite_rate():
+    runs = [{"answer": "Die Abteilung [1]. Ohne.", "stop_reason": "end_turn"}]
+    s = bm.summarize(runs)
+    assert s["dont_hits"] == 1 and s["cite_rate"] == 0.5
+    header = bm.render_markdown({"F": {"stimme": runs}}).splitlines()[0]
+    assert "Don't-Treffer" in header and "Belegquote" in header

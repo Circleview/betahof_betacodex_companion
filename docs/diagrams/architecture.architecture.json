@@ -127,7 +127,7 @@
       "id": "claude_api",
       "type": "cloud",
       "label": "Claude API",
-      "sublabel": "Haiku 4.5 + Sonnet 5",
+      "sublabel": "Haiku 4.5, Sonnet 5/5.5, Opus 5.5",
       "pos": [
         720,
         260
@@ -135,6 +135,20 @@
       "size": [
         140,
         60
+      ]
+    },
+    {
+      "id": "web",
+      "type": "external",
+      "label": "Fremde Webseiten",
+      "sublabel": "og:image, nur Admin-Testbereich",
+      "pos": [
+        720,
+        430
+      ],
+      "size": [
+        150,
+        62
       ]
     }
   ],
@@ -216,6 +230,13 @@
         215,
         510
       ]
+    },
+    {
+      "from": "app",
+      "to": "web",
+      "label": "Bild-Abruf + Proxy (SSRF-geprüft)",
+      "variant": "security",
+      "labelDy": 24
     }
   ],
   "cards": [
@@ -242,6 +263,15 @@
       "items": [
         "Middleware guard_crawlers in der FastAPI-Instanz: Sperrliste = static/robots.txt, 429 mit Retry-After je Gast-IP",
         "Gäste erhalten keinen Volltext; ihre Suche läuft über GET /api/sources/search und liefert nur IDs"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Testbereich /varianten (nur System-Admin)",
+      "items": [
+        "Variante A heutiger Chat (Haiku), B Sonnet 5.5 mit Skill, C Opus 5.5 frei; B und C mit Websuche",
+        "Nie im Fragen-Log; Kosten unter eigenen Kanälen (varianten_*), 40 Aufrufe je 10 Minuten",
+        "Web-Bilder: og:image-Abruf mit SSRF-Schutz, Auslieferung nur über signierten, neu kodierten Bild-Proxy"
       ]
     }
   ]
