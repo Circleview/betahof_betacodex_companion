@@ -11223,3 +11223,13 @@ def test_handoff_rejects_invalid_log_id_and_rating(client):
     for extra in ({"log_id": "xyz"}, {"rating": 6}, {"rating": 0}, {"rating": "3"}):
         res = client.post("/api/conversation-handoff", json={"history": [{**_HANDOFF_TURN, **extra}]})
         assert res.status_code == 422, extra
+
+
+def test_answer_rating_endpoint_exempt_from_early_access(anon_client, monkeypatch):
+    # Wie /api/answer-feedback: ohne Ausnahme bekäme der POST die Gate-Seite (200).
+    monkeypatch.setenv("EARLY_ACCESS_PASSWORD", "geheim123")
+    monkeypatch.delenv("ANSWER_RATING_ENABLED", raising=False)
+    assert anon_client.post("/api/answer-rating", json={"log_id": "a" * 32, "rating": 3}).status_code == 404
+
+    monkeypatch.setenv("ANSWER_RATING_ENABLED", "true")
+    assert anon_client.post("/api/answer-rating", json={"log_id": "a" * 32, "rating": 9}).status_code == 422
