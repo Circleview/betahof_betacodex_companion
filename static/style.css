@@ -446,22 +446,76 @@ header h1 {
 #explore-link:hover,
 #creative-link:hover,
 #question-log-link:hover,
-#changelog-link:hover {
+#changelog-link:hover,
+#varianten-link:hover {
   border-color: var(--color-text);
   background: var(--color-text);
   color: var(--color-bg);
 }
 
+/* Idee dce2e57f: "Mehr"-Menü (nur Handy). Auf <= 480 px wandern Erkunden,
+   Fragen-Log, Änderungslog und Testbereich aus der Leiste in ein Dropdown
+   (ersetzt die frühere Regel, die Fragen-Log/Änderungslog dort ausblendete).
+   !important nötig, da updateNavVisibility() .hidden entfernt. */
+.nav-more {
+  display: none;
+  position: relative;
+}
+
+.nav-more-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.nav-more-button:hover,
+.nav-more-button[aria-expanded="true"] {
+  color: var(--color-text);
+}
+
+.nav-more-link {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0.25rem;
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.nav-more-link:focus-visible {
+  outline: 2px solid var(--color-text);
+  outline-offset: 2px;
+}
+
 @media (max-width: 480px) {
-  /* Nutzerwunsch (2026-08-26): auf Mobile geht Header-Platz für die beiden
-     Log-Icons (Fragen-Log, Änderungs-Log) verloren - beide sind ohnehin nur
-     für Quellen-Pfleger:innen sichtbar (siehe gated: true in header.js), auf
-     Mobile bleiben sie zusätzlich immer ausgeblendet. !important nötig, da
-     updateNavVisibility() für Pfleger:innen die .hidden-Klasse entfernt und
-     sonst wieder auf dem Home-Bildschirm anzeigen würde. */
-  #question-log-link,
-  #changelog-link {
+  .nav-more-item {
     display: none !important;
+  }
+
+  .nav-more:not([hidden]) {
+    display: inline-flex;
+  }
+
+  /* Überschreibt die mobile .popover-Regel (position: static): das Menü
+     schwebt rechtsbündig unter dem Knopf, statt die Leiste zu verschieben. */
+  .nav-more-menu[hidden] {
+    display: none;
+  }
+
+  .nav-more .nav-more-menu {
+    position: absolute;
+    top: calc(100% + 10px);
+    right: 0;
+    left: auto;
+    margin-top: 0;
+    width: min(260px, calc(100vw - 3rem));
+    padding: 0.5rem 1rem;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
   }
 }
 
