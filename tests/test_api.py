@@ -11074,3 +11074,152 @@ def test_source_list_shows_image_count_only_to_curators(client, anon_client):
     assert mine[source_id]["image_count"] == 2
     theirs = {s["id"]: s for s in anon_client.get("/api/sources?include_text=false").json()}
     assert theirs.get(source_id, {"image_count": 0})["image_count"] == 0
+
+
+# Idee 918e687b: Antwort-Bewertung 1-5 hinter ANSWER_RATING_ENABLED.
+def _ask_events(client, **extra):
+    client.post("/api/sources", json={"title": "Q", "text": "Text."})
+    res = client.post("/api/ask", json={"question": "Frage?", "is_first_message": True, **extra})
+    return [json.loads(line) for line in res.text.splitlines()]
+
+
+def _answer_events(events):
+    return [e for e in events if e["type"] == "answer"]
+
+
+def _rating_on(monkeypatch):
+    monkeypatch.setenv("ANSWER_RATING_ENABLED", "true")
+    monkeypatch.setattr(main_module, "IS_DEV_ENVIRONMENT", False)
+
+
+def test_rating_off_answer_event_has_no_log_id_and_entry_no_variant(client, monkeypatch):
+    monkeypatch.delenv("ANSWER_RATING_ENABLED", raising=False)
+    monkeypatch.setattr(main_module, "IS_DEV_ENVIRONMENT", False)
+
+    answers = _answer_events(_ask_events(client))
+
+    assert answers and all(set(a) == {"type", "answer"} for a in answers)
+    entry = question_log.list_entries()[0]
+    assert "variant" not in entry and "rating" not in entry
+
+
+def test_rating_endpoint_is_404_when_off(client, monkeypatch):
+    monkeypatch.delenv("ANSWER_RATING_ENABLED", raising=False)
+
+    res = client.post("/api/answer-rating", json={"log_id": "a" * 32, "rating": 3})
+
+    assert res.status_code == 404
+
+
+def test_rating_on_answer_event_carries_logged_id_and_entry_has_variant_a(client, monkeypatch):
+    _rating_on(monkeypatch)
+
+    answers = _answer_events(_ask_events(client))
+
+    entry = question_log.list_entries()[0]
+    assert answers and all(a["log_id"] == entry["id"] for a in answers)
+    assert entry["variant"] == "A"
+
+
+def test_rating_variant_is_never_taken_from_request(client, monkeypatch):
+    _rating_on(monkeypatch)
+
+    _ask_events(client, variant="Z")
+
+    assert question_log.list_entries()[0]["variant"] == "A"
+
+
+def test_rating_on_in_dev_gives_throwaway_hex_id_and_logs_nothing(client, monkeypatch):
+    monkeypatch.setenv("ANSWER_RATING_ENABLED", "true")  # client-Fixture: IS_DEV_ENVIRONMENT True
+
+    answers = _answer_events(_ask_events(client))
+
+    assert answers and re.fullmatch(r"[0-9a-f]{32}", answers[0]["log_id"])
+    assert question_log.list_entries() == []
+    res = client.post("/api/answer-rating", json={"log_id": answers[0]["log_id"], "rating": 3})
+    assert res.status_code == 200 and question_log.list_entries() == []
+
+
+def test_rating_on_system_admin_gets_null_log_id(anon_client, monkeypatch):
+    login(anon_client, "admin@test.local", users.SYSTEM_ADMIN)
+    _rating_on(monkeypatch)
+
+    answers = _answer_events(_ask_events(anon_client))
+
+    assert answers and all(a["log_id"] is None for a in answers)
+
+
+def test_rating_stores_value_and_second_rating_changes_nothing(client, monkeypatch):
+    _rating_on(monkeypatch)
+    entry_id = _answer_events(_ask_events(client))[0]["log_id"]
+
+    assert client.post("/api/answer-rating", json={"log_id": entry_id, "rating": 4}).status_code == 200
+    assert client.post("/api/answer-rating", json={"log_id": entry_id, "rating": 1}).status_code == 200
+
+    entry = question_log.list_entries()[0]
+    assert entry["rating"] == 4 and "rating" in entry["event_types"]
+
+
+def test_rating_rejects_bad_values_and_formats(client, monkeypatch):
+    _rating_on(monkeypatch)
+    good = "a" * 32
+    for body in (
+        {"log_id": good, "rating": 0},
+        {"log_id": good, "rating": 6},
+        {"log_id": good, "rating": True},
+        {"log_id": good, "rating": "3"},
+        {"log_id": "nicht-hex", "rating": 3},
+        {"log_id": "A" * 32, "rating": 3},
+    ):
+        assert client.post("/api/answer-rating", json=body).status_code == 422, body
+
+
+def test_rating_unknown_id_is_200_without_change(client, monkeypatch):
+    _rating_on(monkeypatch)
+    _ask_events(client)
+    before = question_log.list_entries()
+
+    res = client.post("/api/answer-rating", json={"log_id": "b" * 32, "rating": 3})
+
+    assert res.status_code == 200 and question_log.list_entries() == before
+
+
+def test_rating_is_rate_limited_after_30_per_hour(client, monkeypatch):
+    _rating_on(monkeypatch)
+    body = {"log_id": "b" * 32, "rating": 3}
+
+    codes = [client.post("/api/answer-rating", json=body).status_code for _ in range(31)]
+
+    assert codes[:30] == [200] * 30 and codes[30] == 429
+
+
+def test_question_log_entry_out_has_rating_and_variant(admin_client):
+    entry_id = question_log.log_question("Frage", variant="A")
+    question_log.set_rating(entry_id, 2)
+
+    entry = admin_client.get("/api/question-log").json()[0]
+
+    assert entry["rating"] == 2 and entry["variant"] == "A"
+
+
+def test_handoff_roundtrip_keeps_log_id_and_rating(client):
+    turn = {**_HANDOFF_TURN, "log_id": "c" * 32, "rating": 4}
+    token = client.post("/api/conversation-handoff", json={"history": [turn]}).json()["token"]
+
+    got = client.get(f"/api/conversation-handoff/{token}").json()["history"][0]
+
+    assert got["log_id"] == "c" * 32 and got["rating"] == 4
+
+
+def test_handoff_without_log_id_and_rating_works(client):
+    token = client.post("/api/conversation-handoff", json={"history": [_HANDOFF_TURN]}).json()["token"]
+
+    got = client.get(f"/api/conversation-handoff/{token}").json()["history"][0]
+
+    assert not got.get("log_id") and not got.get("rating")
+
+
+def test_handoff_rejects_invalid_log_id_and_rating(client):
+    for extra in ({"log_id": "xyz"}, {"rating": 6}, {"rating": 0}, {"rating": "3"}):
+        res = client.post("/api/conversation-handoff", json={"history": [{**_HANDOFF_TURN, **extra}]})
+        assert res.status_code == 422, extra
