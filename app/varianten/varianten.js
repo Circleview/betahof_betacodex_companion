@@ -3,7 +3,7 @@
 import { initI18n, t, getLang } from '/i18n.js';
 import { initAuth } from '/auth.js';
 import { renderMarkdown } from '/markdown.js';
-import { answerHtml, createRunGuard, formatCost, safeHref, safeImageSrc, splitAtImageMarker } from '/varianten/varianten-render.js';
+import { answerHtml, createRunGuard, formatCost, isSubmitShortcut, safeHref, safeImageSrc, splitAtImageMarker } from '/varianten/varianten-render.js';
 
 await initI18n();
 await initAuth();
@@ -50,12 +50,6 @@ const PROPS = () => ({
     [t('varianten.prop.proofs'), t('varianten.propC.proofs')],
     [t('varianten.prop.history'), t('varianten.propC.history')],
   ],
-});
-const EXAMPLES = () => ({
-  exBeta: t('varianten.exBetaQuestion'),
-  exPflaeging: t('varianten.exPflaegingQuestion'),
-  exForeign: t('varianten.exForeignQuestion'),
-  exLong: t('varianten.exLongQuestion'),
 });
 
 const form = document.getElementById('vr-form');
@@ -195,8 +189,12 @@ function columnNode(variant) {
   article.append(head, metaLine(col), answerNode(variant, col.data));
   if (variant === 'b') {
     if (state.skills) {
+      const link = el('a', 'vr-skill-link', t('varianten.skillMainLink'));
+      link.href = '/varianten/skill/beta-kodex-offen';
+      link.target = '_blank';
+      link.rel = 'noopener';
       article.append(
-        skillBox('varianten.skillMainTitle', 'varianten.skillMainAria', state.skills.main),
+        link,
         skillBox('varianten.skillToneTitle', 'varianten.skillToneAria', state.skills.tonalitaet),
       );
     } else if (state.skillsError) {
@@ -289,11 +287,10 @@ form.addEventListener('submit', async (event) => {
   sendEl.disabled = false;
 });
 
-document.querySelectorAll('.vr-example').forEach((button) => {
-  button.addEventListener('click', () => {
-    questionEl.value = EXAMPLES()[button.dataset.example];
-    questionEl.focus();
-  });
+questionEl.addEventListener('keydown', (e) => {
+  if (!isSubmitShortcut(e)) return;
+  e.preventDefault();
+  if (!sendEl.disabled) form.requestSubmit();
 });
 
 propsToggle.addEventListener('click', () => {

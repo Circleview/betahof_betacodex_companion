@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { renderMarkdown } from '../static/markdown.js';
-import { answerHtml, createRunGuard, formatCost, safeHref, safeImageSrc, splitAtImageMarker } from '../app/varianten/varianten-render.js';
+import { answerHtml, createRunGuard, formatCost, isSubmitShortcut, safeHref, safeImageSrc, splitAtImageMarker } from '../app/varianten/varianten-render.js';
 
 test('javascript:-Link wird kein <a>', () => {
   const html = answerHtml('Klick [hier](javascript:alert(1)) jetzt', renderMarkdown);
@@ -71,4 +71,13 @@ test('Laufzähler verwirft veraltete Antworten', () => {
   const second = guard.next();
   assert.equal(guard.isCurrent(first), false);
   assert.equal(guard.isCurrent(second), true);
+});
+
+test('Cmd/Strg/Umschalt+Enter sendet, Enter allein und IME nicht', () => {
+  assert.equal(isSubmitShortcut({ key: 'Enter', metaKey: true }), true);
+  assert.equal(isSubmitShortcut({ key: 'Enter', ctrlKey: true }), true);
+  assert.equal(isSubmitShortcut({ key: 'Enter', shiftKey: true }), true);
+  assert.equal(isSubmitShortcut({ key: 'Enter' }), false);
+  assert.equal(isSubmitShortcut({ key: 'Enter', metaKey: true, isComposing: true }), false);
+  assert.equal(isSubmitShortcut({ key: 'a', metaKey: true }), false);
 });

@@ -70,3 +70,9 @@ export function createRunGuard() {
   let current = 0;
   return { next: () => ++current, isCurrent: (id) => id === current };
 }
+
+// Wie im Kreativmodus (static/creative.js): Cmd+Enter (Mac), Strg+Enter oder
+// Umschalt+Enter sendet; Enter allein bleibt Zeilenumbruch, IME nie.
+export function isSubmitShortcut(e) {
+  return e.key === 'Enter' && Boolean(e.shiftKey || e.metaKey || e.ctrlKey) && !e.isComposing;
+}

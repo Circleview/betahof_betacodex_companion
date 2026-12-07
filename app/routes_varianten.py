@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 
 import anthropic
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, PlainTextResponse, Response
 
 from app import i18n, llm, ratelimit, routes_ask, web_images, web_search_tool
 from app import usage as usage_log
@@ -354,6 +354,18 @@ def titel(body: VariantenIn, request: Request, x_lang: str = Header(default=i18n
     except Exception:
         logging.getLogger("app.main").exception("Titel der Variantenseite fehlgeschlagen")
     return {"title": body.question[:60]}
+
+
+@router.get("/varianten/skill/{name}", include_in_schema=False)
+def skill_text(name: str):
+    """Skill als Textseite (Link auf der Testseite statt Kasten)."""
+    files = {"beta-kodex-offen": SKILL_B_FILE, "tonalitaet": TONALITAET_FILE}
+    if name not in files:
+        raise HTTPException(404, "Not Found")
+    try:
+        return PlainTextResponse(_read_skill(files[name]), headers={"Cache-Control": "no-cache"})
+    except FileNotFoundError:
+        raise HTTPException(404, "Skill-Datei fehlt")
 
 
 @router.get("/api/varianten/skills")

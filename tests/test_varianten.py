@@ -523,3 +523,13 @@ def test_stream_failure_still_records_incomplete_cost(env, raises):
     assert body["status"] in ("error", "timeout")
     entry = usage.list_entries()[-1]
     assert entry["channel"] == "varianten_c" and entry["incomplete"] is True and entry["cost_usd"] > 0
+
+
+def test_skill_link_serves_plain_text(env):
+    """Nutzerwunsch: Skill „Beta-Kodex offen“ nur verlinken, als Textseite."""
+    res = env.client.get("/varianten/skill/beta-kodex-offen")
+    assert res.status_code == 200
+    assert res.headers["content-type"].startswith("text/plain")
+    assert res.text == "SKILL-B-TEXT"
+    assert env.client.get("/varianten/skill/tonalitaet").text == "TONALITAET-TEXT"
+    assert env.client.get("/varianten/skill/etc-passwd").status_code == 404
