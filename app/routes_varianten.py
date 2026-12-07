@@ -28,7 +28,7 @@ router = APIRouter(dependencies=[Depends(main.require_role(users.SYSTEM_ADMIN))]
 VARIANTEN_DIR = Path(__file__).parent / "varianten"
 PROMPTS_DIR = Path(__file__).parent / "prompts"
 SKILL_B_FILE = PROMPTS_DIR / "variante_b.md"
-TONALITAET_FILE = llm.TONALITAET_FILE
+TONALITAET_FILE = PROMPTS_DIR / "tonalitaet.md"
 
 MODEL_B = "claude-sonnet-5-5"
 MODEL_C = "claude-opus-5-5"

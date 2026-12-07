@@ -18,9 +18,6 @@ def env(tmp_path, monkeypatch):
     voice = tmp_path / "stimme.md"
     voice.write_text("STIMME VERSION EINS", encoding="utf-8")
     monkeypatch.setattr(llm, "STIMME_FILE", voice)
-    tone = tmp_path / "tonalitaet.md"
-    tone.write_text("TONALITAET", encoding="utf-8")
-    monkeypatch.setattr(llm, "TONALITAET_FILE", tone)
     calls = {"context": [], "stream": []}
     state = {"raw": None, "boom": None}
 
@@ -86,7 +83,7 @@ def test_left_column_has_no_voice_and_right_column_has_it(env):
     by_system = {s["system"] for s in env["calls"]["stream"]}
     assert llm._BASE_PROMPTS["de"] in by_system
     voiced = [s["system"] for s in env["calls"]["stream"] if s["system"] != llm._BASE_PROMPTS["de"]]
-    assert len(voiced) == 1 and voiced[0] == llm.build_chat_system("de", "STIMME VERSION EINS", "TONALITAET")
+    assert len(voiced) == 1 and voiced[0] == llm.build_chat_system("de", "STIMME VERSION EINS")
 
 
 def test_result_has_answer_quotes_and_counts_per_column(env):
@@ -117,7 +114,7 @@ def test_sonnet_only_when_requested_with_own_model_and_tokens(env):
     assert set(cols) == {"basis", "stimme", "sonnet"}
     sonnet = [s for s in env["calls"]["stream"] if s["model"] == "claude-sonnet-5"]
     assert len(sonnet) == 1 and sonnet[0]["max_tokens"] == 4096
-    assert sonnet[0]["system"] == llm.build_chat_system("de", "STIMME VERSION EINS", "TONALITAET")
+    assert sonnet[0]["system"] == llm.build_chat_system("de", "STIMME VERSION EINS")
 
 
 def test_costs_go_to_channel_vergleich(env):
@@ -137,8 +134,8 @@ def test_voice_file_change_between_rounds_takes_effect(env):
     env["calls"]["stream"].clear()
     post(env)
     systems = [s["system"] for s in env["calls"]["stream"]]
-    assert llm.build_chat_system("de", "STIMME VERSION ZWEI", "TONALITAET") in systems
-    assert llm.build_chat_system("de", "STIMME VERSION EINS", "TONALITAET") not in systems
+    assert llm.build_chat_system("de", "STIMME VERSION ZWEI") in systems
+    assert llm.build_chat_system("de", "STIMME VERSION EINS") not in systems
 
 
 def test_missing_voice_file_fails_only_voice_column(env):

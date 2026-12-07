@@ -168,15 +168,6 @@ Programmierkenntnisse ändern. Die Dev-Seite `/dev/vergleich` (nur mit
 `ENVIRONMENT=development`, sonst 404) zeigt dieselbe Frage mit denselben Quellen
 nebeneinander: ohne Stimme, mit Stimme und optional mit Sonnet.
 
-Nach der Stimme steht die **Tonalität** „Macht der Sprache“ (`app/prompts/tonalitaet.md`,
-Idee dce2e57f): Sie ordnet Begriffe der „hellen Seite“ der Organisationssprache (Dos) und der
-„dunklen Seite“ (Don’ts) und verlangt, dass die Antwort in eigenen Sätzen die helle Seite
-nutzt und dunkle Begriffe nur eingeordnet nennt. Der Chat bekommt die Datei ohne die Zeile
-zur Herkunft des Plakats. Im **Testbereich** `/varianten` (nur System-Admin, nie im Fragen-Log)
-zeigt dieselbe Frage drei Varianten: A (heutiger Chat, Haiku), B (Sonnet mit dem Skill
-`app/prompts/variante_b.md` samt Tonalität, kuratierte Quellen und Websuche) und C (Opus
-frei mit Websuche und Themen-Check).
-
 ### Was wir über Prompts gelernt haben
 
 - **Nähe schlägt Position.** Regeln weit oben im System-Prompt wurden bei langem
@@ -279,8 +270,6 @@ sind willkommen.
 | Prompts, Erinnerungen, Kreativ-Modus | `app/llm.py` |
 | Stilrichtlinie Kreativ-Modus | `app/prompts/humanizer.md` |
 | Beraterstimme (Chat, MCP) | `app/prompts/beraterstimme.md` |
-| Tonalität „Macht der Sprache“ (Chat, Variante B) | `app/prompts/tonalitaet.md` |
-| Testbereich Varianten A/B/C (nur System-Admin) | `app/routes_varianten.py`, `app/varianten/` |
 | Dev-Vergleichsseite (nur Dev) | `app/dev_vergleich/` |
 | Suche, Sortierung, Hybrid-Suche, Sicherheitsnetze | `app/retrieval.py` |
 | Vektordatenbank | `app/vectorstore.py` |
@@ -319,7 +308,7 @@ sind willkommen.
 
 Diese Tabelle wird aus dem Code erzeugt. Ändern sich Prompts oder Parameter, schlägt `tests/test_how_it_works_doc.py` fehl, bis der Text oben geprüft und `python scripts/how_it_works.py --write` gelaufen ist.
 
-<!-- fingerprint: bf0155fcbdf4 -->
+<!-- fingerprint: d109a1d0966f -->
 <!-- END generiert -->
 
 ## Wie dieses Dokument aktuell bleibt

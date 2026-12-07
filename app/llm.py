@@ -41,23 +41,12 @@ def load_stimme() -> str:
     return STIMME_FILE.read_text(encoding="utf-8").strip()
 
 
-# Idee dce2e57f: Tonalität "Macht der Sprache" (heller/dunkler Wortschatz) als
-# eigene Datei, wirkt in Chat-Antworten (A) und, ungekürzt, in Variante B. Die
-# Satz mit der Plakat-Herkunft (Namen, "Grundlage: ..." bis Zeilenende) sieht nur B; A bekommt sie nicht.
-TONALITAET_FILE = Path(__file__).parent / "prompts" / "tonalitaet.md"
+def build_chat_system(lang: str, stil: str) -> str:
+    """Regeln + Brücke + Stimme (Reihenfolge ist Absicht: Regeln zuerst)."""
+    return f"{_BASE_PROMPTS[lang].rstrip()}\n\n{_STIMME_BRIDGE[lang]}\n\n{stil}"
 
 
-def load_tonalitaet() -> str:
-    return re.sub(r" *Grundlage:[^\n]*", "", TONALITAET_FILE.read_text(encoding="utf-8").strip())
-
-
-def build_chat_system(lang: str, stil: str, tonalitaet: str = "") -> str:
-    """Regeln + Brücke + Stimme (+ Tonalität); Reihenfolge ist Absicht: Regeln zuerst."""
-    text = f"{_BASE_PROMPTS[lang].rstrip()}\n\n{_STIMME_BRIDGE[lang]}\n\n{stil}"
-    return f"{text}\n\n{tonalitaet}" if tonalitaet else text
-
-
-SYSTEM_PROMPTS = {lang: build_chat_system(lang, load_stimme(), load_tonalitaet()) for lang in _BASE_PROMPTS}
+SYSTEM_PROMPTS = {lang: build_chat_system(lang, load_stimme()) for lang in _BASE_PROMPTS}
 
 _QUOTES_MARKER = "---QUOTES---"
 _QUOTE_LINE_RE = re.compile(r'^\[(\d+)\]:\s*"(.+)"\s*$', re.MULTILINE)
