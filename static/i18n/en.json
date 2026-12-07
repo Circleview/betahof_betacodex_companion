@@ -342,7 +342,7 @@
   "varianten.prop.proofs": "Evidence",
   "varianten.prop.history": "History",
   "varianten.propA.model": "Haiku 4.5 (as today)",
-  "varianten.propA.frame": "Strict system prompt, advisor voice and the “tone” skill",
+  "varianten.propA.frame": "Strict system prompt and advisor voice",
   "varianten.propA.knowledge": "Curated sources only (RAG, top-k)",
   "varianten.propA.web": "No",
   "varianten.propA.proofs": "Required, [n] with highlighting",

@@ -342,7 +342,7 @@
   "varianten.prop.proofs": "Belege",
   "varianten.prop.history": "Verlauf",
   "varianten.propA.model": "Haiku 4.5 (wie heute)",
-  "varianten.propA.frame": "Strikter System-Prompt, Beraterstimme und Skill „Tonalität“",
+  "varianten.propA.frame": "Strikter System-Prompt und Beraterstimme",
   "varianten.propA.knowledge": "Nur kuratierte Quellen (RAG, Top-k)",
   "varianten.propA.web": "Nein",
   "varianten.propA.proofs": "Pflicht, [n] mit Hervorhebung",
