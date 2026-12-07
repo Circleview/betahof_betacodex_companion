@@ -11,7 +11,7 @@
 .vr-ask-row textarea:focus-visible { outline: none; }
 .vr-ask-row--expanded { justify-content: flex-end; }
 .vr-ask-row--expanded textarea { flex-basis: 100%; }
-.vr-ask-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; font-size: 0.85rem; color: var(--color-text-muted); }
+.vr-ask-meta { margin: 0 0 1rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; font-size: 0.85rem; color: var(--color-text-muted); }
 .vr-props-toggle, .vr-force { min-height: 44px; padding: 0 0.9rem; border: 1px solid var(--color-border); background: var(--color-bg); color: var(--color-text); font: inherit; font-size: 0.85rem; cursor: pointer; }
 .vr-props-toggle[aria-pressed="true"] { border-color: var(--color-text); }
 .vr-ask-row .send-button:focus-visible, .vr-props-toggle:focus-visible, .vr-force:focus-visible,

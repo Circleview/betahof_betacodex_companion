@@ -395,6 +395,7 @@ _EARLY_ACCESS_EXEMPT_PATHS = {
     "/turnstile.js",
     "/speech.js",
     "/ndjson-stream.js",
+    "/autosize-input.js",
     "/conversation-handoff.js",
     "/source-lang.js",
     "/answer-feedback.js",
