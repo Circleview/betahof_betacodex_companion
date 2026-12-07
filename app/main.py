@@ -20,7 +20,7 @@ from urllib.parse import parse_qs, quote, urlsplit
 import networkx as nx
 from dotenv import load_dotenv
 from fastapi import BackgroundTasks, Depends, FastAPI, File, Header, HTTPException, Query, Request, UploadFile
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.routing import Route
 
@@ -550,6 +550,28 @@ def get_embed_page():
     if os.environ.get("EMBED_ENABLED", "") != "true":
         raise HTTPException(404)
     return FileResponse(STATIC_DIR / "embed.html")
+
+
+# Idee 918e687b: Der Datenschutz-Text zur Antwort-Bewertung gilt nur, wenn
+# die Bewertung per ANSWER_RATING_ENABLED eingeschaltet ist. Die Seiten
+# markieren beide Fassungen mit <!-- answer-rating:on/off -->; der Server
+# liefert nur die aktive aus (ohne JavaScript, auch für Crawler gleich).
+def _privacy_page(filename: str) -> HTMLResponse:
+    html = (STATIC_DIR / filename).read_text(encoding="utf-8")
+    drop, keep = ("off", "on") if os.environ.get("ANSWER_RATING_ENABLED", "") == "true" else ("on", "off")
+    html = re.sub(rf"<!-- answer-rating:{drop} -->.*?<!-- /answer-rating:{drop} -->", "", html, flags=re.S)
+    html = re.sub(rf"<!-- /?answer-rating:{keep} -->", "", html)
+    return HTMLResponse(html, headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/datenschutz.html")
+def get_datenschutz_page():
+    return _privacy_page("datenschutz.html")
+
+
+@app.get("/privacy.html")
+def get_privacy_page():
+    return _privacy_page("privacy.html")
 
 
 @app.get("/api/turnstile-config", response_model=TurnstileConfigOut)
