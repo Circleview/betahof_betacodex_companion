@@ -21,6 +21,7 @@ from app import (
     vectorstore,
 )
 from app.models import (
+    AnswerRatingIn,
     AdminUserOut,
     AnswerFeedbackIn,
     AuditLogEntryOut,
@@ -450,6 +451,24 @@ def submit_answer_feedback(
             _valid_conversation_id(payload.conversation_id),
         )
 
+    return MessageOut(detail=i18n.get_message("feedback_sent", x_lang))
+
+
+@router.post("/api/answer-rating", response_model=MessageOut)
+def submit_answer_rating(
+    payload: AnswerRatingIn, request: Request, x_lang: str = Header(default=i18n.DEFAULT_LANG)
+):
+    # Idee 918e687b: Bewertung 1-5, nur bei ANSWER_RATING_ENABLED. Unbekannte
+    # id: 200 ohne Änderung (verrät nichts über vorhandene Einträge).
+    from app.routes_ask import answer_rating_enabled  # lazy: routes_ask importiert app.main
+
+    if not answer_rating_enabled():
+        raise HTTPException(404)
+    client_ip = request.client.host if request.client else "unknown"
+    if ratelimit.is_rate_limited(f"answer-rating-ip:{client_ip}", max_requests=30, window_seconds=3600):
+        raise HTTPException(429, i18n.get_message("rate_limited", x_lang))
+    if _should_log_question_event(request):
+        question_log.set_rating(payload.log_id, payload.rating)
     return MessageOut(detail=i18n.get_message("feedback_sent", x_lang))
 
 

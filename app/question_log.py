@@ -85,9 +85,14 @@ def _append(entry: dict) -> str | None:
         return entry_id if _try_save(entries) else None
 
 
-def log_question(text: str, conversation_id: str | None = None, first: bool = True) -> str | None:
-    """first=False: Folgefrage ("follow_up") statt "first_question"."""
+def log_question(
+    text: str, conversation_id: str | None = None, first: bool = True, variant: str | None = None
+) -> str | None:
+    """first=False: Folgefrage ("follow_up") statt "first_question".
+    variant (Idee 918e687b): Antwortweise, nur bei aktiver Bewertung gesetzt."""
     entry = {"event_types": ["first_question" if first else "follow_up"], "text": text}
+    if variant is not None:
+        entry["variant"] = variant
     if conversation_id:
         entry["conversation_id"] = conversation_id
     return _append(entry)
@@ -135,6 +140,25 @@ def add_event_type(entry_id: str, event_type: str) -> bool:
                     event_types.append(event_type)
                     return _try_save(entries)
                 return True
+        return False
+
+
+def set_rating(entry_id: str, rating: int) -> bool:
+    """Idee 918e687b: Bewertung 1-5 je Antwort. Nur Frage-Einträge
+    (first_question/follow_up), nur einmal; False bei sonstigem Eintrag,
+    schon vorhandener Bewertung, unbekannter id oder nicht schreibbarem Log."""
+    with _question_log_lock:
+        entries = _writable()
+        if entries is None:
+            return False
+        for entry in entries:
+            if entry.get("id") == entry_id:
+                event_types = entry.setdefault("event_types", [])
+                if "rating" in entry or not {"first_question", "follow_up"} & set(event_types):
+                    return False
+                entry["rating"] = rating
+                event_types.append("rating")
+                return _try_save(entries)
         return False
 
 

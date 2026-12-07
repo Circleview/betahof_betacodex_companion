@@ -11077,7 +11077,7 @@ def test_source_list_shows_image_count_only_to_curators(client, anon_client):
 
 
 # Idee 918e687b: Antwort-Bewertung 1-5 hinter ANSWER_RATING_ENABLED.
-def _ask_events(client, **extra):
+def _rating_ask_events(client, **extra):
     client.post("/api/sources", json={"title": "Q", "text": "Text."})
     res = client.post("/api/ask", json={"question": "Frage?", "is_first_message": True, **extra})
     return [json.loads(line) for line in res.text.splitlines()]
@@ -11096,7 +11096,7 @@ def test_rating_off_answer_event_has_no_log_id_and_entry_no_variant(client, monk
     monkeypatch.delenv("ANSWER_RATING_ENABLED", raising=False)
     monkeypatch.setattr(main_module, "IS_DEV_ENVIRONMENT", False)
 
-    answers = _answer_events(_ask_events(client))
+    answers = _answer_events(_rating_ask_events(client))
 
     assert answers and all(set(a) == {"type", "answer"} for a in answers)
     entry = question_log.list_entries()[0]
@@ -11114,7 +11114,7 @@ def test_rating_endpoint_is_404_when_off(client, monkeypatch):
 def test_rating_on_answer_event_carries_logged_id_and_entry_has_variant_a(client, monkeypatch):
     _rating_on(monkeypatch)
 
-    answers = _answer_events(_ask_events(client))
+    answers = _answer_events(_rating_ask_events(client))
 
     entry = question_log.list_entries()[0]
     assert answers and all(a["log_id"] == entry["id"] for a in answers)
@@ -11124,7 +11124,7 @@ def test_rating_on_answer_event_carries_logged_id_and_entry_has_variant_a(client
 def test_rating_variant_is_never_taken_from_request(client, monkeypatch):
     _rating_on(monkeypatch)
 
-    _ask_events(client, variant="Z")
+    _rating_ask_events(client, variant="Z")
 
     assert question_log.list_entries()[0]["variant"] == "A"
 
@@ -11132,7 +11132,7 @@ def test_rating_variant_is_never_taken_from_request(client, monkeypatch):
 def test_rating_on_in_dev_gives_throwaway_hex_id_and_logs_nothing(client, monkeypatch):
     monkeypatch.setenv("ANSWER_RATING_ENABLED", "true")  # client-Fixture: IS_DEV_ENVIRONMENT True
 
-    answers = _answer_events(_ask_events(client))
+    answers = _answer_events(_rating_ask_events(client))
 
     assert answers and re.fullmatch(r"[0-9a-f]{32}", answers[0]["log_id"])
     assert question_log.list_entries() == []
@@ -11144,14 +11144,14 @@ def test_rating_on_system_admin_gets_null_log_id(anon_client, monkeypatch):
     login(anon_client, "admin@test.local", users.SYSTEM_ADMIN)
     _rating_on(monkeypatch)
 
-    answers = _answer_events(_ask_events(anon_client))
+    answers = _answer_events(_rating_ask_events(anon_client))
 
     assert answers and all(a["log_id"] is None for a in answers)
 
 
 def test_rating_stores_value_and_second_rating_changes_nothing(client, monkeypatch):
     _rating_on(monkeypatch)
-    entry_id = _answer_events(_ask_events(client))[0]["log_id"]
+    entry_id = _answer_events(_rating_ask_events(client))[0]["log_id"]
 
     assert client.post("/api/answer-rating", json={"log_id": entry_id, "rating": 4}).status_code == 200
     assert client.post("/api/answer-rating", json={"log_id": entry_id, "rating": 1}).status_code == 200
@@ -11176,7 +11176,7 @@ def test_rating_rejects_bad_values_and_formats(client, monkeypatch):
 
 def test_rating_unknown_id_is_200_without_change(client, monkeypatch):
     _rating_on(monkeypatch)
-    _ask_events(client)
+    _rating_ask_events(client)
     before = question_log.list_entries()
 
     res = client.post("/api/answer-rating", json={"log_id": "b" * 32, "rating": 3})
