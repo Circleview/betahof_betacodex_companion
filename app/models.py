@@ -1,6 +1,6 @@
 from typing import Literal, Optional
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, StrictInt, field_validator
 
 
 class SourceIn(BaseModel):
@@ -176,7 +176,15 @@ class QuestionLogEntryOut(BaseModel):
     has_answer: bool = False
     # Idee 56580b6e: Chat-Kennung; fehlt bei Altbestand, Kreativ, MCP.
     conversation_id: str | None = None
+    # Idee 918e687b: Bewertung 1-5 und Antwortvariante; fehlen bei Altbestand.
+    rating: int | None = None
+    variant: str | None = None
     timestamp: str
+
+
+class AnswerRatingIn(BaseModel):
+    log_id: str = Field(pattern="^[0-9a-f]{32}$")
+    rating: StrictInt = Field(ge=1, le=5)  # StrictInt: true/"3" -> 422
 
 
 class FeedbackIn(BaseModel):
@@ -282,6 +290,9 @@ class ConversationTurnIn(BaseModel):
     question: str
     answer: str
     sources: list[ChunkRef] = []
+    # Idee 918e687b: Bewertung 1-5 (nur bei ANSWER_RATING_ENABLED); sonst None.
+    log_id: str | None = Field(None, pattern="^[0-9a-f]{32}$")
+    rating: Literal[1, 2, 3, 4, 5] | None = None
 
 
 class ConversationHandoffIn(BaseModel):

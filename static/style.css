@@ -1481,6 +1481,104 @@ button.send-button {
   vertical-align: middle;
 }
 
+/* Antwort-Bewertung 1-5 (Idee 918e687b): ersetzt die Daumen, wenn die Antwort
+   eine log_id trägt (answer-rating.js). Eigene Zeile unter den Icons. Die
+   Beschriftung "Gar nicht"/"Sehr nützlich" ist exakt so breit wie die
+   Knopfreihe (width: 0 + min-width: 100% trägt nichts zur Spaltenbreite bei). */
+.answer-rating {
+  display: block;
+  margin-top: 0.8rem;
+  padding-top: 0.7rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.answer-rating-prompt {
+  margin-bottom: 0.5rem;
+  font-size: 0.82rem;
+  color: var(--color-text-muted);
+}
+
+.answer-rating-row {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  column-gap: 1rem;
+  row-gap: 0.4rem;
+}
+
+.answer-rating-scale {
+  display: grid;
+  width: max-content;
+  max-width: 100%;
+}
+
+.answer-rating-buttons {
+  display: flex;
+  gap: 14px;
+}
+
+.answer-rating-btn {
+  position: relative;
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 0;
+  background: none;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+/* Klickfläche 44x44 bei 30x30 sichtbarem Knopf. */
+.answer-rating-btn::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
+}
+
+.answer-rating-btn:hover:not(:disabled) {
+  border-color: var(--color-text);
+}
+
+.answer-rating-btn[aria-pressed='true'] {
+  background: var(--color-text);
+  border-color: var(--color-text);
+  color: var(--color-bg);
+}
+
+.answer-rating-btn:disabled {
+  cursor: default;
+}
+
+.answer-rating-btn:disabled:not([aria-pressed='true']) {
+  opacity: 0.4;
+}
+
+.answer-rating-ends {
+  display: flex;
+  pointer-events: none;
+  justify-content: space-between;
+  width: 0;
+  min-width: 100%;
+  margin-top: 0.35rem;
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+}
+
+/* Haken + Dank: vertikal mittig zur Knopfreihe (30px hoch). */
+.answer-rating-thanks {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  height: 30px;
+  font-size: 0.82rem;
+  color: var(--color-success);
+}
+
 /* Kopieren-Icon rechts neben den Daumen - gleicher Abstand wie zwischen
    Geschwindigkeit und Daumen (.answer-feedback margin-left). */
 .copy-answer-btn {
@@ -2922,6 +3020,20 @@ button.send-button {
   text-transform: uppercase;
   letter-spacing: 0.02em;
   vertical-align: middle;
+}
+
+.question-log-rating-mark {
+  display: inline-block;
+  margin-left: 0.6rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text);
+  vertical-align: middle;
+}
+
+.question-log-filter-btn[hidden] {
+  display: none;
 }
 
 .question-log-feedback-badge {

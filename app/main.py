@@ -395,6 +395,7 @@ _EARLY_ACCESS_EXEMPT_PATHS = {
     "/conversation-handoff.js",
     "/source-lang.js",
     "/answer-feedback.js",
+    "/answer-rating.js",
     "/question-sources.js",
     "/source-edit.js",
     "/source-images-panel.js",
@@ -404,6 +405,7 @@ _EARLY_ACCESS_EXEMPT_PATHS = {
     "/api/sources",
     "/api/speech",
     "/api/answer-feedback",
+    "/api/answer-rating",
     # Fix (2026-08-02): ohne diese Ausnahme griff die Sperre auch hier - der
     # Magic-Link-Token in der URL wurde nie geprüft, stattdessen bekam jede
     # Person ohne Early-Access-Cookie (also praktisch jeder erste Klick auf

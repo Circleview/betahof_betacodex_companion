@@ -3964,7 +3964,7 @@ def test_attach_feedback_buttons_unlocks_both_buttons_after_failure():
 
 def test_attach_speak_button_wires_up_feedback_buttons():
     js_source = _question_js_source()
-    match = re.search(r"function attachSpeakButton\(bubble, question, answer\) \{.*?\n\}\n", js_source, re.S)
+    match = re.search(r"function attachSpeakButton\(bubble, question, answer, turn\) \{.*?\n\}\n", js_source, re.S)
     assert match, "attachSpeakButton wurde in question.js nicht gefunden."
     assert "attachFeedbackButtons(bubble, question, answer)" in match.group(0)
 
@@ -4598,7 +4598,7 @@ def test_question_log_text_wraps_long_words_and_clamps():
 def test_question_log_filter_buttons_start_with_aria_pressed_true():
     html = (STATIC_DIR / "question-log.html").read_text()
     buttons = re.findall(r"<button[^>]*question-log-filter-btn[^>]*>", html)
-    assert len(buttons) == 6  # inkl. Folgefrage (Idee 56580b6e)
+    assert len(buttons) == 7  # inkl. Folgefrage (Idee 56580b6e) und Bewertung (Idee 918e687b)
     assert all('aria-pressed="true"' in b for b in buttons)
 
 
@@ -6284,3 +6284,214 @@ def test_question_log_shows_version_tag_only_when_entry_has_one():
     assert _run_question_log_version({"version": "v0.101.0"}) == [{"cls": "question-log-version", "text": "v0.101.0"}]
     assert _run_question_log_version({"version": None}) == []
     assert _run_question_log_version({}) == []
+
+
+# --- Antwort-Bewertung 1-5 (Idee 918e687b, hinter ANSWER_RATING_ENABLED) ---
+
+_RATING_FAKE_DOM_JS = r"""
+class FakeEl {
+  constructor(tag) {
+    this.tag = tag; this.children = []; this.attrs = {}; this.handlers = {};
+    this.className = ''; this.disabled = false; this.id = ''; this.innerHTML = '';
+    this._text = '';
+    const self = this;
+    this.classList = {
+      add(c) { const s = new Set(self.className.split(' ').filter(Boolean)); s.add(c); self.className = [...s].join(' '); },
+      remove(c) { self.className = self.className.split(' ').filter((x) => x && x !== c).join(' '); },
+      contains(c) { return self.className.split(' ').includes(c); },
+    };
+  }
+  set textContent(v) { this._text = String(v); this.children = []; }
+  get textContent() { return this._text + this.children.map((c) => c.textContent).join(''); }
+  appendChild(c) { this.children.push(c); return c; }
+  append(...cs) { cs.forEach((c) => this.appendChild(c)); }
+  setAttribute(k, v) { this.attrs[k] = String(v); }
+  getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }
+  addEventListener(ev, fn) { this.handlers[ev] = fn; }
+  async click() { if (!this.disabled && this.handlers.click) await this.handlers.click({}); }
+  all(pred, out = []) { if (pred(this)) out.push(this); this.children.forEach((c) => c.all(pred, out)); return out; }
+  byClass(cls) { return this.all((e) => e.classList.contains(cls)); }
+}
+globalThis.document = { createElement: (tag) => new FakeEl(tag) };
+"""
+
+
+def _run_answer_rating(scenario_js: str):
+    """Führt static/answer-rating.js per Node mit Fake-DOM aus; t() liest die
+    echte static/i18n/de.json. scenario_js ist ein async-Funktionskörper, der
+    mit `return {...}` ein JSON-Objekt liefert."""
+    src = (STATIC_DIR / "answer-rating.js").read_text()
+    src = re.sub(r"^import .*$", "", src, flags=re.M)
+    src = re.sub(r"^export ", "", src, flags=re.M)
+    de_path = json.dumps(str(STATIC_DIR / "i18n" / "de.json"))
+    script = (
+        "const dict = JSON.parse(require('fs').readFileSync(" + de_path + ", 'utf8'));\n"
+        "function t(key, vars = {}) { let s = dict[key] || key;"
+        " for (const [k, v] of Object.entries(vars)) s = s.replaceAll('{' + k + '}', v); return s; }\n"
+        + _RATING_FAKE_DOM_JS + src
+        + "\n(async () => {\n" + scenario_js + "\n})().then((r) => console.log(JSON.stringify(r)));\n"
+    )
+    return _run_node(script)
+
+
+_RATING_STATE_JS = """
+const state = (wrap) => ({
+  pressed: wrap.all((e) => e.tag === 'button').map((b) => b.getAttribute('aria-pressed')),
+  disabled: wrap.all((e) => e.tag === 'button').map((b) => b.disabled),
+  thanks: wrap.byClass('answer-rating-thanks').length,
+});
+"""
+
+
+def test_answer_rating_click_posts_rating_and_locks_scale():
+    out = _run_answer_rating(
+        _RATING_STATE_JS
+        + """
+const calls = []; const sent = [];
+globalThis.fetch = async (url, opts) => { calls.push({ url, body: JSON.parse(opts.body), method: opts.method }); return { ok: true }; };
+const turn = { question: 'q', log_id: 'a'.repeat(32), rating: null };
+const wrap = buildAnswerRating({ turn, onSent: (v) => sent.push(v) });
+await wrap.all((e) => e.tag === 'button')[3].click();
+return { calls, sent, rating: turn.rating, ...state(wrap) };
+"""
+    )
+    assert out["calls"] == [{"url": "/api/answer-rating", "method": "POST", "body": {"log_id": "a" * 32, "rating": 4}}]
+    assert out["sent"] == [4]
+    assert out["rating"] == 4
+    assert out["pressed"] == ["false", "false", "false", "true", "false"]
+    assert out["disabled"] == [True] * 5
+    assert out["thanks"] == 1
+
+
+@pytest.mark.parametrize("failure", ["return { ok: false };", "throw new Error('offline');"])
+def test_answer_rating_failure_unlocks_scale_without_thanks(failure):
+    out = _run_answer_rating(
+        _RATING_STATE_JS
+        + """
+const sent = [];
+globalThis.fetch = async () => { """ + failure + """ };
+const turn = { question: 'q', log_id: 'b'.repeat(32), rating: null };
+const wrap = buildAnswerRating({ turn, onSent: (v) => sent.push(v) });
+await wrap.all((e) => e.tag === 'button')[1].click();
+return { sent, rating: turn.rating, ...state(wrap) };
+"""
+    )
+    assert out["sent"] == [] and out["rating"] is None
+    assert out["pressed"] == ["false"] * 5
+    assert out["disabled"] == [False] * 5
+    assert out["thanks"] == 0
+
+
+def test_answer_rating_restores_stored_rating_and_ignores_invalid_values():
+    out = _run_answer_rating(
+        _RATING_STATE_JS
+        + """
+globalThis.fetch = async () => { throw new Error('kein Aufruf erwartet'); };
+const res = {};
+for (const [name, rating] of [['ok', 3], ['zero', 0], ['six', 6], ['str', '3'], ['bool', true], ['frac', 2.5]]) {
+  res[name] = state(buildAnswerRating({ turn: { log_id: 'c'.repeat(32), rating }, onSent() {} }));
+}
+return res;
+"""
+    )
+    assert out["ok"]["pressed"] == ["false", "false", "true", "false", "false"]
+    assert out["ok"]["disabled"] == [True] * 5 and out["ok"]["thanks"] == 1
+    for name in ("zero", "six", "str", "bool", "frac"):
+        assert out[name]["pressed"] == ["false"] * 5, name
+        assert out[name]["disabled"] == [False] * 5, name
+        assert out[name]["thanks"] == 0, name
+
+
+def test_answer_rating_accessibility_and_texts_come_from_i18n():
+    out = _run_answer_rating(
+        """
+const wrap = buildAnswerRating({ turn: { log_id: 'd'.repeat(32), rating: null }, onSent() {} });
+const promptEl = wrap.all((e) => e.id && e.id === wrap.getAttribute('aria-labelledby'))[0];
+return {
+  role: wrap.getAttribute('role'),
+  prompt: promptEl && promptEl.textContent,
+  labels: wrap.all((e) => e.tag === 'button').map((b) => b.getAttribute('aria-label')),
+  numbers: wrap.all((e) => e.tag === 'button').map((b) => b.textContent),
+  ends: wrap.byClass('answer-rating-end').map((e) => e.textContent),
+  pressedAttr: wrap.all((e) => e.tag === 'button').map((b) => b.getAttribute('aria-pressed')),
+};
+"""
+    )
+    assert out["role"] == "group"
+    assert out["prompt"] == "Wie nützlich war diese Antwort?"
+    assert out["labels"] == [
+        "1 von 5: Gar nicht nützlich",
+        "2 von 5: Wenig nützlich",
+        "3 von 5: Teilweise nützlich",
+        "4 von 5: Nützlich",
+        "5 von 5: Sehr nützlich",
+    ]
+    assert out["numbers"] == ["1", "2", "3", "4", "5"]
+    assert out["ends"] == ["Gar nicht", "Sehr nützlich"]
+    assert out["pressedAttr"] == ["false"] * 5
+
+
+def test_answer_rating_i18n_keys_exist_in_de_and_en():
+    de = json.loads((STATIC_DIR / "i18n" / "de.json").read_text())
+    en = json.loads((STATIC_DIR / "i18n" / "en.json").read_text())
+    assert en["index.rating.prompt"] == "How useful was this answer?"
+    assert en["index.rating.thanks"] == "Thanks for your rating"
+    assert en["index.rating.option1"] == "Not useful at all"
+    assert en["index.rating.option5"] == "Very useful"
+    assert de["index.rating.thanks"] == "Danke für deine Bewertung"
+    assert de["questionLog.filter.rating"] == "Bewertung"
+    assert en["questionLog.filter.rating"] == "Rating"
+    assert de["index.feedbackGoodTitle"] and de["index.feedbackBadTitle"]
+
+
+def test_question_js_uses_rating_only_when_answer_event_has_log_id():
+    js = (STATIC_DIR / "question.js").read_text()
+    assert "import { buildAnswerRating } from '/answer-rating.js'" in js
+    # Turn-Objekt wird vor dem Stream angelegt und im answer-Handler befüllt.
+    assert "const turn = { question, log_id: null, rating: null }" in js
+    assert "answer: (event) => onAnswer(event.answer, event.log_id)" in js
+    handler = js[js.index("async (answer, logId) =>"):]
+    assert handler.index("turn.log_id = logId") < handler.index("await setLang")
+    # Aus (kein log_id): Daumen wie heute; an: Skala mit Speichern des Verlaufs.
+    assert "typeof turn.log_id === 'string'" in js
+    assert "buildAnswerRating({ turn, onSent: saveConversationHistory })" in js
+    assert "buildAnswerFeedback({ question, answer, conversationId })" in js
+    # dasselbe Objekt wird in den Verlauf gelegt, Restore reicht den Turn durch
+    assert "Object.assign(turn, { answer: finalAnswer" in js
+    assert "renderAnswerBubble(assistantBubble, question, answer, sources, turn)" in js
+
+
+def test_rating_scale_css_matches_approved_design():
+    css = (STATIC_DIR / "style.css").read_text()
+
+    def rule(selector):
+        m = re.search(re.escape(selector) + r"\s*\{(.*?)\}", css, re.S)
+        assert m, selector
+        return m.group(1)
+
+    assert "border-top: 1px solid var(--color-border)" in rule(".answer-rating")
+    assert "var(--color-text-muted)" in rule(".answer-rating-prompt")
+    assert "0.82rem" in rule(".answer-rating-prompt")
+    btn = rule(".answer-rating-btn")
+    assert "width: 30px" in btn and "height: 30px" in btn
+    assert "1px solid var(--color-border)" in btn
+    # 44px Klickfläche: 28px Innenfläche (30px minus 2x1px Rand) + 2x8px
+    assert "inset: -8px" in rule(".answer-rating-btn::after")
+    # Beschriftung darunter darf die Klickfläche nicht verdecken
+    assert "pointer-events: none" in rule(".answer-rating-ends")
+    assert "gap: 14px" in rule(".answer-rating-buttons")
+    assert "var(--color-text)" in rule(".answer-rating-btn[aria-pressed='true']")
+    assert "opacity: 0.4" in rule(".answer-rating-btn:disabled:not([aria-pressed='true'])")
+    assert "var(--color-success)" in rule(".answer-rating-thanks")
+
+
+def test_question_log_shows_rating_mark_via_text_content_and_hidden_filter():
+    js = (STATIC_DIR / "question-log.js").read_text()
+    html = (STATIC_DIR / "question-log.html").read_text()
+    assert "rating: 'questionLog.filter.rating'" not in js  # kein zweites Badge für den event_type
+    assert "`${entry.rating}/5" in js
+    assert "entry.variant" in js
+    assert "className = `" not in js[js.index("function buildRatingMark"):js.index("function buildRatingMark") + 600]
+    m = re.search(r'<button[^>]*data-event-type="rating"[^>]*>', html)
+    assert m and "hidden" in m.group(0)
+    assert "allEntries.some((e) => e.rating" in js

@@ -314,3 +314,75 @@ def test_old_entries_without_version_stay_readable(tmp_path, monkeypatch):
 
     [entry] = question_log.list_entries()
     assert "version" not in entry
+
+
+# Idee 918e687b: Bewertung 1-5 je Antwort (set_rating) und Variante.
+def _logged(tmp_path, monkeypatch, first=True):
+    _isolate(tmp_path, monkeypatch)
+    return question_log.log_question("Frage?", first=first)
+
+
+def test_set_rating_stores_rating_and_event_type(tmp_path, monkeypatch):
+    entry_id = _logged(tmp_path, monkeypatch)
+
+    assert question_log.set_rating(entry_id, 4) is True
+
+    entry = question_log.list_entries()[0]
+    assert entry["rating"] == 4
+    assert entry["event_types"] == ["first_question", "rating"]
+
+
+def test_set_rating_works_for_follow_up(tmp_path, monkeypatch):
+    entry_id = _logged(tmp_path, monkeypatch, first=False)
+
+    assert question_log.set_rating(entry_id, 1) is True
+    assert question_log.list_entries()[0]["rating"] == 1
+
+
+def test_set_rating_second_rating_changes_nothing(tmp_path, monkeypatch):
+    entry_id = _logged(tmp_path, monkeypatch)
+    question_log.set_rating(entry_id, 4)
+
+    assert question_log.set_rating(entry_id, 2) is False
+
+    entry = question_log.list_entries()[0]
+    assert entry["rating"] == 4
+    assert entry["event_types"] == ["first_question", "rating"]
+
+
+def test_set_rating_rejects_feedback_entry_and_unknown_id(tmp_path, monkeypatch):
+    _isolate(tmp_path, monkeypatch)
+    question_log.log_feedback("F", "A", "good")
+    feedback_id = question_log.list_entries()[0]["id"]
+
+    assert question_log.set_rating(feedback_id, 3) is False
+    assert question_log.set_rating("0" * 32, 3) is False
+    assert "rating" not in question_log.list_entries()[0]
+
+
+def test_set_rating_then_set_answer_keeps_both(tmp_path, monkeypatch):
+    entry_id = _logged(tmp_path, monkeypatch)
+
+    question_log.set_rating(entry_id, 5)
+    question_log.set_answer(entry_id, "Antwort")
+
+    entry = question_log.list_entries()[0]
+    assert entry["rating"] == 5 and entry["answer"] == "Antwort"
+
+
+def test_set_rating_returns_false_when_log_not_writable(tmp_path, monkeypatch):
+    entry_id = _logged(tmp_path, monkeypatch)
+    question_log.QUESTION_LOG_FILE.write_bytes(b"[{kaputt")
+
+    assert question_log.set_rating(entry_id, 3) is False
+
+
+def test_log_question_writes_variant_only_when_given(tmp_path, monkeypatch):
+    _isolate(tmp_path, monkeypatch)
+
+    question_log.log_question("Ohne")
+    question_log.log_question("Mit", variant="A")
+
+    by_text = {e["text"]: e for e in question_log.list_entries()}
+    assert "variant" not in by_text["Ohne"]
+    assert by_text["Mit"]["variant"] == "A"

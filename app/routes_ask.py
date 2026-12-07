@@ -3,6 +3,7 @@
 import json
 import logging
 import os
+import uuid
 from fastapi import APIRouter, HTTPException, Header, Request
 from fastapi.responses import Response, StreamingResponse
 from urllib.parse import parse_qs, quote, urlsplit
@@ -62,6 +63,14 @@ from app.source_processing import _source_is_missing, _source_lang_fields
 router = APIRouter()
 
 
+# Idee 918e687b: Antwortvariante; freier String, nie vom Client.
+ANSWER_VARIANT = "A"
+
+
+def answer_rating_enabled() -> bool:
+    return os.environ.get("ANSWER_RATING_ENABLED", "") == "true"
+
+
 def _ask_event_stream(
     question_text,
     llm_chunks,
@@ -75,6 +84,7 @@ def _ask_event_stream(
     log_id,
     usage=None,
     can_view_full_text=True,
+    answer_extra=None,
 ):
     """Generator für die NDJSON-Stream-Antwort von /api/ask: ein frühes
     "sources"-Event (Titel/Autor:in/Link, siehe unten), dann ein "delta"-
@@ -183,7 +193,7 @@ def _ask_event_stream(
                 early_answer_text, _ = llm.parse_answer_and_quotes(buffer)
                 early_answer_text, _ = _drop_no_answer_lead(early_answer_text, final=True)
                 early_answer_text = early_answer_text.replace(llm.CREATIVE_LINK_PLACEHOLDER, creative_link_url)
-                yield json.dumps({"type": "answer", "answer": early_answer_text}) + "\n"
+                yield json.dumps({"type": "answer", "answer": early_answer_text, **(answer_extra or {})}) + "\n"
                 answer_sent = True
     except Exception:
         yield json.dumps({"type": "error", "message": i18n.get_message("ask_llm_failed", lang)}) + "\n"
@@ -228,7 +238,7 @@ def _ask_event_stream(
     # ihn schon hier frei). NUR falls oben (beim Marker-Fund) noch nicht
     # gefeuert - sonst gäbe es zwei identische "answer"-Events.
     if not answer_sent:
-        yield json.dumps({"type": "answer", "answer": answer_text}) + "\n"
+        yield json.dumps({"type": "answer", "answer": answer_text, **(answer_extra or {})}) + "\n"
 
     occurrence_highlights = main._compute_occurrence_highlights(answer_text, chunk_docs, quotes_by_citation)
     for i, chunk_ref in enumerate(chunk_refs):
@@ -523,12 +533,19 @@ def ask(question: QuestionIn, request: Request, x_lang: str = Header(default=i18
     # 2026-09-10, siehe question_log.set_answer).
     should_log_question_events = _should_log_question_event(request)
     log_id = None
+    rating_on = answer_rating_enabled()
     if should_log_question_events:
         log_id = question_log.log_question(
             _truncate_for_log(question.question, main.ANSWER_FEEDBACK_MAX_QUESTION_CHARS),
             _valid_conversation_id(question.conversation_id),
             first=question.is_first_message,
+            variant=ANSWER_VARIANT if rating_on else None,
         )
+    # Idee 918e687b: Dev (kein Logging) bekommt eine Wegwerf-id, Systemadmin
+    # in Prod null (Frontend zeigt dann Daumen).
+    answer_extra = None
+    if rating_on:
+        answer_extra = {"log_id": log_id if should_log_question_events else (uuid.uuid4().hex if main.IS_DEV_ENVIRONMENT else None)}
 
     history = _trim_history([turn.model_dump() for turn in question.history])
     for turn in history:  # Idee fe44f080: Bildmarker gehören nicht in den Modell-Verlauf
@@ -562,6 +579,7 @@ def ask(question: QuestionIn, request: Request, x_lang: str = Header(default=i18
             log_id,
             {"channel": "ask", "email": main._get_current_user_email(request)},
             users.has_role(main._get_current_user_email(request), users.QUELLEN_PFLEGER),
+            answer_extra,
         ),
         media_type="application/x-ndjson",
     )

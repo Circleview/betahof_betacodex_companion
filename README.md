@@ -58,6 +58,12 @@ Assistent das offen, statt zu spekulieren.
   tatsächlich verwendete Textstelle – ein Klick springt zur passierten
   Original-Quelle und hebt die exakte Textpassage hervor, bei
   Video/Audio-Quellen inklusive Zeitstempel.
+- Bewertung 1–5 je Antwort (Idee 918e687b), hinter dem Schalter
+  `ANSWER_RATING_ENABLED` (Standard aus; aus = Daumen wie bisher). Die
+  Antwort bekommt eine Variante „A“ je Frage; das Fragen-Log zeigt die Marke
+  „n/5 · A“. Pflichthinweis: Vor dem Einschalten Datenschutzerklärung
+  (`static/datenschutz.html`, `static/privacy.html`) um Bewertung und
+  Variante ergänzen.
 - Inline-Bild: Das Modell kennt die gezeigten Quellen-Bilder (Alt-Text,
   Dateiname, Seite) und setzt höchstens EINEN Marker `[bild:n.m]` (Ausschnitt
   n, Bild m) hinter den Absatz, den das Bild klar veranschaulicht – kein Bild
@@ -710,8 +716,9 @@ Commit-/Tag-Nachrichten in Git.
 
 | Version | Wesentliche Änderungen |
 |---|---|
+| v0.103.0 | **Nützlichkeit je Antwort bewerten, vorbereitet** (Idee 918e687b): Unter jeder Antwort im Chat steht eine Skala 1–5 („Wie nützlich war diese Antwort?“) statt der Daumen. Jede Bewertung hängt per `log_id` fest an ihrer Frage im Fragen-Log, dazu die ausgespielte Variante (heute „A“); das Fragen-Log zeigt „n/5 · A“ und hat einen Filter „Bewertung“. Alles hinter dem Schalter `ANSWER_RATING_ENABLED` (Standard aus: Daumen, Datenfluss und Antwort wie bisher). Neuer Endpunkt `POST /api/answer-rating` (Ratenlimit 30/h je IP, nur Werte 1–5, je Frage nur einmal). Vor dem Einschalten die Datenschutzerklärung ergänzen. **Warum:** Nützlichkeit je Antwortvariante auswerten, sobald mehrere Varianten ausgespielt werden. 2351 Tests. |
+| v0.102.1 | **Autor-Erkennung ohne Fehltreffer** (Idee 35aebb02): Tippfehler im Nachnamen zählen nur noch bei höchstens 1 Änderung und ab 5 Zeichen. „Marketing“, „warum“, „BetaCodex“ machten vorher Tory Martin, Warmo und betacodex.org zu erwähnten Autor:innen (35 von 138 echten Fragen). **Warum:** Der fremde Text bekam Distanz ×0,5 und bis zu 3 von 5 Plätzen. `retrieval_eval.py --quellen` kennt jetzt `Frage ;; Quell-ID` mit TREFFER/FEHLT, feste Liste `tools/quellen_fragen.txt`. 2319 Tests. |
 | v0.102.0 | **Beratungsfragen** (Idee ffd7eda8): Fragen wie „Du bist Berater … was ist zu beachten?“ bekommen eine Gliederung: Einordnung, Konzepte aus den Quellen mit `[n]`, erkennbar markierte Übertragung auf den Fall (ohne Beleg), 3–5 Leitfragen. Aussagen über den Beta-Kodex bleiben belegt. `max_tokens` im Konversationsmodus 1536 → 3072 (`llm.ASK_MAX_TOKENS`), weil längere Antworten abbrachen. Mess-Skript `tools/beratung_messung.py` vergleicht Varianten über `/api/dev/vergleich` (Haiku: Wörter ≈ 2x, Leitfragen 0,5 → 5–8, Faktenfragen unverändert). |
-| v0.102.1 | **Autor-Erkennung ohne Fehltreffer** (Idee 35aebb02): Tippfehler im Nachnamen zÃ¤hlen nur noch bei hÃ¶chstens 1 Ãnderung und ab 5 Zeichen. „Marketing“, „warum“, „BetaCodex“ machten vorher Tory Martin, Warmo und betacodex.org zu erwÃ¤hnten Autor:innen (35 von 138 echten Fragen). **Warum:** Der fremde Text bekam Distanz Ã0,5 und bis zu 3 von 5 PlÃ¤tzen. `retrieval_eval.py --quellen` kennt jetzt `Frage ;; Quell-ID` mit TREFFER/FEHLT, feste Liste `tools/quellen_fragen.txt`. 2319 Tests. |
 | v0.101.0 | **Version im Fragen-Log:** Jeder neue Eintrag im Fragen-Log speichert die Version der Instanz (`version`, aus `app/version.py`), auch Kreativ-, MCP- und Feedback-Einträge; Feedback zu einer geloggten Frage behält deren Version. Das Fragen-Log zeigt die Version neben der Uhrzeit, Altbestand ohne Etikett (Idee 7a0fe1f7). **Warum:** Antwortqualität (Daumen, „keine Antwort“) über die Versionen vergleichen. |
 | v0.100.0 | **Quellenbilder von Hand pflegen:** Im Bearbeiten-Formular jeder Quelle mit Bildern steht die Karte „Bilder dieser Quelle“ mit Zähler, Vorschau und Filter (Alle/Gezeigt/Ausgeblendet). Jedes Bild lässt sich mit einem Klick zeigen oder ausblenden (`PATCH /api/sources/{id}/images`, nur Quellen-Pflege, Eintrag im Änderungslog). Von Hand gesetzte Bilder tragen ✋, die KI-Prüfung überschreibt sie nie. In der Quellenliste zeigt ein Bild-Icon rechts vor Öffnen und Bearbeiten, welche Quellen Bilder haben, auch ausgeblendete (`image_count`, nur für die Pflege). **Warum:** Fehlurteile der KI-Bildprüfung (v0.98.0) sollen ohne Code korrigierbar sein. |
 | v0.99.1 | **Code aufgeteilt** (Idee 313ad93d): `app/main.py`, `app/llm.py`, `static/import.js` und `static/question.js` liegen jetzt in kleineren Modulen, keine Datei über 60 KB (Test `tests/test_file_sizes.py`); Verhalten unverändert, ein Patch-Wächter-Test sichert die Testbarkeit. Fix: Die Einbettung lädt unter der Zugangssperre jetzt alle nötigen Skripte. |

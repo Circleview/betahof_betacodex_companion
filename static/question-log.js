@@ -189,6 +189,16 @@ function buildFeedbackBadge(feedback) {
   return span;
 }
 
+// Marke "{n}/5 · {variant}" (Idee 918e687b) - nur per textContent, Variante ist
+// ein freier String und gehört nie in className/innerHTML.
+function buildRatingMark(entry) {
+  const span = document.createElement('span');
+  span.className = 'question-log-rating-mark';
+  span.textContent = entry.variant ? `${entry.rating}/5 · ${entry.variant}` : `${entry.rating}/5`;
+  span.title = t('questionLog.ratingTitle');
+  return span;
+}
+
 async function loadAnswer(entry, answerEl) {
   if (answerCache.has(entry.id)) {
     answerEl.textContent = answerCache.get(entry.id);
@@ -253,7 +263,8 @@ function buildEntryElement(entry, k, n, blockStart) {
   li.appendChild(time);
   if (entry.conversation_id) li.appendChild(buildChatChip(entry.conversation_id, k, n));
 
-  const badgeKeys = entry.event_types.map((et) => EVENT_TYPE_LABEL_KEYS[et] || EVENT_TYPE_LABEL_KEYS.first_question);
+  // 'rating' hat kein eigenes Badge, die Marke unten zeigt es.
+  const badgeKeys = entry.event_types.filter((et) => et !== 'rating').map((et) => EVENT_TYPE_LABEL_KEYS[et] || EVENT_TYPE_LABEL_KEYS.first_question);
   if (entry.mode === 'creative' && !entry.event_types.includes('creative')) {
     badgeKeys.push('questionLog.eventType.creative');
   }
@@ -268,6 +279,8 @@ function buildEntryElement(entry, k, n, blockStart) {
   if (entry.event_types.includes('feedback') && entry.feedback) {
     li.appendChild(buildFeedbackBadge(entry.feedback));
   }
+
+  if (entry.rating) li.appendChild(buildRatingMark(entry));
 
   appendQuestionText(li, entry);
 
@@ -495,6 +508,9 @@ async function loadQuestionLog() {
     }
     if (!res.ok) throw new Error();
     allEntries = await res.json();
+    // Filter "Bewertung" nur zeigen, wenn überhaupt ein Eintrag bewertet ist.
+    const ratingFilter = filterButtons.find((b) => b.dataset.eventType === 'rating');
+    if (ratingFilter) ratingFilter.hidden = !allEntries.some((e) => e.rating);
     applyFilter();
   } catch (err) {
     statusEl.textContent = t('questionLog.loadFailed');
