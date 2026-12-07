@@ -3,6 +3,7 @@
 import { initI18n, t, getLang } from '/i18n.js';
 import { initAuth } from '/auth.js';
 import { renderMarkdown } from '/markdown.js';
+import { createAutosize } from '/autosize-input.js';
 import { answerHtml, createRunGuard, formatCost, isSubmitShortcut, safeHref, safeImageSrc, splitAtImageMarker } from '/varianten/varianten-render.js';
 
 await initI18n();
@@ -286,6 +287,10 @@ form.addEventListener('submit', async (event) => {
   statusEl.textContent = '';
   sendEl.disabled = false;
 });
+
+// Wie im Chat: Feld wächst mit dem Text, Senden rutscht darunter.
+const autosize = createAutosize(document.querySelector('.vr-ask-row'), questionEl, 'vr-ask-row--expanded');
+questionEl.addEventListener('input', autosize);
 
 questionEl.addEventListener('keydown', (e) => {
   if (!isSubmitShortcut(e)) return;

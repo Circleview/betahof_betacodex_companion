@@ -5,6 +5,7 @@ import { createTurnstileWidget } from '/turnstile.js';
 import { createSpeechController, stripMarkdownForSpeech } from '/speech.js';
 import { safeHttpUrl, isHiddenForLang } from '/source-lang.js';
 import { readNdjsonStream } from '/ndjson-stream.js';
+import { createAutosize } from '/autosize-input.js';
 import { buildAnswerFeedback } from '/answer-feedback.js';
 import { buildAnswerRating } from '/answer-rating.js';
 import {
@@ -102,42 +103,9 @@ if (sourcesSidebar && mobileSourcesSlot) {
 // weiter unten.
 const embedExpandButton = document.getElementById('embed-expand-button');
 
-// Backlog #184: Ausgangshöhe EINMALIG beim Laden messen (das Feld ist zu
-// diesem Zeitpunkt garantiert leer) - dient als Schwelle, ab der ein
-// eingegebener Text als "größer als das initiale Feld" gilt und das
-// Formular in den zweizeiligen Layout-Modus wechselt (siehe .question-form
-// --expanded in style.css). Als expliziter Inline-Wert statt "auto"
-// gesetzt, damit die CSS-Transition beim späteren Wachsen/Schrumpfen
-// zwischen zwei konkreten Pixelwerten animiert, nicht zu/von "auto".
-const questionBaseHeight = questionInput.scrollHeight;
-questionInput.style.height = `${questionBaseHeight}px`;
-
-function autosizeQuestionInput() {
-  // Die Ausklapp-Entscheidung IMMER an der eingeklappten (schmaleren)
-  // Breite treffen, auch wenn das Feld gerade schon ausgeklappt ist - dafür
-  // die Klasse hier zuerst entfernen und NEU messen. Sonst würde das
-  // Ausklappen selbst (das laut style.css die Breite vergrößert) den
-  // Zeilenumbruch u.U. wieder aufheben, was sofort zum Wieder-Einklappen
-  // führt und umgekehrt: ein sich an der Umbruch-Grenze selbst
-  // verstärkendes Zittern zwischen beiden Zuständen.
-  questionForm.classList.remove('question-form--expanded');
-  questionInput.style.height = 'auto';
-  const collapsedScrollHeight = questionInput.scrollHeight;
-  const expanded = collapsedScrollHeight > questionBaseHeight;
-  questionForm.classList.toggle('question-form--expanded', expanded);
-  if (!expanded) {
-    questionInput.style.height = `${questionBaseHeight}px`;
-    return;
-  }
-  // Jetzt an der tatsächlichen (durch die Klasse ggf. breiteren) Zielbreite
-  // messen, damit die Boxhöhe zur wirklich benötigten Zeilenzahl passt.
-  questionInput.style.height = 'auto';
-  // Obergrenze aus dem CSS (max-height): darüber scrollt das Feld selbst.
-  const maxHeight = parseFloat(getComputedStyle(questionInput).maxHeight) || Infinity;
-  const needed = questionInput.scrollHeight;
-  questionInput.style.height = `${Math.min(needed, maxHeight)}px`;
-  questionInput.style.overflowY = needed > maxHeight ? 'auto' : 'hidden';
-}
+// Backlog #184: Feld wächst mit dem Text, Knöpfe rutschen darunter (siehe
+// static/autosize-input.js, auch vom KI-Varianten-Test genutzt).
+const autosizeQuestionInput = createAutosize(questionForm, questionInput, 'question-form--expanded');
 
 questionInput.addEventListener('input', autosizeQuestionInput);
 

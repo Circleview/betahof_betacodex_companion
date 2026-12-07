@@ -299,7 +299,7 @@
   "varianten.pageTitle": "KI-Varianten-Test",
   "varianten.adminOnly": "Nur System-Admin",
   "varianten.questionLabel": "Testfrage",
-  "varianten.questionPlaceholder": "Frage eingeben, z. B. „Was ist der Unterschied zwischen Beta und Alpha?“",
+  "varianten.questionPlaceholder": "Testfrage stellen",
   "varianten.send": "An A, B und C senden",
   "varianten.sending": "Läuft …",
   "varianten.propsShow": "Eigenschaften einblenden",

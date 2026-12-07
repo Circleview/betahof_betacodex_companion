@@ -566,8 +566,8 @@ QUESTION_JS = (STATIC / "question.js").read_text(encoding="utf-8")
 def test_question_textarea_is_height_capped_and_js_respects_cap():
     assert "max-height: 40vh" in _field_rule("#question-form textarea")
     assert re.search(r"@media \(max-width: 640px\) \{[^@]*html #question-form textarea \{[^}]*max-height: 40dvh", CSS)
-    fn = QUESTION_JS[QUESTION_JS.index("function autosizeQuestionInput"):]
-    fn = fn[: fn.index("questionInput.addEventListener('input'")]
+    assert "createAutosize(questionForm, questionInput" in QUESTION_JS
+    fn = (STATIC / "autosize-input.js").read_text(encoding="utf-8")
     assert "Math.min(" in fn and "maxHeight" in fn and "overflowY" in fn
 
 

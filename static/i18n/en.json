@@ -299,7 +299,7 @@
   "varianten.pageTitle": "AI variants test",
   "varianten.adminOnly": "System admin only",
   "varianten.questionLabel": "Test question",
-  "varianten.questionPlaceholder": "Enter a question, e.g. “What is the difference between Beta and Alpha?”",
+  "varianten.questionPlaceholder": "Ask a test question",
   "varianten.send": "Send to A, B and C",
   "varianten.sending": "Running …",
   "varianten.propsShow": "Show properties",
