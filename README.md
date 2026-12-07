@@ -58,6 +58,12 @@ Assistent das offen, statt zu spekulieren.
   tatsächlich verwendete Textstelle – ein Klick springt zur passierten
   Original-Quelle und hebt die exakte Textpassage hervor, bei
   Video/Audio-Quellen inklusive Zeitstempel.
+- Bewertung 1–5 je Antwort (Idee 918e687b), hinter dem Schalter
+  `ANSWER_RATING_ENABLED` (Standard aus; aus = Daumen wie bisher). Die
+  Antwort bekommt eine Variante „A“ je Frage; das Fragen-Log zeigt die Marke
+  „n/5 · A“. Pflichthinweis: Vor dem Einschalten Datenschutzerklärung
+  (`static/datenschutz.html`, `static/privacy.html`) um Bewertung und
+  Variante ergänzen.
 - Inline-Bild: Das Modell kennt die gezeigten Quellen-Bilder (Alt-Text,
   Dateiname, Seite) und setzt höchstens EINEN Marker `[bild:n.m]` (Ausschnitt
   n, Bild m) hinter den Absatz, den das Bild klar veranschaulicht – kein Bild
