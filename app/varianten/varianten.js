@@ -64,9 +64,9 @@ const questionTextEl = document.getElementById('vr-question-text');
 const columnsEl = document.getElementById('vr-columns');
 const propsToggle = document.getElementById('vr-props-toggle');
 
-// Zustand: je Variante {status, data}; Skills einmal geladen (nur für B).
+// Zustand: je Variante {status, data}.
 const runs = createRunGuard();
-const state = { runId: 0, question: '', title: '', showProps: false, skills: null, skillsError: false, cols: {} };
+const state = { runId: 0, question: '', title: '', showProps: false, cols: {} };
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -106,12 +106,12 @@ function sourceItem(source) {
   return li;
 }
 
-function answerNode(variant, data) {
+function answerNode(variant, data, running) {
   const box = el('div', 'vr-answer');
-  box.tabIndex = 0;
-  box.setAttribute('role', 'region');
-  box.setAttribute('aria-label', t('varianten.answerAria', { letter: variant.toUpperCase() }));
-  if (!data) return box;
+  if (!data) {
+    if (running) box.append(el('p', 'vr-running', t('varianten.running')));
+    return box;
+  }
   if (data.error && !data.answer) {
     box.append(el('p', null, t('varianten.errorGeneric', { detail: data.error })));
   }
@@ -154,13 +154,6 @@ function answerNode(variant, data) {
   return box;
 }
 
-function skillBox(titleKey, ariaKey, text) {
-  const box = el('section', 'vr-skill');
-  box.setAttribute('aria-label', t(ariaKey));
-  box.append(el('h4', null, t(titleKey)), el('div', 'vr-skill-text', text));
-  return box;
-}
-
 function metaLine(col) {
   const meta = el('div', 'vr-col-meta');
   const data = col.data;
@@ -172,7 +165,7 @@ function metaLine(col) {
       meta.append(el('span', null, formatCost(data.cost_eur, data.incomplete, getLang())));
     }
   }
-  const bad = col.status !== 'ok' && col.status !== 'running' && col.status !== 'pending';
+  const bad = col.status === 'error'; // Zeitlimit, Abbruch usw. sind keine Fehler, nur gedämpft
   meta.append(el('span', `vr-status-pill${bad ? ' vr-status-pill--bad' : ''}`, statusText(col.status)));
   return meta;
 }
@@ -187,20 +180,17 @@ function columnNode(variant) {
   const titles = el('div');
   titles.append(el('h4', 'vr-col-name', t('varianten.variantLabel', { letter: variant.toUpperCase(), name })), el('span', 'vr-tagline', tagline));
   head.append(letter, titles);
-  article.append(head, metaLine(col), answerNode(variant, col.data));
+  article.append(head, metaLine(col), answerNode(variant, col.data, col.status === 'running'));
   if (variant === 'b') {
-    if (state.skills) {
-      const link = el('a', 'vr-skill-link', t('varianten.skillMainLink'));
-      link.href = '/varianten/skill/beta-kodex-offen';
+    const links = el('div', 'vr-skill-links');
+    [['beta-kodex-offen', 'varianten.skillMainLink'], ['tonalitaet', 'varianten.skillToneLink']].forEach(([name, key]) => {
+      const link = el('a', null, t(key));
+      link.href = `/varianten/skill/${name}`;
       link.target = '_blank';
       link.rel = 'noopener';
-      article.append(
-        link,
-        skillBox('varianten.skillToneTitle', 'varianten.skillToneAria', state.skills.tonalitaet),
-      );
-    } else if (state.skillsError) {
-      article.append(el('p', 'vr-skill-text', t('varianten.skillsError')));
-    }
+      links.append(link);
+    });
+    article.append(links);
   }
   const props = el('div', 'vr-props');
   props.hidden = !state.showProps;
@@ -224,10 +214,7 @@ function render() {
   const total = VARIANTS.reduce((sum, v) => sum + (state.cols[v].data?.cost_eur || 0), 0);
   const anyIncomplete = VARIANTS.some((v) => state.cols[v].data?.incomplete);
   totalEl.textContent = t('varianten.total', { cost: formatCost(total, anyIncomplete, getLang()) });
-  // Scroll-Stand der Antwortflächen beim Neuzeichnen erhalten (Spracheumschalten).
-  const scrolls = [...columnsEl.querySelectorAll('.vr-answer')].map((n) => n.scrollTop);
   columnsEl.replaceChildren(...VARIANTS.map(columnNode));
-  columnsEl.querySelectorAll('.vr-answer').forEach((n, i) => { n.scrollTop = scrolls[i] || 0; });
 }
 
 async function call(variant, body) {
@@ -256,17 +243,6 @@ async function run(variant, extra = {}) {
   }
   if (!runs.isCurrent(runId)) return;
   state.cols[variant] = result;
-  render();
-}
-
-async function loadSkills() {
-  try {
-    const res = await fetch('/api/varianten/skills');
-    if (!res.ok) throw new Error();
-    state.skills = await res.json();
-  } catch (err) {
-    state.skillsError = true;
-  }
   render();
 }
 
@@ -308,4 +284,3 @@ document.addEventListener('i18n:changed', () => {
 });
 
 render();
-loadSkills();

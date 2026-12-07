@@ -164,7 +164,7 @@ def _all_routes():
 @pytest.mark.parametrize("role", [None, users.QUELLEN_PFLEGER, users.USER_ADMIN])
 def test_every_route_of_the_router_is_403_without_system_admin(env, role):
     routes = _all_routes()
-    assert len(routes) >= 8  # Seite, js, css, a, b, c, titel, skills, bild
+    assert len(routes) >= 8  # Seite, js, css, a, b, c, titel, bild
     client = TestClient(main_module.app)
     if role:
         _login(client, PFLEGER, role)
@@ -199,7 +199,6 @@ def test_rate_limit_40_per_10_minutes_only_on_model_routes(env):
         assert post(env, "titel").status_code == 200
     assert post(env, "titel").status_code == 429
     assert post(env, "a").status_code == 429
-    assert env.client.get("/api/varianten/skills").status_code == 200
     assert env.client.get("/api/varianten/bild?u=x&s=y").status_code == 403  # Signatur, nicht Limit
 
 
@@ -231,7 +230,17 @@ def test_a_ignores_offen(env):
     assert env.stream_calls[0]["system_prompt"] is None
 
 
+def test_a_complete_answer_is_ok_even_if_deadline_passes_afterwards(env, monkeypatch):
+    # Antwort steht (Marker -> "answer"-Ereignis), nur die Nachbereitung dauert über 90 s.
+    clock = [0.0]
+    monkeypatch.setattr(routes_varianten, "_now", lambda: clock[0])
+    env.state["clock"], env.state["tick"] = clock, 130
+    body = post(env, "a").json()
+    assert body["status"] == "ok" and body["answer"].startswith("Eine These [1].")
+
+
 def test_a_deadline_gives_timeout_and_snapshot_cost(env, monkeypatch):
+    env.state["raw"] = "Eine These [1], die lange genug ist, damit der Anfang gestreamt wird."  # kein Marker: Antwort erst am Ende
     clock = [0.0]
     monkeypatch.setattr(routes_varianten, "_now", lambda: clock[0])
     env.state["clock"], env.state["tick"] = clock, 200  # jede Runde 200 s
@@ -448,12 +457,6 @@ def test_title_ignores_offen(env):
 
 # --- Skills und Bild-Proxy ---
 
-def test_skills_endpoint_returns_both_texts_and_404_when_missing(env):
-    assert env.client.get("/api/varianten/skills").json() == {"main": "SKILL-B-TEXT", "tonalitaet": "TONALITAET-TEXT"}
-    (env.skills / "t.md").unlink()
-    assert env.client.get("/api/varianten/skills").status_code == 404
-
-
 def test_image_proxy_requires_valid_signature(env):
     url = "https://cdn.example.org/b.png"
     assert env.client.get(f"/api/varianten/bild?u={url}&s=").status_code == 403
@@ -533,3 +536,25 @@ def test_skill_link_serves_plain_text(env):
     assert res.text == "SKILL-B-TEXT"
     assert env.client.get("/varianten/skill/tonalitaet").text == "TONALITAET-TEXT"
     assert env.client.get("/varianten/skill/etc-passwd").status_code == 404
+
+
+# --- Design (Idee dce2e57f): Chat-Variablen statt fester Werte ---
+
+_VR = Path(routes_varianten.VARIANTEN_DIR)
+
+
+def test_css_has_no_hex_colors_and_no_fixed_answer_height():
+    css = (_VR / "varianten.css").read_text(encoding="utf-8")
+    assert not re.findall(r"#[0-9a-fA-F]{3,8}\b", css)
+    assert not re.search(r"height:\s*(640|420)px", css)
+
+
+def test_answers_grow_without_scroll_box_and_skills_are_links_only():
+    js = (_VR / "varianten.js").read_text(encoding="utf-8")
+    assert "tabIndex" not in js and "scrollTop" not in js and "api/varianten/skills" not in js
+    assert "/varianten/skill/${name}" in js and "'tonalitaet'" in js
+
+
+def test_page_has_footer_like_question_log():
+    html = (_VR / "varianten.html").read_text(encoding="utf-8")
+    assert 'id="site-footer"' in html and "/init-footer.js" in html

@@ -164,7 +164,7 @@ def _run_a(question: str, lang: str, email: str | None) -> dict:
                     sources = event["sources"]
                 elif event["type"] == "error":
                     error = event["message"]
-                if _now() - started > DEADLINE_A:
+                if not answer and _now() - started > DEADLINE_A:  # Antwort steht: nur noch Nachbereitung, kein Abbruch
                     timed_out = True
                     break
         finally:
@@ -366,14 +366,6 @@ def skill_text(name: str):
         return PlainTextResponse(_read_skill(files[name]), headers={"Cache-Control": "no-cache"})
     except FileNotFoundError:
         raise HTTPException(404, "Skill-Datei fehlt")
-
-
-@router.get("/api/varianten/skills")
-def skills():
-    try:
-        return {"main": _read_skill(SKILL_B_FILE), "tonalitaet": _read_skill(TONALITAET_FILE)}
-    except FileNotFoundError as exc:
-        raise HTTPException(404, f"Skill-Datei fehlt: {Path(exc.filename or '').name}")
 
 
 @router.get("/api/varianten/bild")

@@ -461,7 +461,6 @@ header h1 {
    !important nötig, da updateNavVisibility() .hidden entfernt. */
 .nav-more {
   display: none;
-  position: relative;
 }
 
 .nav-more-button {
@@ -486,11 +485,6 @@ header h1 {
   text-decoration: none;
 }
 
-.nav-more-link:focus-visible {
-  outline: 2px solid var(--color-text);
-  outline-offset: 2px;
-}
-
 @media (max-width: 480px) {
   .nav-more-item {
     display: none !important;
@@ -501,7 +495,8 @@ header h1 {
   }
 
   /* Überschreibt die mobile .popover-Regel (position: static): das Menü
-     schwebt rechtsbündig unter dem Knopf, statt die Leiste zu verschieben. */
+     schwebt rechtsbündig am Kopfzeilenrand (#site-header ist sticky, also
+     Bezugsrahmen) und bleibt so bei 320 px im Bild. */
   .nav-more-menu[hidden] {
     display: none;
   }
@@ -509,7 +504,7 @@ header h1 {
   .nav-more .nav-more-menu {
     position: absolute;
     top: calc(100% + 10px);
-    right: 0;
+    right: 1rem;
     left: auto;
     margin-top: 0;
     width: min(260px, calc(100vw - 3rem));
