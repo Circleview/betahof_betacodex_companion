@@ -28,7 +28,7 @@ router = APIRouter(dependencies=[Depends(main.require_role(users.SYSTEM_ADMIN))]
 VARIANTEN_DIR = Path(__file__).parent / "varianten"
 PROMPTS_DIR = Path(__file__).parent / "prompts"
 SKILL_B_FILE = PROMPTS_DIR / "variante_b.md"
-TONALITAET_FILE = PROMPTS_DIR / "tonalitaet.md"
+TONALITAET_FILE = llm.TONALITAET_FILE
 
 MODEL_B = "claude-sonnet-5-5"
 MODEL_C = "claude-opus-5-5"
@@ -80,6 +80,8 @@ _TITLE_SYSTEM = {
 
 _MD_LINK_RE = re.compile(r"\[([^\[\]]+)\]\(([^\s()]+)\)")
 _STOP_STATUS = {"refusal", "pause_turn", "max_tokens"}
+# Steuerzeichen (außer Tab/Zeilenumbruch): Python-\s und JS-\s decken sie verschieden ab.
+_CONTROL_RE = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
 
 
 def _lang(x_lang: str) -> str:
@@ -167,7 +169,8 @@ def _run_a(question: str, lang: str, email: str | None) -> dict:
                     break
         finally:
             events.close()  # Abbruch: llm erfasst den Verbrauch aus dem Snapshot
-        status = "timeout" if timed_out else "error" if error else "ok"
+        stop = info.get("stop_reason")
+        status = "timeout" if timed_out else "error" if error else stop if stop in _STOP_STATUS else "ok"
         return _result(
             "a", llm.MODEL_NAME, started, status=status, answer=answer, error=error,
             sources=[{k: s.get(k) for k in ("source_id", "title", "authors", "date", "url", "is_web_fallback", "images")}
@@ -215,7 +218,7 @@ def _call_claude(model: str, system: str, user: str, channel: str, email: str | 
     Stream-Ereignisse statt text_stream, damit die Frist auch bei Suchpausen
     greift; with_options begrenzt zusätzlich ein völlig stilles Netz."""
     client = llm._get_client().with_options(timeout=DEADLINE_BC, max_retries=0)
-    started, timed_out, message = _now(), False, None
+    started, timed_out, message, holder, failure, final = _now(), False, None, None, None, False
     try:
         with client.messages.stream(
             model=model, max_tokens=MAX_TOKENS, system=system,
@@ -223,21 +226,32 @@ def _call_claude(model: str, system: str, user: str, channel: str, email: str | 
             tools=[web_search_tool.build_tool(MAX_SEARCHES)], tool_choice={"type": "auto"},
             output_config={"effort": "medium"},
         ) as stream:
+            holder = stream
             for _event in stream:
                 if _now() - started > DEADLINE_BC:
                     timed_out = True
                     break
             message = stream.current_message_snapshot if timed_out else stream.get_final_message()
+            final = not timed_out
     except anthropic.APITimeoutError:
         timed_out = True
+    except Exception as exc:
+        failure = exc
+    if message is None and holder is not None:  # Abbruch: Verbrauch bis hierher aus dem Snapshot
+        try:
+            message = holder.current_message_snapshot
+        except Exception:
+            message = None
     usage_dict = None
     if message is not None:
-        usage_dict = {**usage_log.anthropic_usage(model, message.usage), "incomplete": timed_out}
+        usage_dict = {**usage_log.anthropic_usage(model, message.usage), "incomplete": not final}
         try:  # wie Kreativ-Modus: Kostenmessung darf nie die Spalte stören
             entry = {k: v for k, v in usage_dict.items() if v or k != "incomplete"}
             usage_log.record(entry, channel=channel, web_search=True, email=email)
         except Exception:
             logging.getLogger("app.main").exception("Kostenmessung (%s) fehlgeschlagen", channel)
+    if failure is not None:
+        raise failure
     return message, usage_dict, "timeout" if timed_out else getattr(message, "stop_reason", None)
 
 
@@ -254,7 +268,7 @@ def _finish_claude(variant, model, started, message, usage_dict, stop, offer_all
     if offer_allowed and KEIN_BEZUG in text:
         text, offer, real = NO_TOPIC_HINT[lang], True, set()
     offered = [len(s["images"]) for s in sources or []]
-    text = llm.filter_image_markers(_drop_unreal_links(text, real), offered)
+    text = llm.filter_image_markers(_drop_unreal_links(_CONTROL_RE.sub("", text), real), offered)
     cited = _cited_urls(message.content, text, real)
     titles = _titles(message.content)
     web_images_out = [

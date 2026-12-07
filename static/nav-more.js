@@ -31,5 +31,4 @@ export function initMoreMenu({ doc, wrapper, button, menu }) {
   doc.addEventListener('click', (e) => {
     if (!menu.hidden && !wrapper.contains(e.target)) setOpen(false);
   });
-  return { close: () => setOpen(false) };
 }

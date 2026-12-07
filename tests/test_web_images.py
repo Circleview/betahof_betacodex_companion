@@ -22,6 +22,8 @@ class FakeResp:
         self._pos += len(chunk)
         return chunk
 
+    read1 = read
+
     def geturl(self):
         return self._url
 
@@ -139,6 +141,8 @@ def test_og_images_budget_exhausted_skips_rest(opener, monkeypatch):
             clock[0] += 10.0  # die erste Seite verbraucht die ganze Frist
             return super().read(n)
 
+        read1 = read
+
     calls = []
 
     def fake(req, timeout):
@@ -208,3 +212,47 @@ def test_fetch_image_network_error_becomes_image_error(opener):
     opener(TimeoutError("x"))
     with pytest.raises(web_images.ImageError):
         web_images.fetch_image("https://cdn.example.org/b.png")
+
+
+# --- Fehler-Check-Befunde ---
+
+def test_deadline_holds_on_real_socket_with_dripping_server():
+    import http.client, socket, threading, time
+    srv = socket.socket()
+    srv.bind(("127.0.0.1", 0))
+    srv.listen(1)
+
+    def serve():
+        c, _ = srv.accept()
+        c.recv(4096)
+        c.sendall(b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 100000\r\n\r\n")
+        try:
+            for _ in range(40):
+                c.sendall(b"x")
+                time.sleep(0.2)
+        except OSError:
+            pass
+        c.close()
+
+    threading.Thread(target=serve, daemon=True).start()
+    conn = http.client.HTTPConnection("127.0.0.1", srv.getsockname()[1], timeout=1.0)
+    conn.request("GET", "/")
+    resp = conn.getresponse()
+    start = time.monotonic()
+    assert web_images._read_limited(resp, 512 * 1024, time.monotonic() + 1.0) is None
+    assert time.monotonic() - start < 3
+    conn.close()
+    srv.close()
+
+
+def test_fetch_image_rejects_pixel_bomb(opener):
+    buf = io.BytesIO()
+    Image.new("1", (13000, 13000)).save(buf, "PNG")
+    assert len(buf.getvalue()) < web_images.MAX_IMAGE_BYTES
+    opener(FakeResp(buf.getvalue(), content_type="image/png", url="https://cdn.example.org/b.png"))
+    with pytest.raises(web_images.ImageError):
+        web_images.fetch_image("https://cdn.example.org/b.png")
+
+
+def test_verify_with_non_ascii_signature_is_false_not_error():
+    assert web_images.verify("https://cdn.example.org/b.png", "ä\u2603") is False

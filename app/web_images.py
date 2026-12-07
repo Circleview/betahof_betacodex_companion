@@ -25,6 +25,7 @@ from app.source_images import is_safe_https
 MAX_HTML_BYTES = 512 * 1024
 MAX_IMAGE_BYTES = 3 * 1024 * 1024
 MAX_PAGES = 3
+MAX_PIXELS = 20_000_000
 PAGE_TIMEOUT = 5.0
 TOTAL_BUDGET = 12.0
 MAX_URL_LEN = 2000
@@ -46,7 +47,8 @@ def _read_limited(resp, limit: int, deadline: float) -> bytes | None:
     while len(data) <= limit:
         if _now() > deadline:
             return None
-        chunk = resp.read(min(_CHUNK, limit + 1 - len(data)))
+        # read1: kehrt mit dem zurück, was da ist; read(n) würde bis n Bytes blockieren.
+        chunk = resp.read1(min(_CHUNK, limit + 1 - len(data)))
         if not chunk:
             return data
         data += chunk
@@ -115,7 +117,7 @@ def sign(url: str) -> str:
 
 
 def verify(url: str, sig: str) -> bool:
-    return bool(sig) and hmac.compare_digest(sign(url), sig)
+    return bool(sig) and sig.isascii() and hmac.compare_digest(sign(url), sig)
 
 
 def proxy_path(image_url: str) -> str:
@@ -137,6 +139,8 @@ def fetch_image(url: str) -> tuple[bytes, str]:
             fmt = img.format
             if fmt not in _ALLOWED_FORMATS:
                 raise ImageError("format")
+            if img.width * img.height > MAX_PIXELS:  # PIL warnt erst ab ~179 MP
+                raise ImageError("pixels")
             img.load()  # DecompressionBombError bei Pixel-Bomben
             out = io.BytesIO()
             img.save(out, format=fmt)

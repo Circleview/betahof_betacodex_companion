@@ -3,7 +3,7 @@
 import { initI18n, t, getLang } from '/i18n.js';
 import { initAuth } from '/auth.js';
 import { renderMarkdown } from '/markdown.js';
-import { answerHtml, formatCost, safeHref, safeImageSrc, splitAtImageMarker } from '/varianten/varianten-render.js';
+import { answerHtml, createRunGuard, formatCost, safeHref, safeImageSrc, splitAtImageMarker } from '/varianten/varianten-render.js';
 
 await initI18n();
 await initAuth();
@@ -70,7 +70,8 @@ const columnsEl = document.getElementById('vr-columns');
 const propsToggle = document.getElementById('vr-props-toggle');
 
 // Zustand: je Variante {status, data}; Skills einmal geladen (nur für B).
-const state = { question: '', title: '', showProps: false, skills: null, skillsError: false, cols: {} };
+const runs = createRunGuard();
+const state = { runId: 0, question: '', title: '', showProps: false, skills: null, skillsError: false, cols: {} };
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -244,14 +245,18 @@ async function call(variant, body) {
 }
 
 async function run(variant, extra = {}) {
+  const runId = state.runId; // Antworten einer älteren Frage werden verworfen
   state.cols[variant] = { status: 'running', data: null };
   render();
+  let result;
   try {
     const data = await call(variant, { question: state.question, ...extra });
-    state.cols[variant] = { status: data.status, data };
+    result = { status: data.status, data };
   } catch (err) {
-    state.cols[variant] = { status: 'error', data: { model: '', seconds: 0, answer: '', error: err.message, sources: [], web_sources: [] } };
+    result = { status: 'error', data: { model: '', seconds: 0, answer: '', error: err.message, sources: [], web_sources: [] } };
   }
+  if (!runs.isCurrent(runId)) return;
+  state.cols[variant] = result;
   render();
 }
 
@@ -271,12 +276,14 @@ form.addEventListener('submit', async (event) => {
   const question = questionEl.value.trim();
   if (!question) return;
   state.question = question;
+  state.runId = runs.next();
   state.title = '';
   state.cols = Object.fromEntries(VARIANTS.map((v) => [v, { status: 'pending', data: null }]));
   sendEl.disabled = true;
   statusEl.textContent = t('varianten.sending');
   render();
-  const title = call('titel', { question }).then((d) => { state.title = d.title; render(); }).catch(() => {});
+  const runId = state.runId;
+  const title = call('titel', { question }).then((d) => { if (runs.isCurrent(runId)) { state.title = d.title; render(); } }).catch(() => {});
   await Promise.all([title, ...VARIANTS.map((v) => run(v))]);
   statusEl.textContent = '';
   sendEl.disabled = false;

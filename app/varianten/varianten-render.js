@@ -38,7 +38,7 @@ export function splitAtImageMarker(text, sources) {
     const raw = source && Array.isArray(source.images) ? source.images[parseInt(match[2], 10) - 1] : null;
     const src = raw && safeImageSrc(raw.src);
     if (src) {
-      image = { src, alt: raw.alt || '', title: source.title || '', url: source.url || '' };
+      image = { src, alt: raw.alt || '', title: source.title || '' };
       const end = text.indexOf('\n\n', match.index);
       before = end === -1 ? text : text.slice(0, end);
       after = end === -1 ? '' : text.slice(end);
@@ -50,7 +50,11 @@ export function splitAtImageMarker(text, sources) {
 // Markdown (HTML wird vorher maskiert, siehe markdown.js) plus Beleg-Nummern [n]
 // als eigene Spans.
 export function answerHtml(text, renderMarkdown) {
-  return renderMarkdown(text).replace(/\[(\d{1,2})\]/g, '<span class="vr-cite">[$1]</span>');
+  // Nur Text außerhalb von Tags (sonst träfe es z. B. href="...[1]...").
+  return renderMarkdown(text)
+    .split(/(<[^>]*>)/)
+    .map((part, i) => (i % 2 ? part : part.replace(/\[(\d{1,2})\]/g, '<span class="vr-cite">[$1]</span>')))
+    .join('');
 }
 
 export function formatCost(eur, incomplete, lang) {
@@ -59,4 +63,10 @@ export function formatCost(eur, incomplete, lang) {
     maximumFractionDigits: 4,
   }).format(eur || 0);
   return `${incomplete ? '≥ ' : ''}${text} €`;
+}
+
+// Laufzähler: eine neue Frage macht alle noch laufenden Antworten der alten ungültig.
+export function createRunGuard() {
+  let current = 0;
+  return { next: () => ++current, isCurrent: (id) => id === current };
 }

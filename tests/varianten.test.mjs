@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { renderMarkdown } from '../static/markdown.js';
-import { answerHtml, formatCost, safeHref, safeImageSrc, splitAtImageMarker } from '../app/varianten/varianten-render.js';
+import { answerHtml, createRunGuard, formatCost, safeHref, safeImageSrc, splitAtImageMarker } from '../app/varianten/varianten-render.js';
 
 test('javascript:-Link wird kein <a>', () => {
   const html = answerHtml('Klick [hier](javascript:alert(1)) jetzt', renderMarkdown);
@@ -56,4 +56,19 @@ test('ungültiger Marker, unsichere Bild-Quelle oder falsche Nummer: kein Bild, 
 test('Kosten mit ≥ bei unvollständigem Verbrauch', () => {
   assert.equal(formatCost(0.0123, false, 'de'), '0,0123 €');
   assert.equal(formatCost(0.0123, true, 'en'), '≥ 0.0123 €');
+});
+
+test('[n]-Ersetzen trifft nie Attribute (href mit [1])', () => {
+  const html = answerHtml('[Quelle](https://real.example/a[1]b) und [2]', renderMarkdown);
+  assert.ok(!/href="[^"]*<span/.test(html));
+  assert.ok(html.includes('<span class="vr-cite">[2]</span>'));
+});
+
+test('Laufzähler verwirft veraltete Antworten', () => {
+  const guard = createRunGuard();
+  const first = guard.next();
+  assert.equal(guard.isCurrent(first), true);
+  const second = guard.next();
+  assert.equal(guard.isCurrent(first), false);
+  assert.equal(guard.isCurrent(second), true);
 });

@@ -493,3 +493,33 @@ def test_every_i18n_key_used_by_the_page_exists_in_both_languages():
     assert any(k.startswith("varianten.") for k in used)
     for key in used:
         assert key in de and key in en, key
+
+
+# --- Fehler-Check-Befunde ---
+
+def test_control_characters_cannot_smuggle_a_link_past_the_filter(env):
+    body = _b_ok(env, f"Siehe [x](https://erfunden.example.org/a\x1cb) und [y]({REAL}\x85).")
+    assert not re.search(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]", body["answer"])
+    assert "erfunden.example.org" not in body["answer"]
+    assert f"[y]({REAL})" in body["answer"]
+
+
+def test_a_max_tokens_is_not_shown_as_ok(env, monkeypatch):
+    orig = llm.stream_answer_question
+
+    def cut(*a, info=None, **k):
+        yield from orig(*a, info=info, **k)
+        if info is not None:
+            info["stop_reason"] = "max_tokens"
+
+    monkeypatch.setattr(llm, "stream_answer_question", cut)
+    assert post(env, "a").json()["status"] == "max_tokens"
+
+
+@pytest.mark.parametrize("raises", [RuntimeError("Netz weg"), anthropic.APITimeoutError(request=SimpleNamespace())])
+def test_stream_failure_still_records_incomplete_cost(env, raises):
+    env.claude.next_stream = FakeStream(_msg("Teil"), raises=raises)
+    body = post(env, "c").json()
+    assert body["status"] in ("error", "timeout")
+    entry = usage.list_entries()[-1]
+    assert entry["channel"] == "varianten_c" and entry["incomplete"] is True and entry["cost_usd"] > 0
