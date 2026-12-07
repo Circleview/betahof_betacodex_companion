@@ -26,6 +26,10 @@ geholte Kopie von shared/data (chroma, sources.json, authors.json,
 author_profiles.json, terms.json, web_*.json), .env dazu kopieren:
 
     PYTHONPATH=. python tools/retrieval_eval.py --quellen fragen.txt
+
+Eine Zeile darf `Frage ;; <Anfang der erwarteten Quell-ID>` lauten (Idee
+35aebb02); die Ausgabe nennt dann TREFFER oder FEHLT. Feste Liste:
+tools/quellen_fragen.txt.
 """
 import logging
 import random
@@ -199,13 +203,20 @@ def ab_eval(path: str, out_path: str = "data/ab_ergebnis.md") -> None:
           f"Handurteil und Web-Anteil siehe oben/{out_path}")
 
 
+def quellen_urteil(source_ids: list[str], erwartet: str) -> str:
+    if not erwartet:
+        return ""
+    return "TREFFER" if any(s.startswith(erwartet) for s in source_ids) else "FEHLT"
+
+
 def quellen_eval(path: str) -> None:
     questions = [q.strip() for q in open(path, encoding="utf-8") if q.strip() and not q.startswith("#")]
-    for q in questions:
+    for line in questions:
+        q, _, erwartet = (p.strip() for p in line.partition(";;"))
         _, refs, _, _ = main._ask_context(q, [], "de", TOP_K)
         authors = sorted({a for r in refs for a in r.authors})
         print(f"{q} | Quellen {len({r.source_id for r in refs})} | {', '.join(authors)} | "
-              f"{' '.join(r.source_id[:4] for r in refs)}")
+              f"{' '.join(r.source_id[:4] for r in refs)} | {quellen_urteil([r.source_id for r in refs], erwartet)}")
 
 
 if __name__ == "__main__":

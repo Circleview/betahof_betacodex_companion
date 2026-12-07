@@ -153,3 +153,29 @@ def test_find_mentioned_can_match_multiple_authors(tmp_path, monkeypatch):
 
 def test_normalize_name_ignores_casing_and_whitespace():
     assert authors.normalize_name("  Jos   de Blok ") == authors.normalize_name("jos de blok")
+
+
+def test_find_mentioned_ignores_common_words_similar_to_names(tmp_path, monkeypatch):
+    # Idee 35aebb02: difflib-Cutoff 0.8 hielt normale Wörter für Namen.
+    _isolate(tmp_path, monkeypatch)
+    for name in ["Tory Martin", "Matthias Warmo", "betacodex.org", "Max Dent", "Ina Roeder"]:
+        authors.register_author(name, "source-1")
+
+    for text in [
+        "Braucht ein Unternehmen eine Marketingabteilung?",
+        "Marketing und warum es nervt",
+        "Was ist BetaCodex?",
+        "Wer sind den Beta-Leuten oder nicht?",
+    ]:
+        assert authors.find_mentioned(text) == [], text
+
+
+def test_find_mentioned_allows_one_edit_from_five_chars_but_not_two(tmp_path, monkeypatch):
+    _isolate(tmp_path, monkeypatch)
+    authors.register_author("Anna Pfeil", "source-1")
+
+    assert authors.find_mentioned("Was sagt Pfiel?") == ["Anna Pfeil"]  # Vertauschung
+    assert authors.find_mentioned("Was sagt Pfeill?") == ["Anna Pfeil"]  # Einfügung
+    assert authors.find_mentioned("Was sagt Pfel?") == ["Anna Pfeil"]  # Löschung
+    assert authors.find_mentioned("Was sagt Pfuul?") == []  # 2 Änderungen
+    assert authors.find_mentioned("Was sagt Pfei?") == ["Anna Pfeil"]
