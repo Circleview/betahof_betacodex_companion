@@ -6475,7 +6475,10 @@ def test_rating_scale_css_matches_approved_design():
     btn = rule(".answer-rating-btn")
     assert "width: 30px" in btn and "height: 30px" in btn
     assert "1px solid var(--color-border)" in btn
-    assert "inset: -7px" in rule(".answer-rating-btn::after")
+    # 44px Klickfläche: 28px Innenfläche (30px minus 2x1px Rand) + 2x8px
+    assert "inset: -8px" in rule(".answer-rating-btn::after")
+    # Beschriftung darunter darf die Klickfläche nicht verdecken
+    assert "pointer-events: none" in rule(".answer-rating-ends")
     assert "gap: 14px" in rule(".answer-rating-buttons")
     assert "var(--color-text)" in rule(".answer-rating-btn[aria-pressed='true']")
     assert "opacity: 0.4" in rule(".answer-rating-btn:disabled:not([aria-pressed='true'])")

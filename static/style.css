@@ -1537,7 +1537,7 @@ button.send-button {
 .answer-rating-btn::after {
   content: '';
   position: absolute;
-  inset: -7px;
+  inset: -8px;
 }
 
 .answer-rating-btn:hover:not(:disabled) {
@@ -1560,6 +1560,7 @@ button.send-button {
 
 .answer-rating-ends {
   display: flex;
+  pointer-events: none;
   justify-content: space-between;
   width: 0;
   min-width: 100%;
