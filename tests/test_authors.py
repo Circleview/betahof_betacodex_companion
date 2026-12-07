@@ -177,5 +177,5 @@ def test_find_mentioned_allows_one_edit_from_five_chars_but_not_two(tmp_path, mo
     assert authors.find_mentioned("Was sagt Pfiel?") == ["Anna Pfeil"]  # Vertauschung
     assert authors.find_mentioned("Was sagt Pfeill?") == ["Anna Pfeil"]  # Einfügung
     assert authors.find_mentioned("Was sagt Pfel?") == ["Anna Pfeil"]  # Löschung
-    assert authors.find_mentioned("Was sagt Pfeul?") == []  # 2 Änderungen
+    assert authors.find_mentioned("Was sagt Pfuul?") == []  # 2 Änderungen
     assert authors.find_mentioned("Was sagt Pfei?") == ["Anna Pfeil"]

@@ -1,4 +1,3 @@
-import difflib
 import re
 from pathlib import Path
 
@@ -8,10 +7,26 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 AUTHORS_FILE = BASE_DIR / "data" / "authors.json"
 
 # Ab dieser Nachnamenlänge lohnt sich ein Tippfehler-toleranter Abgleich -
-# bei kürzeren Nachnamen (z.B. "Li") würde ein Tippfehler-Radius zu viele
-# unbeteiligte Wörter fälschlich treffen.
-_FUZZY_MIN_SURNAME_LEN = 4
-_FUZZY_CUTOFF = 0.8
+# bei kürzeren Nachnamen würde er zu viele unbeteiligte Wörter treffen.
+# Idee 35aebb02: höchstens 1 Änderung (difflib mit Cutoff 0.8 machte aus
+# "Marketing" Martin, aus "warum" Warmo, aus "BetaCodex" betacodex.org).
+_FUZZY_MIN_SURNAME_LEN = 5
+
+
+def _within_one_edit(a: str, b: str) -> bool:
+    """Gleich, 1 Zeichen ersetzt, eingefügt, gelöscht oder 2 Nachbarn vertauscht."""
+    if a == b:
+        return True
+    if abs(len(a) - len(b)) > 1:
+        return False
+    if len(a) == len(b):
+        diff = [i for i in range(len(a)) if a[i] != b[i]]
+        return len(diff) == 1 or (
+            len(diff) == 2 and diff[1] == diff[0] + 1
+            and a[diff[0]] == b[diff[1]] and a[diff[1]] == b[diff[0]]
+        )
+    short, long_ = sorted((a, b), key=len)
+    return any(long_[:i] + long_[i + 1:] == short for i in range(len(long_)))
 
 
 def _normalize(name: str) -> str:
@@ -97,7 +112,7 @@ def find_mentioned(text: str) -> list[str]:
         fuzzy = (
             not exact
             and len(surname) >= _FUZZY_MIN_SURNAME_LEN
-            and difflib.get_close_matches(surname, words, n=1, cutoff=_FUZZY_CUTOFF)
+            and any(_within_one_edit(surname, w) for w in words)
         )
         if exact or fuzzy:
             mentioned.append(entry["name"])

@@ -1,0 +1,4 @@
+# Feste Fragen für `tools/retrieval_eval.py --quellen` (Idee 35aebb02).
+# Format: Frage ;; Anfang der erwarteten Quell-ID. Mit Kopie der Produktionsdaten laufen lassen.
+# Bekannter Rest (Idee aa0c0f00, Ursache B/C): kann FEHLT zeigen.
+Braucht ein Unternehmen eine Marketingabteilung? ;; 4b77
