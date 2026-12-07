@@ -11233,3 +11233,28 @@ def test_answer_rating_endpoint_exempt_from_early_access(anon_client, monkeypatc
 
     monkeypatch.setenv("ANSWER_RATING_ENABLED", "true")
     assert anon_client.post("/api/answer-rating", json={"log_id": "a" * 32, "rating": 9}).status_code == 422
+
+
+# Idee 918e687b: Der Datenschutz-Text zur Antwort-Bewertung erscheint nur bei
+# ANSWER_RATING_ENABLED=true; der Server entfernt den inaktiven Text.
+@pytest.mark.parametrize(
+    "page, rating_text, thumbs_text",
+    [
+        ("/datenschutz.html", "Bewertung von Antworten:", "Daumen-hoch/-runter-Feedbacks dazu"),
+        ("/privacy.html", "Rating answers:", "thumbs-up/-down feedback you give on them"),
+    ],
+)
+def test_privacy_page_rating_text_only_when_flag_set(anon_client, monkeypatch, page, rating_text, thumbs_text):
+    monkeypatch.delenv("ANSWER_RATING_ENABLED", raising=False)
+    off = anon_client.get(page)
+    assert off.status_code == 200
+    assert rating_text not in off.text
+    assert thumbs_text in off.text
+    assert "answer-rating:" not in off.text
+
+    monkeypatch.setenv("ANSWER_RATING_ENABLED", "true")
+    on = anon_client.get(page)
+    assert on.status_code == 200
+    assert rating_text in on.text
+    assert thumbs_text not in on.text
+    assert "answer-rating:" not in on.text

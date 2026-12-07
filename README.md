@@ -61,9 +61,9 @@ Assistent das offen, statt zu spekulieren.
 - Bewertung 1–5 je Antwort (Idee 918e687b), hinter dem Schalter
   `ANSWER_RATING_ENABLED` (Standard aus; aus = Daumen wie bisher). Die
   Antwort bekommt eine Variante „A“ je Frage; das Fragen-Log zeigt die Marke
-  „n/5 · A“. Pflichthinweis: Vor dem Einschalten Datenschutzerklärung
-  (`static/datenschutz.html`, `static/privacy.html`) um Bewertung und
-  Variante ergänzen.
+  „n/5 · A“. Die Datenschutzerklärung DE/EN zieht mit demselben Schalter
+  mit: Der Server liefert den Absatz zur Bewertung nur bei an aus
+  (Markierungen `<!-- answer-rating:on/off -->` in den Seiten).
 - Inline-Bild: Das Modell kennt die gezeigten Quellen-Bilder (Alt-Text,
   Dateiname, Seite) und setzt höchstens EINEN Marker `[bild:n.m]` (Ausschnitt
   n, Bild m) hinter den Absatz, den das Bild klar veranschaulicht – kein Bild
@@ -716,6 +716,7 @@ Commit-/Tag-Nachrichten in Git.
 
 | Version | Wesentliche Änderungen |
 |---|---|
+| v0.103.1 | **Datenschutzerklärung zur Antwort-Bewertung** (Idee 918e687b): DE/EN nennen Bewertung 1–5 und Antwort-Variante im Fragen-Log (ohne IP/Konto, Art. 6 Abs. 1 lit. f, Löschung nach zwei Jahren). Der Absatz erscheint nur bei `ANSWER_RATING_ENABLED=true`; der Server liefert die aktive Fassung aus, ohne JavaScript. 2353 Tests. |
 | v0.103.0 | **Nützlichkeit je Antwort bewerten, vorbereitet** (Idee 918e687b): Unter jeder Antwort im Chat steht eine Skala 1–5 („Wie nützlich war diese Antwort?“) statt der Daumen. Jede Bewertung hängt per `log_id` fest an ihrer Frage im Fragen-Log, dazu die ausgespielte Variante (heute „A“); das Fragen-Log zeigt „n/5 · A“ und hat einen Filter „Bewertung“. Alles hinter dem Schalter `ANSWER_RATING_ENABLED` (Standard aus: Daumen, Datenfluss und Antwort wie bisher). Neuer Endpunkt `POST /api/answer-rating` (Ratenlimit 30/h je IP, nur Werte 1–5, je Frage nur einmal). Vor dem Einschalten die Datenschutzerklärung ergänzen. **Warum:** Nützlichkeit je Antwortvariante auswerten, sobald mehrere Varianten ausgespielt werden. 2351 Tests. |
 | v0.102.1 | **Autor-Erkennung ohne Fehltreffer** (Idee 35aebb02): Tippfehler im Nachnamen zählen nur noch bei höchstens 1 Änderung und ab 5 Zeichen. „Marketing“, „warum“, „BetaCodex“ machten vorher Tory Martin, Warmo und betacodex.org zu erwähnten Autor:innen (35 von 138 echten Fragen). **Warum:** Der fremde Text bekam Distanz ×0,5 und bis zu 3 von 5 Plätzen. `retrieval_eval.py --quellen` kennt jetzt `Frage ;; Quell-ID` mit TREFFER/FEHLT, feste Liste `tools/quellen_fragen.txt`. 2319 Tests. |
 | v0.102.0 | **Beratungsfragen** (Idee ffd7eda8): Fragen wie „Du bist Berater … was ist zu beachten?“ bekommen eine Gliederung: Einordnung, Konzepte aus den Quellen mit `[n]`, erkennbar markierte Übertragung auf den Fall (ohne Beleg), 3–5 Leitfragen. Aussagen über den Beta-Kodex bleiben belegt. `max_tokens` im Konversationsmodus 1536 → 3072 (`llm.ASK_MAX_TOKENS`), weil längere Antworten abbrachen. Mess-Skript `tools/beratung_messung.py` vergleicht Varianten über `/api/dev/vergleich` (Haiku: Wörter ≈ 2x, Leitfragen 0,5 → 5–8, Faktenfragen unverändert). |
