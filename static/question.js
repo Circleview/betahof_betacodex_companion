@@ -6,6 +6,7 @@ import { createSpeechController, stripMarkdownForSpeech } from '/speech.js';
 import { safeHttpUrl, isHiddenForLang } from '/source-lang.js';
 import { readNdjsonStream } from '/ndjson-stream.js';
 import { buildAnswerFeedback } from '/answer-feedback.js';
+import { buildAnswerRating } from '/answer-rating.js';
 import {
   CONVERSATION_STORAGE_KEY,
   CONVERSATION_ID_STORAGE_KEY,
@@ -292,7 +293,7 @@ function buildCopyAnswerButton(answer) {
   return btn;
 }
 
-function attachSpeakButton(bubble, question, answer) {
+function attachSpeakButton(bubble, question, answer, turn) {
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = 'speak-answer-btn';
@@ -308,8 +309,13 @@ function attachSpeakButton(bubble, question, answer) {
   });
   bubble.appendChild(btn);
   bubble.appendChild(attachSpeedButton());
-  attachFeedbackButtons(bubble, question, answer);
+  // Antwort-Bewertung 1-5 (Idee 918e687b): nur wenn das answer-Event eine
+  // log_id trug (Schalter an) - sonst Daumen wie bisher. Die Skala ist ein
+  // Block und steht deshalb hinter dem Kopieren-Knopf.
+  const useRating = Boolean(turn) && typeof turn.log_id === 'string' && turn.log_id !== '';
+  if (!useRating) attachFeedbackButtons(bubble, question, answer);
   bubble.appendChild(buildCopyAnswerButton(answer));
+  if (useRating) bubble.appendChild(buildAnswerRating({ turn, onSent: saveConversationHistory }));
   return btn;
 }
 
@@ -466,7 +472,7 @@ let questionSentInConversation = false;
 // renderAnswerBubble unten.
 const controlsByBubble = new WeakMap();
 
-function renderAnswerText(bubble, question, answer) {
+function renderAnswerText(bubble, question, answer, turn) {
   bubble.innerHTML = renderMarkdown(answer);
   // Unabhängig von Quellen/Zitaten (die ggf. erst später/asynchron
   // eintreffen, siehe attachAnswerSources) - fett hervorgehobene Begriffe
@@ -474,7 +480,7 @@ function renderAnswerText(bubble, question, answer) {
   // des Streamens neu zu binden.
   makeTermsClickable(bubble);
   const contentCount = bubble.childNodes.length;
-  const speakBtn = attachSpeakButton(bubble, question, answer);
+  const speakBtn = attachSpeakButton(bubble, question, answer, turn);
   // Knöpfe (Vorlesen, Tempo, Feedback, Kopieren) merken, damit ein
   // Sprachwechsel nur den Antwortinhalt neu baut (rerenderAnswerBody).
   controlsByBubble.set(bubble, [...bubble.childNodes].slice(contentCount));
@@ -527,8 +533,8 @@ function applyDoneImages(bubble, earlySources, doneSources) {
 // der gespeicherten Konversation nach einem Seitenwechsel - dort liegen
 // Antwort und Quellen von Anfang an beide vor, kein Grund für die beiden
 // Schritte oben zeitlich zu trennen.
-function renderAnswerBubble(bubble, question, answer, sources) {
-  const speakBtn = renderAnswerText(bubble, question, answer);
+function renderAnswerBubble(bubble, question, answer, sources, turn) {
+  const speakBtn = renderAnswerText(bubble, question, answer, turn);
   attachAnswerSources(bubble, sources);
   return speakBtn;
 }
@@ -574,7 +580,7 @@ function restoreConversationHistory() {
 
     const { message: assistantMessage, bubble: assistantBubble } = buildChatMessage('assistant');
     chatMessages.appendChild(assistantMessage);
-    renderAnswerBubble(assistantBubble, question, answer, sources);
+    renderAnswerBubble(assistantBubble, question, answer, sources, turn);
     bubbleByTurn.set(turn, assistantBubble);
   });
   renderSidebarSources();
@@ -705,7 +711,7 @@ async function readAskStream(response, onDelta, onAnswer, onSources) {
     response,
     {
       delta: (event) => onDelta(event.text),
-      answer: (event) => onAnswer(event.answer),
+      answer: (event) => onAnswer(event.answer, event.log_id),
       sources: (event) => onSources?.(event.sources),
     },
     t('index.askFailed')
@@ -767,6 +773,8 @@ questionForm.addEventListener('submit', async (e) => {
   const isFirstMessage = conversationHistory.length === 0 && !questionSentInConversation;
   questionSentInConversation = true;
 
+  // Derselbe Turn wandert durch Rendern, Bewertung und Verlauf (log_id/rating).
+  const turn = { question, log_id: null, rating: null };
   try {
     const turnstileToken = await getTurnstileToken();
     const res = await fetchWithRetry('/api/ask', {
@@ -828,7 +836,10 @@ questionForm.addEventListener('submit', async (e) => {
         // Bildmarker: Skeleton-Platzhalter statt Markertext (Idee fe44f080).
         placeInlineImage(assistantBubble, null);
       },
-      async (answer) => {
+      async (answer, logId) => {
+        // log_id (nur bei eingeschalteter Antwort-Bewertung) vor dem ersten await
+        // setzen: ein Klick vor "done" speichert die Bewertung am selben Turn.
+        if (typeof logId === 'string') turn.log_id = logId;
         // Backlog (2026-07-31, ergänzt 2026-08-03): Vorlesen-Button UND
         // Zitat-Verweise so früh wie möglich freischalten, ohne auf die
         // u.U. spürbar langsamere Hervorhebungs-Berechnung zu warten - die
@@ -851,7 +862,7 @@ questionForm.addEventListener('submit', async (e) => {
           noticeBubble.textContent = t('index.autoLangSwitchNotice');
           chatMessages.insertBefore(noticeMessage, assistantMessage);
         }
-        speakBtn = renderAnswerText(assistantBubble, question, answer);
+        speakBtn = renderAnswerText(assistantBubble, question, answer, turn);
         if (earlySources) {
           attachAnswerSources(assistantBubble, earlySources);
           renderSidebarSources();
@@ -882,7 +893,7 @@ questionForm.addEventListener('submit', async (e) => {
       attachAnswerSources(assistantBubble, doneEvent.sources);
       renderSidebarSources();
     }
-    const turn = { question, answer: finalAnswer, sources: earlySources || doneEvent.sources };
+    Object.assign(turn, { answer: finalAnswer, sources: earlySources || doneEvent.sources });
     conversationHistory.push(turn);
     bubbleByTurn.set(turn, assistantBubble);
     saveConversationHistory();

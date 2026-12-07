@@ -571,5 +571,17 @@
   "import.imageHide": "Hide",
   "import.imageManualTitle": "Set by hand, the AI review won't change it",
   "changelog.actionSourceImageShown": "showed an image of the source",
-  "changelog.actionSourceImageHidden": "hid an image of the source"
+  "changelog.actionSourceImageHidden": "hid an image of the source",
+  "index.rating.prompt": "How useful was this answer?",
+  "index.rating.low": "Not at all",
+  "index.rating.high": "Very useful",
+  "index.rating.thanks": "Thanks for your rating",
+  "index.rating.option1": "Not useful at all",
+  "index.rating.option2": "Slightly useful",
+  "index.rating.option3": "Partly useful",
+  "index.rating.option4": "Useful",
+  "index.rating.option5": "Very useful",
+  "index.rating.optionAria": "{n} of 5: {label}",
+  "questionLog.filter.rating": "Rating",
+  "questionLog.ratingTitle": "Rating of the answer (1 to 5) and answer variant"
 }

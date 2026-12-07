@@ -571,5 +571,17 @@
   "import.imageHide": "Ausblenden",
   "import.imageManualTitle": "Von Hand gesetzt, die KI-Prüfung ändert das nicht",
   "changelog.actionSourceImageShown": "hat ein Bild der Quelle eingeblendet",
-  "changelog.actionSourceImageHidden": "hat ein Bild der Quelle ausgeblendet"
+  "changelog.actionSourceImageHidden": "hat ein Bild der Quelle ausgeblendet",
+  "index.rating.prompt": "Wie nützlich war diese Antwort?",
+  "index.rating.low": "Gar nicht",
+  "index.rating.high": "Sehr nützlich",
+  "index.rating.thanks": "Danke für deine Bewertung",
+  "index.rating.option1": "Gar nicht nützlich",
+  "index.rating.option2": "Wenig nützlich",
+  "index.rating.option3": "Teilweise nützlich",
+  "index.rating.option4": "Nützlich",
+  "index.rating.option5": "Sehr nützlich",
+  "index.rating.optionAria": "{n} von 5: {label}",
+  "questionLog.filter.rating": "Bewertung",
+  "questionLog.ratingTitle": "Bewertung der Antwort (1 bis 5) und Antwortvariante"
 }

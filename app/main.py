@@ -395,6 +395,7 @@ _EARLY_ACCESS_EXEMPT_PATHS = {
     "/conversation-handoff.js",
     "/source-lang.js",
     "/answer-feedback.js",
+    "/answer-rating.js",
     "/question-sources.js",
     "/source-edit.js",
     "/source-images-panel.js",

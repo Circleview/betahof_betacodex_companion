@@ -3964,7 +3964,7 @@ def test_attach_feedback_buttons_unlocks_both_buttons_after_failure():
 
 def test_attach_speak_button_wires_up_feedback_buttons():
     js_source = _question_js_source()
-    match = re.search(r"function attachSpeakButton\(bubble, question, answer\) \{.*?\n\}\n", js_source, re.S)
+    match = re.search(r"function attachSpeakButton\(bubble, question, answer, turn\) \{.*?\n\}\n", js_source, re.S)
     assert match, "attachSpeakButton wurde in question.js nicht gefunden."
     assert "attachFeedbackButtons(bubble, question, answer)" in match.group(0)
 
@@ -4598,7 +4598,7 @@ def test_question_log_text_wraps_long_words_and_clamps():
 def test_question_log_filter_buttons_start_with_aria_pressed_true():
     html = (STATIC_DIR / "question-log.html").read_text()
     buttons = re.findall(r"<button[^>]*question-log-filter-btn[^>]*>", html)
-    assert len(buttons) == 6  # inkl. Folgefrage (Idee 56580b6e)
+    assert len(buttons) == 7  # inkl. Folgefrage (Idee 56580b6e) und Bewertung (Idee 918e687b)
     assert all('aria-pressed="true"' in b for b in buttons)
 
 
@@ -6288,7 +6288,7 @@ def test_question_log_shows_version_tag_only_when_entry_has_one():
 
 # --- Antwort-Bewertung 1-5 (Idee 918e687b, hinter ANSWER_RATING_ENABLED) ---
 
-_FAKE_DOM_JS = r"""
+_RATING_FAKE_DOM_JS = r"""
 class FakeEl {
   constructor(tag) {
     this.tag = tag; this.children = []; this.attrs = {}; this.handlers = {};
@@ -6328,7 +6328,7 @@ def _run_answer_rating(scenario_js: str):
         "const dict = JSON.parse(require('fs').readFileSync(" + de_path + ", 'utf8'));\n"
         "function t(key, vars = {}) { let s = dict[key] || key;"
         " for (const [k, v] of Object.entries(vars)) s = s.replaceAll('{' + k + '}', v); return s; }\n"
-        + _FAKE_DOM_JS + src
+        + _RATING_FAKE_DOM_JS + src
         + "\n(async () => {\n" + scenario_js + "\n})().then((r) => console.log(JSON.stringify(r)));\n"
     )
     return _run_node(script)
