@@ -188,7 +188,7 @@ def _dev_vergleich_column(variant, question, chunks, bios, lang, history):
     info = {}
     try:
         # Datei pro Anfrage frisch lesen, damit Änderungen sofort wirken.
-        system = llm.build_chat_system(lang, llm.load_stimme()) if with_voice else llm._BASE_PROMPTS[lang]
+        system = llm.build_chat_system(lang, llm.load_stimme(), llm.load_tonalitaet()) if with_voice else llm._BASE_PROMPTS[lang]
         raw = "".join(
             llm.stream_answer_question(
                 question, chunks, lang=lang, author_bios=bios or None, history=history,

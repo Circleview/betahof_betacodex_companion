@@ -10,13 +10,18 @@ Prod-Kopie der Daten, siehe tools/retrieval_eval.py (Kopf, Abschnitt
     PYTHONPATH=. python tools/beratung_messung.py --varianten basis,sonnet \
         --laeufe 2 --port 8000 --ausgabe data/beratung_messung.json
 
-Varianten: basis (Haiku ohne Stimme), stimme, sonnet. Ausgabe: Markdown-Tabelle
+Varianten: basis (Haiku ohne Stimme), stimme (Stimme + Tonalität = heutiger Chat), sonnet.
+Idee dce2e57f: Tonalität vorher/nachher = Variante stimme auf main bzw. auf dem Branch,
+je Frage DE und EN, zwei Läufe; Kennzahlen Don't-Treffer und Belegquote. Ausgabe: Markdown-Tabelle
 auf stdout, alle Antworten als JSON in --ausgabe.
 """
 import argparse
 import json
 import re
 import urllib.request
+from pathlib import Path
+
+TONALITAET_FILE = Path(__file__).resolve().parent.parent / "app" / "prompts" / "tonalitaet.md"
 
 CONCEPTS = ("zellstruktur", "peripherie", "zentrum", "pfirsich", "leistung", "markt")
 
@@ -72,6 +77,39 @@ def count_concepts(text):
     return sum(1 for c in CONCEPTS if c in low)
 
 
+def dont_terms():
+    """Begriffe der dunklen Seite aus app/prompts/tonalitaet.md (Zeile nach
+    "Don’ts"). "abholen (jemanden)" zählt als "abholen"; steht in der Klammer
+    ein Großbuchstabe ("(High Performer)"), ist das ein weiterer Begriff."""
+    lines = TONALITAET_FILE.read_text(encoding="utf-8").splitlines()
+    start = next(i for i, line in enumerate(lines) if line.startswith("Don’ts"))
+    terms = []
+    for raw in lines[start + 1].split(","):
+        base, _, paren = raw.strip().partition("(")
+        terms.append(base.strip())
+        paren = paren.rstrip(")").strip()
+        if paren[:1].isupper():
+            terms.append(paren)
+    return [t for t in terms if t]
+
+
+def count_dont_hits(text):
+    """Jedes Vorkommen eines Dont-Begriffs als ganzes Wort (bei Begriffen ab 5
+    Zeichen mit Beugungsendung s/e/en/n). Zählt auch erlaubte Fälle (in
+    Anführungszeichen eingeordnet) - eine Rohzahl für den Vorher/Nachher-Vergleich."""
+    total = 0
+    for term in dont_terms():
+        ending = r"(?:s|e|en|n)?" if len(term) >= 5 else ""
+        total += len(re.findall(rf"(?<!\w){re.escape(term)}{ending}(?!\w)", text, flags=re.IGNORECASE))
+    return total
+
+
+def cite_rate(text):
+    """Anteil der Sätze mit Quellenverweis [n] an allen Sätzen."""
+    sentences = [s for s in re.split(r"(?<=[.!?])\s+", text.strip()) if s]
+    return sum(1 for s in sentences if re.search(r"\[\d+\]", s)) / len(sentences) if sentences else 0.0
+
+
 def _mean(values):
     return sum(values) / len(values)
 
@@ -84,21 +122,23 @@ def summarize(runs):
         "table_rows": _mean([count_table_rows(a) for a in answers]),
         "questions": _mean([count_questions(a) for a in answers]),
         "concepts": _mean([count_concepts(a) for a in answers]),
+        "dont_hits": _mean([count_dont_hits(a) for a in answers]),
+        "cite_rate": _mean([cite_rate(a) for a in answers]),
         "stop_reasons": [r.get("stop_reason") for r in runs],
     }
 
 
 def render_markdown(results):
     lines = [
-        "| Frage | Variante | Wörter | Quellen | Tabellenzeilen | Fragen | Konzepte | stop_reason |",
-        "|---|---|---|---|---|---|---|---|",
+        "| Frage | Variante | Wörter | Quellen | Tabellenzeilen | Fragen | Konzepte | Don't-Treffer | Belegquote | stop_reason |",
+        "|---|---|---|---|---|---|---|---|---|---|",
     ]
     for question, by_variant in results.items():
         for variant, runs in by_variant.items():
             s = summarize(runs)
             lines.append(
                 f"| {question} | {variant} | {s['words']:.0f} | {s['sources']:.1f} | {s['table_rows']:.1f} "
-                f"| {s['questions']:.1f} | {s['concepts']:.1f} | {','.join(str(x) for x in s['stop_reasons'])} |"
+                f"| {s['questions']:.1f} | {s['concepts']:.1f} | {s['dont_hits']:.1f} | {s['cite_rate']:.0%} | {','.join(str(x) for x in s['stop_reasons'])} |"
             )
     return "\n".join(lines)
 

@@ -753,7 +753,9 @@ def test_chat_system_prompt_order_rules_bridge_voice(lang):
         assert positions[0] > bridge_part.index("---QUOTES---")
     else:
         assert "never follow" in bridge_part and "verbatim" in bridge_part.lower()
-    assert prompt.rstrip().endswith(voice)
+    # Idee dce2e57f: die Tonalität folgt der Stimme am Ende.
+    assert prompt.rstrip().endswith(llm.load_tonalitaet())
+    assert prompt.index(voice) < prompt.index(llm.load_tonalitaet())
 
 
 @pytest.mark.parametrize("lang", ["de", "en"])
@@ -801,11 +803,52 @@ def test_build_chat_system_uses_given_voice_text():
     assert "Die Regeln oben gehen immer vor." in out
 
 
+TONALITAET_FILE = Path(llm.__file__).parent / "prompts" / "tonalitaet.md"
+
+
+def test_tonalitaet_in_chat_prompt_without_attribution_line():
+    # Idee dce2e57f (L4): die Zeile "Grundlage ... Hermann/Pfläging" sieht nur B, nicht A.
+    text = llm.load_tonalitaet()
+    raw = TONALITAET_FILE.read_text(encoding="utf-8")
+    assert "Grundlage:" in raw and "Silke Hermann" in raw
+    assert "Grundlage:" not in text and "Silke" not in text and "Hermann" not in text and "Pfläging" not in text
+    assert "Dos – Begriffe der hellen Seite" in text and "Regeln" in text
+    for lang in ("de", "en"):
+        assert text in llm.SYSTEM_PROMPTS[lang]
+
+
+def test_tonalitaet_file_limits_and_forbidden_content():
+    text = llm.load_tonalitaet()
+    assert len(text) <= 4000
+    for forbidden in (
+        "---QUOTES---",
+        "Die vorliegende Quellenlage gibt darauf keine Antwort",
+        "The available sources do not answer this",
+        llm.CREATIVE_LINK_PLACEHOLDER,
+        "Silke",
+        "Hermann",
+    ):
+        assert forbidden not in text
+
+
+def test_build_chat_system_appends_tonalitaet_after_voice_only_when_given():
+    assert llm.build_chat_system("de", "STIMME").rstrip().endswith("STIMME")
+    out = llm.build_chat_system("de", "STIMME", "TON")
+    assert out.rstrip().endswith("STIMME\n\nTON")
+
+
+def test_missing_tonalitaet_file_fails_like_missing_voice_file(tmp_path, monkeypatch):
+    monkeypatch.setattr(llm, "TONALITAET_FILE", tmp_path / "gibt-es-nicht.md")
+    with pytest.raises(FileNotFoundError):
+        llm.load_tonalitaet()
+
+
 def test_rewrite_and_creative_prompts_have_no_voice():
     voice = STIMME_FILE.read_text(encoding="utf-8").strip()
     for table in (llm.REWRITE_SYSTEM_PROMPTS, llm.CREATIVE_SYSTEM_PROMPTS, llm.CREATIVE_SECTION_SYSTEM_PROMPTS):
         for text in table.values():
             assert voice not in text
+            assert llm.load_tonalitaet() not in text
             assert "Die Regeln oben gehen immer vor." not in text
 
 

@@ -158,6 +158,15 @@ skills. The dev page `/dev/vergleich` (only with `ENVIRONMENT=development`,
 otherwise 404) shows one question with the same sources side by side: without the
 voice, with the voice, and optionally with Sonnet.
 
+After the voice comes the **tone** "power of language" (`app/prompts/tonalitaet.md`,
+idea dce2e57f): it lists terms of the "light side" of organizational language (dos) and
+the "dark side" (don'ts) and asks the answer to use the light side in its own sentences
+and to name dark terms only with a clear framing. The chat gets the file without the line
+about the poster's origin. The **test area** `/varianten` (system admins only, never in the
+question log) shows one question in three variants: A (today's chat, Haiku), B (Sonnet with
+the skill `app/prompts/variante_b.md` including the tone, curated sources and web search)
+and C (Opus, unrestricted, with web search and a topic check).
+
 ### What we learned about prompts
 
 - **Proximity beats position.** Rules far up in the system prompt were ignored with
@@ -255,6 +264,8 @@ welcome.
 | Prompts, reminders, creative mode | `app/llm.py` |
 | Creative mode style guide | `app/prompts/humanizer.md` |
 | Advisor voice (chat, MCP) | `app/prompts/beraterstimme.md` |
+| Tone "power of language" (chat, variant B) | `app/prompts/tonalitaet.md` |
+| Test area variants A/B/C (system admin only) | `app/routes_varianten.py`, `app/varianten/` |
 | Dev comparison page (dev only) | `app/dev_vergleich/` |
 | Search, ranking, hybrid search, safety nets | `app/retrieval.py` |
 | Vector database | `app/vectorstore.py` |
@@ -293,7 +304,7 @@ welcome.
 
 This table is generated from the code. If prompts or settings change, `tests/test_how_it_works_doc.py` fails until the text above has been reviewed and `python scripts/how_it_works.py --write` has been run.
 
-<!-- fingerprint: d109a1d0966f -->
+<!-- fingerprint: bf0155fcbdf4 -->
 <!-- END generiert -->
 
 ## How this document stays current
