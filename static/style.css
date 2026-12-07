@@ -395,7 +395,9 @@ header h1 {
 #explore-link,
 #creative-link,
 #question-log-link,
-#changelog-link {
+#changelog-link,
+#varianten-link,
+.nav-more-button {
   position: relative;
   flex-shrink: 0;
   display: flex;
@@ -463,19 +465,16 @@ header h1 {
 }
 
 .nav-more-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   padding: 0;
-  border: none;
   background: none;
-  color: inherit;
   cursor: pointer;
 }
 
 .nav-more-button:hover,
 .nav-more-button[aria-expanded="true"] {
-  color: var(--color-text);
+  border-color: var(--color-text);
+  background: var(--color-text);
+  color: var(--color-bg);
 }
 
 .nav-more-link {

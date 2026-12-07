@@ -113,8 +113,9 @@ const VARIANTEN_ICON =
 const MORE_ICON =
   '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" ' +
   'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
-  '<circle cx="12" cy="12" r="9"></circle>' +
-  '<path d="M8 12h.01M12 12h.01M16 12h.01"></path>' +
+  '<circle cx="6" cy="12" r="1.2" fill="currentColor"></circle>' +
+  '<circle cx="12" cy="12" r="1.2" fill="currentColor"></circle>' +
+  '<circle cx="18" cy="12" r="1.2" fill="currentColor"></circle>' +
   '</svg>';
 
 // gated: Rolle, ab der der Link sichtbar ist (siehe updateNavVisibility;
