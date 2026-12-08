@@ -375,11 +375,14 @@ def _now(now: datetime | None) -> datetime:
 def _reviewable(entry: dict) -> bool:
     variants = entry.get("variants")
     types = entry.get("event_types", [])
+    meta = entry.get("variant_meta")
+    # Idee 6293338a: Absagen von A zählen mit; ein Teiltext (Meta nicht "ok") nie. Alteinträge ohne Meta bleiben.
+    meta_ok = not meta or all((meta.get(k) or {}).get("status") == "ok" for k in "abc")
     return (
         isinstance(variants, dict)
         and all(isinstance(variants.get(k), str) and variants[k].strip() for k in "abc")
         and "first_question" in types
-        and "no_answer" not in types
+        and meta_ok
     )
 
 

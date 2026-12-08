@@ -95,7 +95,7 @@ def test_ineligible_entries_are_never_assigned():
 def test_entry_with_no_answer_event_is_reviewable():
     # Idee 6293338a: Absagen von A zählen in der Bewertung mit.
     entry_id = seed(event_types=["no_answer"])
-    assert nxt("a@x")["id"] == entry_id
+    assert nxt("a@x")["entry_id"] == entry_id
 
 
 def _meta(**statuses):
@@ -112,7 +112,7 @@ def test_entry_with_a_non_ok_variant_status_is_not_reviewable():
 def test_entry_with_all_ok_meta_or_without_meta_is_reviewable():
     with_meta, old = seed(), seed()
     question_log.set_variants(with_meta, {}, meta=_meta(a="ok", b="ok", c="ok"))
-    assert {nxt("a@x")["id"], nxt("b@x")["id"]} == {with_meta, old}
+    assert {nxt("a@x")["entry_id"], nxt("b@x")["entry_id"]} == {with_meta, old}
 
 
 def test_entry_with_meta_missing_one_letter_is_not_reviewable():
