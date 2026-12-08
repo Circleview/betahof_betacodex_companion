@@ -58,6 +58,13 @@ test('Kosten mit ≥ bei unvollständigem Verbrauch', () => {
   assert.equal(formatCost(0.0123, true, 'en'), '≥ 0.0123 €');
 });
 
+test('Unbekannte Kosten (null) heißen "unbekannt", nie 0,0000 €', () => {
+  assert.equal(formatCost(null, false, 'de'), 'unbekannt');
+  assert.equal(formatCost(null, false, 'en'), 'unknown');
+  assert.equal(formatCost(undefined, true, 'de'), 'unbekannt');
+  assert.equal(formatCost(0, false, 'de'), '0,0000 €');
+});
+
 test('[n]-Ersetzen trifft nie Attribute (href mit [1])', () => {
   const html = answerHtml('[Quelle](https://real.example/a[1]b) und [2]', renderMarkdown);
   assert.ok(!/href="[^"]*<span/.test(html));
