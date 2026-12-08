@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { variantRows } from '../static/question-log-blocks.js';
+import { hasDetails, rowsSettled, variantRows } from '../static/question-log-blocks.js';
 
 test('ohne Varianten und ohne Meta: keine Zeilen (Altbestand, Schalter aus)', () => {
   assert.deepEqual(variantRows({}), []);
@@ -32,4 +32,19 @@ test('nur Meta (übersprungen, läuft, kein Themenbezug): Zeile ohne Text', () =
 test('Text ohne Meta zählt als ok; nur C vorhanden: nur C', () => {
   const rows = variantRows({ variants: { c: 'nur C' } });
   assert.deepEqual(rows, [{ key: 'c', text: 'nur C', status: 'ok', model: '', costEur: null }]);
+});
+
+test('Aufklappbar mit Antwort oder nur mit Varianten-Meta (ohne A)', () => {
+  assert.equal(hasDetails({ has_answer: true }), true);
+  assert.equal(hasDetails({ has_answer: false, variant_meta: { b: { status: 'skipped_budget' } } }), true);
+  assert.equal(hasDetails({ has_answer: false }), false);
+  assert.equal(hasDetails({ has_answer: false, variant_meta: {} }), false);
+});
+
+test('Zeilen gelten erst als abgeschlossen (cachebar), wenn nichts läuft oder wartet', () => {
+  const row = (status) => ({ key: 'b', text: '', status, model: '', costEur: null });
+  assert.equal(rowsSettled([row('ok'), row('error')]), true);
+  assert.equal(rowsSettled([]), true);
+  assert.equal(rowsSettled([row('ok'), row('running')]), false);
+  assert.equal(rowsSettled([row('waiting')]), false);
 });
