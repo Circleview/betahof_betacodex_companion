@@ -1,6 +1,6 @@
 import { initI18n, t, getLang } from '/i18n.js';
 import { initAuth } from '/auth.js';
-import { buildBlocks, pageBlocks, shortId } from '/question-log-blocks.js';
+import { buildBlocks, pageBlocks, shortId, variantRows } from '/question-log-blocks.js?v=bcf23cb8';
 
 // Backlog #97, erweitert 2026-09-01: zeigt GET /api/question-log
 // chronologisch (neueste zuerst), nach Kalendertag gruppiert - gleiches
@@ -199,9 +199,39 @@ function buildRatingMark(entry) {
   return span;
 }
 
-async function loadAnswer(entry, answerEl) {
+// Idee bcf23cb8: B und C (Antwort, Modell, Kosten, Status) unter der Chat-Antwort.
+// Alles per textContent; Status ist ein freier String und gehört nie in className.
+function renderVariants(container, rows) {
+  container.replaceChildren();
+  const euro = new Intl.NumberFormat(getLang() === 'de' ? 'de-DE' : 'en-US', { style: 'currency', currency: 'EUR' });
+  rows.forEach((row) => {
+    const block = document.createElement('section');
+    block.className = 'question-log-variant';
+    const head = document.createElement('p');
+    head.className = 'question-log-variant-head';
+    const statusKey = `questionLog.variantStatus.${row.status}`;
+    const status = t(statusKey) === statusKey ? row.status : t(statusKey);
+    head.textContent = [row.key.toUpperCase(), row.model, row.costEur == null ? '' : euro.format(row.costEur), status]
+      .filter(Boolean)
+      .join(' · ');
+    block.appendChild(head);
+    if (row.text) {
+      const text = document.createElement('p');
+      text.className = 'question-log-answer';
+      text.textContent = row.text;
+      block.appendChild(text);
+    }
+    container.appendChild(block);
+  });
+}
+
+async function loadAnswer(entry, answerEl, variantsEl) {
+  const show = ({ answer, rows }) => {
+    answerEl.textContent = answer;
+    renderVariants(variantsEl, rows);
+  };
   if (answerCache.has(entry.id)) {
-    answerEl.textContent = answerCache.get(entry.id);
+    show(answerCache.get(entry.id));
     return;
   }
   answerEl.textContent = t('questionLog.loading');
@@ -209,8 +239,8 @@ async function loadAnswer(entry, answerEl) {
     const res = await fetch(`/api/question-log/${entry.id}`, { headers: { 'X-Lang': getLang() } });
     if (!res.ok) throw new Error();
     const full = await res.json();
-    answerCache.set(entry.id, full.answer || '');
-    answerEl.textContent = answerCache.get(entry.id);
+    answerCache.set(entry.id, { answer: full.answer || '', rows: variantRows(full) });
+    show(answerCache.get(entry.id));
   } catch (err) {
     answerEl.textContent = t('questionLog.loadFailed');
   }
@@ -303,10 +333,14 @@ function buildEntryElement(entry, k, n, blockStart) {
     details.appendChild(summary);
     const answer = document.createElement('p');
     answer.className = 'question-log-answer';
-    answer.textContent = answerCache.get(entry.id) || '';
+    answer.textContent = answerCache.has(entry.id) ? answerCache.get(entry.id).answer : '';
     details.appendChild(answer);
+    const variantsEl = document.createElement('div');
+    variantsEl.className = 'question-log-variants';
+    if (answerCache.has(entry.id)) renderVariants(variantsEl, answerCache.get(entry.id).rows);
+    details.appendChild(variantsEl);
     details.addEventListener('toggle', () => {
-      if (details.open) loadAnswer(entry, answer);
+      if (details.open) loadAnswer(entry, answer, variantsEl);
     });
     li.appendChild(details);
   }

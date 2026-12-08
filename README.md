@@ -386,6 +386,27 @@ Andere MCP-Clients brauchen die Adresse `https://companion.betahof.com/mcp`
   `/api/answer-review/*`. Hinweis: Admins sehen im Fragen-Log die ausgespielte
   Antwort, daher ist die Blindheit nicht vollständig. Das Mehr-Menü der
   Navigation greift jetzt schon unter 960 px.
+- Antwort-Varianten im Hintergrund (Idee bcf23cb8, gleicher Schalter
+  `ANSWER_VARIANTS_ENABLED`): Zu jeder geloggten Frage (erste und Folgefragen)
+  erzeugt ein Hintergrundlauf nach der Chat-Antwort (A) auch B (Sonnet 5.5 mit
+  Skill) und C (Opus 5.5 frei, mit Themencheck) und legt sie im Fragen-Log ab
+  (`variants`, `variant_meta` mit Status, Modell, Kosten). B und C bekommen die
+  letzten 3 Gesprächsrunden, keine Bildsuche, keine E-Mail im Verbrauch.
+  Dev und System-Admins erzeugen nichts. Die Läufe stehen in einer Schlange
+  (höchstens 20 wartende Fragen, `VARIANTEN_MAX_PARALLEL` = 2 gleichzeitige;
+  voll = „übersprungen (ausgelastet)“). Kostenbremse über die Kanäle
+  `varianten_b`/`varianten_c` (Testläufe der Seite `/varianten` zählen mit):
+  `VARIANTEN_EUR_TAG` (10) und `VARIANTEN_EUR_MONAT` (150) in EUR, UTC;
+  erreicht = „übersprungen (Kosten)“. Laufende Läufe zählen nicht mit
+  (Überschreitung höchstens etwa 2 × 0,30 €). Der Rollout wirft nie: Fehler
+  stehen nur im Log, der Chat antwortet normal. Ein Neustart wartet auf
+  laufende Läufe; nach hartem Abbruch zeigt die API „running“ älter als
+  Frist + 2 Minuten als „aborted“. Das Fragen-Log zeigt B und C unter der
+  Antwort. Bekanntes Risiko: Das Log zeigt das Modell zu B und C, dieselben
+  Admins bewerten in der Antwortbewertung blind; ein erfundener Verlauf in
+  der Anfrage kann B/C-Texte färben (durch die Begrenzung auf 3 Runden
+  gemindert). Fragen-Log und Verbrauchsprotokoll sind jetzt auch über
+  mehrere Prozesse hinweg gesperrt (`flock` auf `*.lock` neben der Datei).
 - Öffentliche Quellenliste im Repo: [`docs/sources/QUELLEN.md`](docs/sources/QUELLEN.md)
   (DE), [`SOURCES.md`](docs/sources/SOURCES.md) (EN) und maschinenlesbar
   [`sources.json`](docs/sources/sources.json) (beide Sprachen, mit
