@@ -10,6 +10,7 @@ from app import (
     extraction,
     i18n,
     monitoring,
+    question_log,
     source_images,
     source_suggestions,
     summarization,
@@ -22,6 +23,7 @@ from app import (
     web_index,
 )
 from app.models import (
+    AnswerReviewIn,
     BrokenLinksCountOut,
     ExtractedSource,
     ExtractedUpload,
@@ -744,3 +746,65 @@ def set_source_image_visibility(
         _user, "source_image_shown" if payload.relevant else "source_image_hidden", "source", source_id, title
     )
     return next(image for image in _source_image_list(sources, source_id, x_lang) if image.key == payload.key)
+
+
+# Idee 6c29251b: blinde Antwortbewertung - nur System-Admins.
+_REVIEW_ERRORS = {"not_found": (404, "answer_review_not_found"), "conflict": (409, "answer_review_conflict"),
+                  "unavailable": (503, "answer_review_unavailable")}
+
+
+def _review_enabled(lang: str) -> None:
+    if not main.answer_variants_enabled():
+        raise HTTPException(409, i18n.get_message("answer_review_disabled", lang))
+
+
+def _review_raise(result: str, lang: str) -> None:
+    if result != "ok":
+        status, key = _REVIEW_ERRORS[result]
+        raise HTTPException(status, i18n.get_message(key, lang))
+
+
+@router.get("/api/answer-review/status")
+def answer_review_status(_user: str = Depends(main.require_role(users.SYSTEM_ADMIN))):
+    return {"enabled": main.answer_variants_enabled()}
+
+
+@router.post("/api/answer-review/next")
+def answer_review_next(
+    x_lang: str = Header(default=i18n.DEFAULT_LANG), user: str = Depends(main.require_role(users.SYSTEM_ADMIN))
+):
+    _review_enabled(x_lang)
+    result = question_log.next_for_review(user)
+    if result == "unavailable":
+        _review_raise(result, x_lang)
+    return result or {"entry": None}
+
+
+@router.put("/api/answer-review/{entry_id}")
+def answer_review_save(
+    entry_id: str,
+    payload: AnswerReviewIn,
+    x_lang: str = Header(default=i18n.DEFAULT_LANG),
+    user: str = Depends(main.require_role(users.SYSTEM_ADMIN)),
+):
+    _review_enabled(x_lang)
+    bad = set(payload.bad)
+    if len(bad) != len(payload.bad):
+        raise HTTPException(422, i18n.get_message("answer_review_invalid", x_lang))
+    try:
+        result = question_log.save_review(entry_id, user, {int(s): r for s, r in payload.ranks.items()}, bad)
+    except ValueError:
+        raise HTTPException(422, i18n.get_message("answer_review_invalid", x_lang))
+    _review_raise(result, x_lang)
+    return {"ok": True}
+
+
+@router.post("/api/answer-review/{entry_id}/skip")
+def answer_review_skip(
+    entry_id: str,
+    x_lang: str = Header(default=i18n.DEFAULT_LANG),
+    user: str = Depends(main.require_role(users.SYSTEM_ADMIN)),
+):
+    _review_enabled(x_lang)
+    _review_raise(question_log.skip_review(entry_id, user), x_lang)
+    return {"ok": True}

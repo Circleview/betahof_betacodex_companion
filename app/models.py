@@ -1,6 +1,6 @@
-from typing import Literal, Optional
+from typing import Annotated, Literal, Optional
 
-from pydantic import BaseModel, Field, StrictInt, field_validator
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StrictInt, field_validator
 
 
 class SourceIn(BaseModel):
@@ -143,6 +143,24 @@ class CreativeRequestIn(BaseModel):
     section: str | None = None
     # 2026-09-24: Websuche abschaltbar (Kostenvergleich, MCP-Werkzeuge).
     web_search: bool = True
+
+
+def _no_bool(value):
+    # true == 1 würde sonst als Rang/Slot 1 durchgehen.
+    if isinstance(value, bool):
+        raise ValueError("bool not allowed")
+    return value
+
+
+_Small = Annotated[Literal[1, 2, 3], BeforeValidator(_no_bool)]
+
+
+class AnswerReviewIn(BaseModel):
+    # Idee 6c29251b: ranks Slot -> Rang, bad = Mülleimer-Slots (Mengenlogik
+    # und Rangprüfung in question_log.save_review).
+    model_config = ConfigDict(extra="forbid")
+    ranks: dict[Literal["1", "2", "3"], _Small] = {}
+    bad: list[_Small] = Field(default=[], max_length=2)
 
 
 class QuestionLogEntryOut(BaseModel):

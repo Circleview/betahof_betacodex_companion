@@ -110,6 +110,7 @@ def test_order_is_shuffled_across_entries():
         entry_id = seed(f"F{i}")
         nxt("a@x")
         orders.add(tuple(raw(entry_id)["reviews"]["a@x"]["order"]))
+        full("a@x", entry_id)
     assert len(orders) > 1
     assert all(sorted(o) == ["a", "b", "c"] for o in orders)
 
@@ -218,11 +219,12 @@ def test_save_without_reservation_or_unknown_entry_is_not_found():
 
 def test_race_two_others_completed_gives_conflict():
     entry_id = seed()
-    for email in ("a@x", "b@x", "c@x"):
-        nxt(email)
-    full("a@x", entry_id)
-    full("b@x", entry_id)
-    assert full("c@x", entry_id) == "conflict"
+    nxt("c@x", now=T0)
+    later = T0 + 8 * DAY  # Reservierung von c ist veraltet
+    for email in ("a@x", "b@x"):
+        nxt(email, now=later)
+        full(email, entry_id, now=later)
+    assert full("c@x", entry_id, now=later) == "conflict"
 
 
 def test_deleted_entry_takes_reviews_along_and_save_is_not_found():
@@ -252,10 +254,10 @@ def test_skip_once_frees_entry_for_others_and_for_self_after_three_days():
     assert question_log.skip_review(entry_id, "a@x", now=T0) == "ok"
     review = raw(entry_id)["reviews"]["a@x"]
     assert review["skips"] == 1 and review["ranks"] == {} and review["bad"] == []
-    assert nxt("c@x", now=T0)["entry_id"] == entry_id  # a zählt nicht mehr
-    assert nxt("a@x", now=T0 + 2 * DAY) is None
+    assert nxt("a@x", now=T0 + 2 * DAY) is None  # Pause läuft, a zählt nicht mehr
     again = nxt("a@x", now=T0 + 3 * DAY + timedelta(seconds=1))
     assert again["entry_id"] == entry_id
+    assert nxt("c@x", now=T0 + 3 * DAY + timedelta(seconds=1)) is None  # b + a = 2
 
 
 def test_skip_twice_never_again_for_self_but_others_continue():
@@ -406,3 +408,11 @@ def test_three_reviewers_in_parallel_get_distinct_limits():
     [t.join() for t in threads]
     assert len(results) == 6
     assert all(results.count(i) == 2 for i in ids)
+
+
+def test_skipped_entry_goes_immediately_to_another_reviewer():
+    entry_id = seed()
+    nxt("a@x")
+    nxt("b@x")
+    question_log.skip_review(entry_id, "a@x", now=T0)
+    assert nxt("c@x", now=T0)["entry_id"] == entry_id
