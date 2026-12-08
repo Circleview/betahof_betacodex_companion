@@ -513,3 +513,80 @@ def skip_review(entry_id: str, email: str, now: datetime | None = None) -> str:
             "updated_at": now.isoformat(),
         }
         return "ok" if _try_save(entries) else "unavailable"
+
+
+# --- Kosten x blinde Bewertung (Idee c17c5b0f) ---
+
+def variant_rows(month: str) -> list[dict]:
+    """Eine Zeile je Frage und Variante mit variant_meta im Monat (UTC): Datum,
+    Variante, meta und die Ränge der vollständigen Bewertungen (Mülleimer = 3).
+    Einträge ohne variant_meta (Altdaten) fehlen. Liest nur das Fragen-Log,
+    nie das Verbrauchsprotokoll (Testkanäle varianten_* bleiben draußen)."""
+    from app.varianten_rollout import with_effective_status  # lazy: das Rollout importiert dieses Modul
+
+    rows = []
+    for raw in list_entries():
+        if not str(raw.get("timestamp", "")).startswith(month):
+            continue
+        entry = with_effective_status(raw)
+        reviews = [r for r in (entry.get("reviews") or {}).values() if _complete(r)]
+        for variant, meta in (entry.get("variant_meta") or {}).items():
+            ranks, bad = [], 0
+            for review in reviews:
+                slot = review["order"].index(variant) + 1
+                trash = slot in review["bad"]
+                bad += trash
+                ranks.append(3 if trash else review["ranks"][str(slot)])
+            rows.append({"date": entry["timestamp"][:10], "variant": variant, "meta": meta, "ranks": ranks, "bad": bad})
+    return rows
+
+
+def _mean(values: list) -> float | None:
+    return sum(values) / len(values) if values else None
+
+
+def variant_cost_stats(month: str) -> dict:
+    """Je Variante a/b/c: Kosten (nur Status ok zählen als Frage mit Kosten; error/aborted
+    mit Kosten fließen in die Summen und stehen in failed_with_cost), Ø Tokens/Suchen/Sekunden,
+    Bewertung (Ø Rang, Anteil Rang 1, Mülleimer-Anteil) und Kosten je Sieg (Summe der Kosten
+    je Bewertung / Anzahl Siege; None bei 0 Siegen). Exakte Tokens je Frage verlässt dieses
+    Modul nie, nur Durchschnitte."""
+    rows = variant_rows(month)
+    out = {}
+    for variant in "abc":
+        mine = [r for r in rows if r["variant"] == variant]
+        statuses: dict[str, int] = {}
+        for r in mine:
+            statuses[r["meta"].get("status", "unknown")] = statuses.get(r["meta"].get("status", "unknown"), 0) + 1
+        ok = [r["meta"] for r in mine if r["meta"].get("status") == "ok"]
+        known = [x for x in ok if x.get("cost_eur") is not None]
+        failed = [r["meta"] for r in mine if r["meta"].get("status") in ("error", "aborted")
+                  and r["meta"].get("cost_eur") is not None]
+        counted = known + failed
+
+        def avg(field, source=known):
+            return _mean([x[field] for x in source if x.get(field) is not None])
+
+        ranks = [rank for r in mine for rank in r["ranks"]]
+        wins = sum(rank == 1 for rank in ranks)
+        costed = [r for r in mine if r["meta"].get("cost_eur") is not None and r["ranks"]]
+        per_win_cost = sum(r["meta"]["cost_eur"] * len(r["ranks"]) for r in costed)
+        per_win_wins = sum(rank == 1 for r in costed for rank in r["ranks"])
+        out[variant] = {
+            "statuses": statuses,
+            "n_cost": len(known),
+            "unknown": len(ok) - len(known),
+            "incomplete": sum(bool(x.get("incomplete")) for x in ok),
+            "failed_with_cost": len(failed),
+            "cost_eur_sum": sum(x["cost_eur"] for x in counted),
+            "cost_usd_sum": sum(x.get("cost_usd") or 0 for x in counted),
+            "avg_eur": avg("cost_eur"), "avg_usd": avg("cost_usd"),
+            "avg_input_tokens": avg("input_tokens"), "avg_output_tokens": avg("output_tokens"),
+            "avg_searches": avg("web_search_requests"), "avg_seconds": avg("seconds"),
+            "n_reviews": len(ranks),
+            "avg_rank": _mean(ranks),
+            "win_share": wins / len(ranks) if ranks else None,
+            "bad_share": sum(r["bad"] for r in mine) / len(ranks) if ranks else None,
+            "cost_per_win_eur": per_win_cost / per_win_wins if per_win_wins else None,
+        }
+    return {"month": month, "variants": out}
