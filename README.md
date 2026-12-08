@@ -384,6 +384,11 @@ Andere MCP-Clients brauchen die Adresse `https://companion.betahof.com/mcp`
   A, B und C nebeneinander, ohne Fragen-Log. Hängt nicht am Schalter
   `ANSWER_VARIANTS_ENABLED` (Idee f015abbc): Admins feintunen die Varianten
   isoliert in Produktion, bevor das Experiment für alle startet.
+  Der System-Prompt von C liegt in `app/prompts/variante_c.md` (DE) und
+  `variante_c.en.md` (EN, nach der Sprache der Frage) und wird bei jedem Aufruf
+  frisch gelesen; die Seite verlinkt ihn als „Skill C“. In A und B klappt
+  ein Klick auf [n] die Quelle mit markierter Belegstelle auf wie im Chat
+  (B ohne Zitate: bester lokaler Satz; im Hintergrund-Rollout keine Highlights).
 - Antwortbewertung (`answer-review.html`, nur Antwort-Qualitätsprüfer:innen und System-Admins, Schalter
   `ANSWER_VARIANTS_ENABLED`, Standard aus): Admins bewerten Antworten aus dem
   Fragen-Log blind (ohne Variantenname) per Rang und Mülleimer. Jede Antwort

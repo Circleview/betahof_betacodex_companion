@@ -36,6 +36,7 @@
 .vr-status-pill { font-weight: 600; color: var(--color-text); }
 .vr-status-pill--bad { color: var(--color-danger); }
 .vr-answer { box-sizing: border-box; padding: 1rem 1.1rem; display: flex; flex-direction: column; gap: 0.75rem; overflow-wrap: anywhere; }
+.vr-answer-body { display: flex; flex-direction: column; gap: 0.75rem; }
 .vr-answer p { margin: 0 0 0.75rem; }
 /* Links wie #chat-messages a */
 .vr-answer a, .vr-skill-links a { color: var(--color-accent); text-decoration: underline; }

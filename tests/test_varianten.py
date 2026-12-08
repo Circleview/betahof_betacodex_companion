@@ -936,3 +936,10 @@ def test_b_in_rollout_keeps_text_but_computes_no_highlights(env):
     env.claude.next_stream = FakeStream(_msg("Antwort [1]."))
     src = routes_varianten._run_b("Frage?", "de", None, [], web_pics=False, context=CTX)["sources"][0]
     assert calls == [] and src["text"] == "Text eins." and src["highlighted_texts"] == []
+
+
+def test_page_js_links_skill_c_per_ui_language_and_makes_ab_citations_clickable():
+    js = (_VR / "varianten.js").read_text(encoding="utf-8")
+    assert "'variante-c-en'" in js and "'variante-c'" in js and "varianten.skillCLink" in js
+    assert "from '/question-sources.js'" in js and "makeCitationsClickable(body, data.sources" in js
+    assert "variant !== 'c'" in js  # C bleibt bei answerHtml/vr-cite

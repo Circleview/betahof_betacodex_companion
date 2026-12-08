@@ -333,6 +333,7 @@
   "varianten.sourcesNone": "Keine belegten Quellen",
   "varianten.skillMainLink": "Skill „Beta-Kodex offen“ öffnen (wird B mitgegeben)",
   "varianten.skillToneLink": "Skill „Tonalität – Macht der Sprache“ öffnen (im Haupt-Skill eingebunden)",
+  "varianten.skillCLink": "Skill „Variante C (Allgemeine KI)“ öffnen (System-Prompt von C)",
   "varianten.running": "Läuft … die Antwort erscheint hier, sobald sie fertig ist.",
   "varianten.metaSeconds": "{s} s",
   "varianten.metaTokens": "{in} Ein / {out} Aus",
