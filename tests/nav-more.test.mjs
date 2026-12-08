@@ -111,8 +111,8 @@ test('navFitsInOneRow: Breite 0 zählt nicht, auch nicht im Abstand', () => {
   assert.equal(fit({ items: [40, 0, 40], available: 209 }), false);
 });
 test('navFitsInOneRow: keine Elemente nur Marke', () => {
-  assert.equal(fit({ items: [], available: 100 }), true);
-  assert.equal(fit({ items: [], available: 99 }), false);
+  assert.equal(fit({ items: [], headerGap: 0, available: 100 }), true);
+  assert.equal(fit({ items: [], headerGap: 0, available: 99 }), false);
 });
 test('navFitsInOneRow: available 0 passt nicht', () => {
   assert.equal(fit({ available: 0, items: [], brand: 0 }), false);

@@ -1,4 +1,4 @@
-// Idee dce2e57f: "Mehr"-Menü der Kopfzeile unter 1020 px Breite. Reine
+// Idee dce2e57f: "Mehr"-Menü der Kopfzeile, sobald die Leiste nicht in eine Zeile passt. Reine
 // Logik ohne eigenes DOM-Bauen, damit tests/nav-more.test.mjs sie mit
 // Attrappen prüfen kann; header.js baut die Elemente.
 
@@ -31,4 +31,14 @@ export function initMoreMenu({ doc, wrapper, button, menu }) {
   doc.addEventListener('click', (e) => {
     if (!menu.hidden && !wrapper.contains(e.target)) setOpen(false);
   });
+}
+
+// Idee a31f86f0: Passt die Leiste (Marke + Symbole) in eine Zeile? Breite 0
+// (versteckt) zählt weder als Element noch im Abstand.
+export function navFitsInOneRow({ available, brand, items, gap, headerGap }) {
+  if (available <= 0) return false;
+  const shown = items.filter((w) => w > 0);
+  const total = brand + headerGap + shown.reduce((a, b) => a + b, 0)
+    + gap * Math.max(shown.length - 1, 0);
+  return total <= available;
 }
