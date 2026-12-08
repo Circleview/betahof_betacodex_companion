@@ -195,3 +195,28 @@ def test_http_switch_off_409_without_data(http, monkeypatch):
     assert r.json()["detail"] == "Das Antwort-Experiment ist nicht aktiv (ANSWER_VARIANTS_ENABLED)."
     en = http.get("/api/evaluation", headers={"X-Lang": "en"})
     assert en.status_code == 409 and en.json()["detail"] == "The answer experiment is not active (ANSWER_VARIANTS_ENABLED)."
+
+
+# --- Idee 6293338a: Fallback-Einträge zählen nicht bei A ---
+
+R3 = {"x@example.org": rev("abc", {1: 1, 2: 2, 3: 3})}
+
+
+def test_rating_counts_for_the_served_letter():
+    out = evaluation.aggregate([entry(rating=4, variant="B", reviews=R3)])
+    assert out["b"]["usefulness"]["n"] == 1 and out["a"]["usefulness"]["n"] == 0
+    assert out["b"]["bubbles"] == [{"u": 4, "rank": 2, "count": 1}]
+
+
+@pytest.mark.parametrize("fallback_from", ["b", "c"])
+def test_a_entry_after_a_b_or_c_fallback_is_not_counted_for_a(fallback_from):
+    meta = {fallback_from: {"status": "error", "fallback_from": fallback_from}}
+    out = evaluation.aggregate([entry(rating=5, variant="A", reviews=R3, variant_meta=meta)])
+    assert out["a"]["usefulness"]["n"] == 0 and out["a"]["bubbles"] == []
+    assert out["a"]["rank"]["n"] == 1  # Experten-Rang bleibt
+
+
+def test_a_entry_without_fallback_still_counts_for_a():
+    meta = {"a": {"status": "ok"}, "b": {"status": "waiting"}}
+    out = evaluation.aggregate([entry(rating=5, variant="A", variant_meta=meta)])
+    assert out["a"]["usefulness"]["n"] == 1

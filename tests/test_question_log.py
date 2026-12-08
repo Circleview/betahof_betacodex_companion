@@ -445,24 +445,36 @@ def test_set_variants_meta_only_creates_no_variants_key(tmp_path, monkeypatch):
     assert "variants" not in entry and entry["variant_meta"]["b"]["status"] == "running"
 
 
-def test_set_answer_with_variant_a_writes_answer_and_a_together(tmp_path, monkeypatch):
+def test_set_answer_with_served_writes_answer_variant_text_and_letter_together(tmp_path, monkeypatch):
     _isolate(tmp_path, monkeypatch)
     entry_id = question_log.log_question("Frage")
-    question_log.set_variants(entry_id, {"b": "B"})
+    question_log.set_variants(entry_id, {"a": "A-Text"})
 
-    question_log.set_answer(entry_id, "Antwort A", variant_a=True)
+    question_log.set_answer(entry_id, "Antwort B", served="b")
 
     entry = question_log.get_entry(entry_id)
-    assert entry["answer"] == "Antwort A" and entry["variants"] == {"a": "Antwort A", "b": "B"}
+    assert entry["answer"] == "Antwort B" and entry["variants"] == {"a": "A-Text", "b": "Antwort B"}
+    assert entry["variant"] == "B"
 
 
-def test_set_answer_without_variant_a_leaves_variants_alone(tmp_path, monkeypatch):
+def test_set_answer_served_a_overwrites_the_drawn_letter(tmp_path, monkeypatch):
+    # Fallback: gelost wurde C, ausgespielt wurde A -> Kennung im Log muss A sein.
+    _isolate(tmp_path, monkeypatch)
+    entry_id = question_log.log_question("Frage", variant="C")
+
+    question_log.set_answer(entry_id, "Antwort A", served="a")
+
+    assert question_log.get_entry(entry_id)["variant"] == "A"
+
+
+def test_set_answer_without_served_leaves_variants_and_letter_alone(tmp_path, monkeypatch):
     _isolate(tmp_path, monkeypatch)
     entry_id = question_log.log_question("Frage")
 
     question_log.set_answer(entry_id, "Antwort A")
 
-    assert "variants" not in question_log.get_entry(entry_id)
+    entry = question_log.get_entry(entry_id)
+    assert "variants" not in entry and "variant" not in entry
 
 
 def test_process_lock_fallback_is_warned_once(tmp_path, caplog):

@@ -6495,3 +6495,11 @@ def test_question_log_shows_rating_mark_via_text_content_and_hidden_filter():
     m = re.search(r'<button[^>]*data-event-type="rating"[^>]*>', html)
     assert m and "hidden" in m.group(0)
     assert "allEntries.some((e) => e.rating" in js
+
+
+def test_question_log_shows_served_variant_with_textcontent_and_cache_bust():
+    # Idee 6293338a: Marke "Ausgespielt: X" in Zeile und Details, fehlend = A.
+    js_source = (STATIC_DIR / "question-log.js").read_text()
+    assert "question-log-blocks.js?v=6293338a" in js_source
+    assert "String(entry.variant || 'A').toUpperCase()" in js_source
+    assert js_source.count("servedLabel(entry)") == 2

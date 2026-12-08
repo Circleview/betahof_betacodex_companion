@@ -50,3 +50,15 @@ def _no_real_anthropic_client(monkeypatch):
         (extraction, "_get_anthropic_client"),
     ):
         monkeypatch.setattr(module, name, _no_real_client)
+
+
+# Idee 6293338a: das Experiment lost die ausgespielte Variante je Konversation. Bestehende
+# Tests erwarten A; wer die Ausspielung prüft, setzt REAL_PICK = True im Modul und lost selbst.
+@pytest.fixture(autouse=True)
+def _variante_a_by_default(request, monkeypatch):
+    if getattr(request.module, "REAL_PICK", False):
+        return
+    from app import main  # noqa: F401  (zuerst: sonst zirkulärer Import über routes_ask)
+    from app import varianten_rollout
+
+    monkeypatch.setattr(varianten_rollout, "pick", lambda conversation_id: "a", raising=False)

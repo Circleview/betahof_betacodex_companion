@@ -672,6 +672,8 @@
   "index.rating.optionAria": "{n} of 5: {label}",
   "questionLog.filter.rating": "Rating",
   "questionLog.ratingTitle": "Rating of the answer (1 to 5) and answer variant",
+  "questionLog.served": "Served: {letter}",
+  "questionLog.servedTitle": "Answer variant the user saw in the chat",
   "questionLog.variantStatus.ok": "ok",
   "questionLog.variantStatus.running": "running",
   "questionLog.variantStatus.waiting": "waiting",

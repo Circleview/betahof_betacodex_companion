@@ -7,8 +7,11 @@ Das Bild geht nie direkt zum Browser, sondern über den Proxy: Der Server holt
 es, kodiert es mit Pillow neu (nur png/jpeg/webp/gif, kein SVG) und liefert es
 mit eigenem Content-Type - so sieht die Zielseite weder IP noch Cookies der
 Admin-Sitzung, und ein manipuliertes Bild kann nichts ausführen.
-ponytail: DNS-Rebinding-TOCTOU wie in extraction._assert_safe_url, für den
-Admin-Bereich akzeptiert; echtes IP-Pinning wäre ein eigener HTTP-Transport."""
+Idee 6293338a: og_images läuft auch im öffentlichen Chat (nur URLs aus der
+Websuche, HTML geht nie an den Browser, das Bild lädt der Browser direkt).
+ponytail: DNS-Rebinding-TOCTOU wie in extraction._assert_safe_url bleibt als
+blinde SSRF (Antwort sieht nur das og:image-Ergebnis); echtes IP-Pinning wäre
+ein eigener HTTP-Transport."""
 import hashlib
 import hmac
 import io
@@ -32,7 +35,24 @@ MAX_URL_LEN = 2000
 _ALLOWED_FORMATS = {"PNG", "JPEG", "WEBP", "GIF"}
 _CHUNK = 8192
 
-_open = extraction._safe_urlopen  # in Tests ersetzbar
+class _HttpsOnlyRedirectHandler(extraction._SafeRedirectHandler):
+    """Weiterleitungen auf http werden gar nicht erst angefragt (blinde SSRF/Klartext)."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not newurl.lower().startswith("https://"):
+            raise extraction.UnsafeUrlError(f"Weiterleitung nicht auf https: {newurl}")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+_opener = urllib.request.build_opener(_HttpsOnlyRedirectHandler)
+
+
+def _https_urlopen(req: urllib.request.Request, timeout: float):
+    extraction._assert_safe_url(req.full_url)
+    return _opener.open(req, timeout=timeout)
+
+
+_open = _https_urlopen  # in Tests ersetzbar
 _now = time.monotonic
 
 

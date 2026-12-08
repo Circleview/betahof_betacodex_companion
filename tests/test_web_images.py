@@ -256,3 +256,29 @@ def test_fetch_image_rejects_pixel_bomb(opener):
 
 def test_verify_with_non_ascii_signature_is_false_not_error():
     assert web_images.verify("https://cdn.example.org/b.png", "ä\u2603") is False
+
+
+# --- Idee 6293338a (S2): Weiterleitung auf http wird nicht mehr verfolgt ---
+
+def test_redirect_to_http_is_refused_before_any_request():
+    import urllib.request
+
+    handler = web_images._HttpsOnlyRedirectHandler()
+    req = urllib.request.Request("https://example.org/a")
+    with pytest.raises(extraction.UnsafeUrlError):
+        handler.redirect_request(req, None, 302, "Found", {}, "http://example.org/b")
+
+
+def test_redirect_to_public_https_is_followed(monkeypatch):
+    import urllib.request
+
+    monkeypatch.setattr(extraction, "_getaddrinfo", lambda *a, **k: [(2, 1, 6, "", ("93.184.216.34", 0))])
+    handler = web_images._HttpsOnlyRedirectHandler()
+    req = urllib.request.Request("https://example.org/a")
+    new = handler.redirect_request(req, None, 302, "Found", {}, "https://example.org/b")
+    assert new.full_url == "https://example.org/b"
+
+
+def test_default_opener_uses_the_https_only_redirect_handler():
+    assert any(isinstance(h, web_images._HttpsOnlyRedirectHandler) for h in web_images._opener.handlers)
+    assert web_images._open is not extraction._safe_urlopen

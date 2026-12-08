@@ -212,6 +212,13 @@ If you need strictly evidenced answers, use conversation mode.
 - Thumbs up/down under every answer goes to the question log, together with
   anonymised first questions and refusals. There you can see which questions people
   ask and where sources are missing.
+- Answer variants (experiment, behind a switch): for each conversation the system
+  draws whether A (Haiku with curated sources), B (Sonnet with sources and web
+  search) or C (Opus without sources, with web search) answers. The two variants
+  not shown run afterwards in the background and go to the question log, together
+  with the code of the variant shown. If B or C fails before the first text, A
+  answers. Residual risk with B/C: text on web pages can steer the answer (prompt
+  injection).
 - The cost overview shows what each mode costs. Those numbers drive the choice of
   model (section 6).
 

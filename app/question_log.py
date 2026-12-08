@@ -122,7 +122,7 @@ def _clip_variant(text: str) -> str:
     return text if len(text) <= VARIANT_MAX_CHARS else text[: VARIANT_MAX_CHARS - 1] + "…"
 
 
-def set_answer(entry_id: str, answer: str, variant_a: bool = False, meta: dict[str, dict] | None = None) -> None:
+def set_answer(entry_id: str, answer: str, served: str | None = None, meta: dict[str, dict] | None = None) -> None:
     """Nutzerwunsch (Livegang-Vorbereitung, 2026-09-10): ergänzt einen
     first_question-Eintrag nachträglich um die Antwort. log_question() läuft
     bewusst schon VOR der eigentlichen RAG-Suche/Antwort-Erzeugung (siehe
@@ -138,8 +138,9 @@ def set_answer(entry_id: str, answer: str, variant_a: bool = False, meta: dict[s
         for entry in entries:
             if entry.get("id") == entry_id:
                 entry["answer"] = answer
-                if variant_a:  # Idee bcf23cb8: A = die ausgespielte Antwort, im selben Schreibvorgang
-                    entry.setdefault("variants", {})["a"] = _clip_variant(answer)
+                if served:  # Idee 6293338a: ausgespielte Variante (a/b/c) und Kennung im selben Schreibvorgang
+                    entry.setdefault("variants", {})[served] = _clip_variant(answer)
+                    entry["variant"] = served.upper()
                 if meta:
                     entry.setdefault("variant_meta", {}).update(meta)
                 _try_save(entries)
@@ -374,11 +375,14 @@ def _now(now: datetime | None) -> datetime:
 def _reviewable(entry: dict) -> bool:
     variants = entry.get("variants")
     types = entry.get("event_types", [])
+    meta = entry.get("variant_meta")
+    # Idee 6293338a: Absagen von A zählen mit; ein Teiltext (Meta nicht "ok") nie. Alteinträge ohne Meta bleiben.
+    meta_ok = not meta or all((meta.get(k) or {}).get("status") == "ok" for k in "abc")
     return (
         isinstance(variants, dict)
         and all(isinstance(variants.get(k), str) and variants[k].strip() for k in "abc")
         and "first_question" in types
-        and "no_answer" not in types
+        and meta_ok
     )
 
 

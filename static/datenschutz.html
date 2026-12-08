@@ -158,19 +158,32 @@
   mit der Frage nach zwei Jahren gelöscht (Abschnitt 12).</p>
   <!-- /answer-rating:on -->
   <!-- answer-variants:on -->
-  <p>Zusätzlich lassen wir zu jeder Frage im Konversationsmodus im
-  Hintergrund zwei weitere Antwort-Varianten erzeugen und im Fragen-Log
-  speichern. Dafür übertragen wir Ihre Frage und die letzten bis zu drei
-  Gesprächsrunden (frühere Fragen mit Antworten), bei einer Variante
-  zusammen mit passenden Quellenausschnitten, an Anthropic PBC; die Modelle
-  können dabei die Websuche von Anthropic nutzen. Der Verbrauch wird ohne
-  Bezug zu einem Konto erfasst. Zu jeder Variante speichern wir im Fragen-Log
-  außerdem Kosten, Verbrauch und Dauer des Aufrufs, ohne Personendaten.
-  Besucher:innen sehen diese Varianten nicht;
-  sie dienen dem Qualitätsvergleich. Rechtsgrundlage ist Art. 6 Abs. 1
-  lit. f DSGVO (berechtigtes Interesse an der Qualitätssicherung). Die
-  Varianten werden mit dem Fragen-Log-Eintrag nach zwei Jahren gelöscht
-  (Abschnitt 12).</p>
+  <p>Für jede Konversation wird zufällig gelost, welche von drei
+  Antwort-Varianten (A, B oder C) Sie als Antwort sehen; eine neue
+  Konversation wird neu gelost, innerhalb einer Konversation bleibt die
+  Variante gleich. Bei A beantwortet das Modell Ihre Frage mit passenden
+  Quellenausschnitten. Bei B bekommt Anthropic PBC zusätzlich Ihre Frage,
+  die letzten bis zu drei Gesprächsrunden (frühere Fragen mit Antworten)
+  und passende Quellenausschnitte; das Modell kann die Websuche von
+  Anthropic nutzen. Bei C geht Ihre Frage mit den letzten bis zu drei
+  Gesprächsrunden ohne Quellenausschnitte an ein Modell von Anthropic PBC,
+  das mit der Websuche von Anthropic antworten kann. Erkennt das Modell bei
+  C keinen Bezug zum Thema oder schlägt ein Aufruf fehl, bevor Text
+  erscheint, antwortet stattdessen A. Zusätzlich lassen wir im Hintergrund
+  zwei weitere Antwort-Varianten erzeugen und im Fragen-Log speichern;
+  sie werden Ihnen nicht angezeigt und dienen dem Qualitätsvergleich. Der
+  Verbrauch von B und C wird ohne Bezug zu einem Konto erfasst. Im
+  Fragen-Log speichern wir die Kennung der angezeigten Variante (A, B oder
+  C), die gespeicherten Antworten aller Varianten sowie je Variante Kosten,
+  Verbrauch und Dauer des Aufrufs, ohne Personendaten. Rechtsgrundlage ist
+  Art. 6 Abs. 1 lit. f DSGVO (berechtigtes Interesse an der
+  Qualitätssicherung). Die Antworten werden mit dem Fragen-Log-Eintrag nach
+  zwei Jahren gelöscht (Abschnitt 12).</p>
+  <p>Bei B und C können Bilder von Webseiten erscheinen, die das Modell in
+  der Websuche gefunden hat. Ihr Browser lädt sie direkt vom Server der
+  jeweiligen Webseite (auch im eingebetteten Widget); dieser Server sieht
+  Ihre IP-Adresse, den Zeitpunkt des Abrufs und Angaben Ihres Browsers.
+  Unser Server liest dafür vorab das Vorschaubild der Seite aus.</p>
   <!-- /answer-variants:on -->
   <p>Unter einer Antwort zeigen wir ggf. Abbildungen aus den zitierten
   Quellen. Abbildungen aus Webseiten lädt Ihr Browser dabei direkt vom

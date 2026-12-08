@@ -1,6 +1,6 @@
 import { initI18n, t, getLang } from '/i18n.js';
 import { initAuth } from '/auth.js';
-import { buildBlocks, hasDetails, pageBlocks, rowsSettled, shortId, variantRows } from '/question-log-blocks.js?v=bcf23cb8b';
+import { buildBlocks, hasDetails, pageBlocks, rowsSettled, shortId, variantRows } from '/question-log-blocks.js?v=6293338a';
 
 // Backlog #97, erweitert 2026-09-01: zeigt GET /api/question-log
 // chronologisch (neueste zuerst), nach Kalendertag gruppiert - gleiches
@@ -199,6 +199,9 @@ function buildRatingMark(entry) {
   return span;
 }
 
+// Idee 6293338a: ausgespielte Variante (entry.variant, fehlend = A), nur textContent.
+const servedLabel = (entry) => t('questionLog.served', { letter: String(entry.variant || 'A').toUpperCase() });
+
 // Idee bcf23cb8: B und C (Antwort, Modell, Kosten, Status) unter der Chat-Antwort.
 // Alles per textContent; Status ist ein freier String und gehört nie in className.
 function renderVariants(container, rows) {
@@ -312,6 +315,14 @@ function buildEntryElement(entry, k, n, blockStart) {
   }
 
   if (entry.rating) li.appendChild(buildRatingMark(entry));
+  const detailed = hasDetails(entry);
+  if (detailed) {
+    const served = document.createElement('span');
+    served.className = 'question-log-type-badge';
+    served.textContent = servedLabel(entry);
+    served.title = t('questionLog.servedTitle');
+    li.appendChild(served);
+  }
 
   appendQuestionText(li, entry);
 
@@ -332,6 +343,11 @@ function buildEntryElement(entry, k, n, blockStart) {
     const summary = document.createElement('summary');
     summary.textContent = t('questionLog.showAnswer');
     details.appendChild(summary);
+    const servedHead = document.createElement('p');
+    servedHead.className = 'question-log-variant-head';
+    servedHead.textContent = servedLabel(entry);
+    servedHead.title = t('questionLog.servedTitle');
+    details.appendChild(servedHead);
     const answer = document.createElement('p');
     answer.className = 'question-log-answer';
     answer.textContent = answerCache.has(entry.id) ? answerCache.get(entry.id).answer : '';

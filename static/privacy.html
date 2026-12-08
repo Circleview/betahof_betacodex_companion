@@ -139,18 +139,30 @@
   (section 12).</p>
   <!-- /answer-rating:on -->
   <!-- answer-variants:on -->
-  <p>In addition, for every question in conversation mode we have two
-  further answer variants generated in the background and stored in the
-  question log. For this we transmit your question and up to the last three
-  conversation turns (earlier questions with their answers), for one
-  variant together with matching source excerpts, to Anthropic PBC; the
-  models may use Anthropic's web search in the process. Usage is recorded
-  without any link to an account. For each variant we also store the cost,
-  usage and duration of the call in the question log, without personal
-  data. Visitors do not see these variants; they
-  are used to compare answer quality. Legal basis: Art. 6(1)(f) GDPR
-  (legitimate interest in quality assurance). The variants are deleted with
-  the question log entry after two years (section 12).</p>
+  <p>For every conversation we randomly draw which of three answer
+  variants (A, B or C) you see as the answer; a new conversation is drawn
+  anew, within a conversation the variant stays the same. With A, the model
+  answers your question using matching source excerpts. With B, Anthropic
+  PBC additionally receives your question, up to the last three
+  conversation turns (earlier questions with their answers) and matching
+  source excerpts; the model may use Anthropic's web search. With C, your
+  question and up to the last three conversation turns go to a model of
+  Anthropic PBC without any source excerpts; it may answer using Anthropic's
+  web search. If the model finds no relation to the topic with C, or a call
+  fails before any text appears, A answers instead. In addition, we have
+  two further answer variants generated in the background and stored in
+  the question log; they are not shown to you and are used to compare
+  answer quality. Usage of B and C is recorded without any link to an
+  account. In the question log we store the code of the variant shown (A, B
+  or C), the stored answers of all variants and, for each variant, the
+  cost, usage and duration of the call, without personal data. Legal basis:
+  Art. 6(1)(f) GDPR (legitimate interest in quality assurance). The answers
+  are deleted with the question log entry after two years (section 12).</p>
+  <p>With B and C, images from web pages that the model found in the web
+  search may appear. Your browser loads them directly from the server of
+  the respective web page (also in the embedded widget); that server sees
+  your IP address, the time of the request and details of your browser. For
+  this, our server reads the preview image of the page beforehand.</p>
   <!-- /answer-variants:on -->
   <p>Below an answer we may show images from the cited sources. Images
   from web pages are loaded by your browser directly from the server of
