@@ -248,6 +248,8 @@ ACCENT_ALLOWED = {
     "#chat-messages .citation-card .citation-title-link:hover, #chat-messages .citation-card .citation-author-link:hover, #chat-messages .citation-card .external-link:hover", ".citation-author-link:hover", ".citation-title-link:hover", ".question-log-question-link:hover",
     ".question-log-answer-details summary:hover", ".site-footer a:hover",
     ".source-image a:hover img", ".inline-source-image a:hover img",
+    # Idee 6c29251b: Primärknopf und Textlinks der Antwortbewertung.
+    ".review-next", ".review-card-body a",
 }
 
 

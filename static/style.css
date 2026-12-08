@@ -6587,6 +6587,7 @@ details a {
   --review-silver-tint: #edeef0;
   --review-bronze: #9a5b2a;
   --review-bronze-tint: #f2dfcf;
+  --review-on-bronze: #fff;
   max-width: 1240px;
   display: flex;
   flex-direction: column;
@@ -6698,7 +6699,7 @@ details a {
 
 .review-rank--1[aria-pressed="true"] { background: var(--review-gold); }
 .review-rank--2[aria-pressed="true"] { background: var(--review-silver); }
-.review-rank--3[aria-pressed="true"] { background: var(--review-bronze); color: #fff; }
+.review-rank--3[aria-pressed="true"] { background: var(--review-bronze); color: var(--review-on-bronze); }
 
 .review-rank--taken {
   border-color: var(--color-border);
@@ -6720,7 +6721,7 @@ details a {
 
 .review-trash[aria-pressed="true"] {
   background: var(--color-danger);
-  color: #fff;
+  color: var(--color-on-accent);
 }
 
 .review-card--bad .review-rank {
