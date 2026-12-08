@@ -481,3 +481,13 @@ def test_review_next_and_skip_are_rate_limited_per_account(http):
     assert http.post("/api/answer-review/x/skip").status_code == 429
     admin(http, "other-admin@test.local")  # anderes Konto bleibt frei
     assert http.post("/api/answer-review/next").status_code == 200
+
+
+def test_review_limit_counts_next_and_skip_together(http):
+    reviewer(http)
+    seed()
+    for _ in range(30):
+        assert http.post("/api/answer-review/next").status_code == 200
+    for _ in range(30):
+        assert http.post("/api/answer-review/x/skip").status_code == 404  # zählt trotzdem
+    assert http.post("/api/answer-review/next").status_code == 429

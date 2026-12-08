@@ -457,3 +457,14 @@ def test_antwort_pruefer_mcp_use_is_not_logged(mcp_client, fake_ask):
     _call(mcp_client, secret, "ask_question", {"question": "Wie funktioniert Beta?"})
 
     assert question_log.list_entries() == []
+
+
+def test_antwort_pruefer_creative_tools_are_not_logged(mcp_client):
+    users.set_roles(OWNER, [users.MCP_NUTZER, users.ANTWORT_PRUEFER])
+    _, secret = mcp_keys.create_key(OWNER, "Laptop")
+
+    created = _call(mcp_client, secret, "create_text", {"instruction": "Schreib über Beta."}).json()["result"]
+    revised = _call(mcp_client, secret, "revise_text", {"document": "Alt.", "instruction": "Kürzer."}).json()["result"]
+
+    assert created.get("isError") is not True and revised.get("isError") is not True
+    assert question_log.list_entries() == []

@@ -11313,3 +11313,11 @@ def test_restricted_source_hides_text_from_antwort_pruefer(client, anon_client):
 
     assert sources[0]["restricted"] is True
     assert sources[0]["text"] == ""
+
+
+def test_user_admin_cannot_delete_antwort_pruefer_account(anon_client):
+    login(anon_client, "uadmin@test.local", users.USER_ADMIN)
+    users.invite_user("rev@test.local", users.ANTWORT_PRUEFER, invited_by="test")
+
+    assert anon_client.delete("/api/auth/users/rev@test.local").status_code == 403
+    assert users.get_user("rev@test.local") is not None
