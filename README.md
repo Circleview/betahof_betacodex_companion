@@ -378,6 +378,14 @@ Andere MCP-Clients brauchen die Adresse `https://companion.betahof.com/mcp`
 - Alle Fragen und Antworten im Konversationsmodus werden je Konversation
   über eine zufällige Kennung (ohne IP-Adresse oder Konto) separat
   protokolliert und helfen dabei, Lücken im Quellenbestand zu erkennen.
+- Antwortbewertung (`answer-review.html`, nur System-Admins, Schalter
+  `ANSWER_VARIANTS_ENABLED`, Standard aus): Admins bewerten Antworten aus dem
+  Fragen-Log blind (ohne Variantenname) per Rang und Mülleimer. Jede Antwort
+  bekommt höchstens 2 Bewertungen; Zurückstellen sperrt sie 3 Tage für die
+  eigene Person, höchstens 2-mal; eine Reservierung hält 7 Tage. API:
+  `/api/answer-review/*`. Hinweis: Admins sehen im Fragen-Log die ausgespielte
+  Antwort, daher ist die Blindheit nicht vollständig. Das Mehr-Menü der
+  Navigation greift jetzt schon unter 960 px.
 - Öffentliche Quellenliste im Repo: [`docs/sources/QUELLEN.md`](docs/sources/QUELLEN.md)
   (DE), [`SOURCES.md`](docs/sources/SOURCES.md) (EN) und maschinenlesbar
   [`sources.json`](docs/sources/sources.json) (beide Sprachen, mit
