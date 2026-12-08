@@ -461,6 +461,23 @@ def submit_answer_feedback(
     return MessageOut(detail=i18n.get_message("feedback_sent", x_lang))
 
 
+@router.get("/api/evaluation")
+def get_evaluation(
+    _user: str = Depends(main.require_role(users.SYSTEM_ADMIN)),
+    x_lang: str = Header(default=i18n.DEFAULT_LANG),
+):
+    # Idee 9d6a8257: Aggregate ohne IDs/E-Mails/Texte, hinter dem Experiment-Schalter.
+    from app import evaluation
+    from app.routes_ask import answer_rating_enabled  # lazy: routes_ask importiert app.main
+
+    if not main.answer_variants_enabled():
+        raise HTTPException(409, i18n.get_message("evaluation_disabled", x_lang))
+    return {
+        "rating_enabled": answer_rating_enabled(),
+        "variants": evaluation.aggregate(question_log.list_entries()),
+    }
+
+
 @router.post("/api/answer-rating", response_model=MessageOut)
 def submit_answer_rating(
     payload: AnswerRatingIn, request: Request, x_lang: str = Header(default=i18n.DEFAULT_LANG)
