@@ -174,7 +174,7 @@ def test_no_hard_coded_colors_outside_tokens():
     assert not bad, bad
 
 
-PAGE_TITLE_FILES = ["import", "explore", "creative", "costs", "changelog", "question-log", "users", "mcp",
+PAGE_TITLE_FILES = ["import", "explore", "creative", "costs", "changelog", "question-log", "evaluation", "users", "mcp",
                     "404", "datenschutz", "privacy", "impressum", "legal-notice", "early-access"]
 
 

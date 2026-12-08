@@ -285,6 +285,14 @@
     },
     {
       "dot": "violet",
+      "title": "Auswertung (nur System-Admin, ANSWER_VARIANTS_ENABLED)",
+      "items": [
+        "Datenfluss: Fragen-Log (shared/data) -> GET /api/evaluation (app/evaluation.py) -> Seite evaluation.html; 403 ohne Rolle, 409 bei Schalter aus",
+        "Mülleimer = Rang 4, Ø über 1-2 Experten; Korrelation r und Kurven erst ab n >= 3; Nützlichkeit heute nur für A"
+      ]
+    },
+    {
+      "dot": "violet",
       "title": "Varianten-Rollout im Hintergrund (ANSWER_VARIANTS_ENABLED)",
       "items": [
         "Nach der gespeicherten Chat-Antwort reiht varianten_rollout.start B und C ein (nie Dev oder System-Admin); Schlange höchstens 20, 2 Worker, danach B dann C mit Verlauf ins Fragen-Log (variants, variant_meta)",

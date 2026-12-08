@@ -5480,6 +5480,17 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       <div class="card">
         <div class="card-header">
           <div class="card-dot violet"></div>
+          <h3>Auswertung (nur System-Admin, ANSWER_VARIANTS_ENABLED)</h3>
+        </div>
+        <ul>
+          <li>Datenfluss: Fragen-Log (shared/data) -&gt; GET /api/evaluation (app/evaluation.py) -&gt; Seite evaluation.html; 403 ohne Rolle, 409 bei Schalter aus</li>
+          <li>Mülleimer = Rang 4, Ø über 1-2 Experten; Korrelation r und Kurven erst ab n &gt;= 3; Nützlichkeit heute nur für A</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-dot violet"></div>
           <h3>Varianten-Rollout im Hintergrund (ANSWER_VARIANTS_ENABLED)</h3>
         </div>
         <ul>

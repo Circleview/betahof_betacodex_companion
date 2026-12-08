@@ -1,0 +1,69 @@
+"""Idee 9d6a8257: Auswertung Nützlichkeit gegen Experten-Rang je Variante.
+
+Reine Funktion ohne I/O, liefert nur Aggregate (keine IDs, E-Mails, Texte).
+Rang 1 = beste, 4 = Mülleimer (Slot in "bad")."""
+
+from statistics import StatisticsError, correlation, fmean, pstdev
+
+from app import question_log
+
+TRASH_RANK = 4
+MIN_R_PAIRS = 3  # r erst ab drei Blasen-Paaren
+
+
+def _stats(values: list[float]) -> dict:
+    if not values:
+        return {"n": 0, "mean": None, "sd": None}
+    return {"n": len(values), "mean": fmean(values), "sd": pstdev(values)}
+
+
+def _mean_ranks(entry: dict) -> dict[str, float]:
+    """Ø Rang je Variante aus den vollständigen Reviews (leer ohne solche)."""
+    per_variant: dict[str, list[int]] = {}
+    for review in (entry.get("reviews") or {}).values():
+        if not question_log._complete(review):
+            continue
+        bad = review.get("bad", [])
+        for slot, letter in enumerate(review["order"], start=1):
+            rank = TRASH_RANK if slot in bad else review["ranks"][str(slot)]
+            per_variant.setdefault(letter, []).append(rank)
+    return {k: fmean(v) for k, v in per_variant.items()}
+
+
+def aggregate(entries: list[dict]) -> dict:
+    points: dict[str, list[tuple[float, float]]] = {k: [] for k in "abc"}
+    notes: dict[str, list[float]] = {k: [] for k in "abc"}
+    ranks: dict[str, list[float]] = {k: [] for k in "abc"}
+    for entry in entries:
+        mean_ranks = _mean_ranks(entry)
+        for letter, rank in mean_ranks.items():
+            if letter in ranks:
+                ranks[letter].append(rank)
+        variant = str(entry.get("variant") or "").lower()
+        rating = entry.get("rating")
+        if variant in notes and isinstance(rating, int):
+            notes[variant].append(rating)
+            if variant in mean_ranks:
+                points[variant].append((rating, mean_ranks[variant]))
+    out = {}
+    for k in "abc":
+        pairs = points[k]
+        counts: dict[tuple[float, float], int] = {}
+        for p in pairs:
+            counts[p] = counts.get(p, 0) + 1
+        r = None
+        if len(pairs) >= MIN_R_PAIRS:
+            try:
+                r = 0.0 - correlation([p[0] for p in pairs], [p[1] for p in pairs])
+            except StatisticsError:  # Varianz 0
+                pass
+        out[k] = {
+            "bubbles": [{"u": u, "rank": rk, "count": c} for (u, rk), c in sorted(counts.items())],
+            "n": len(pairs),
+            "mu": fmean(p[0] for p in pairs) if pairs else None,
+            "mr": fmean(p[1] for p in pairs) if pairs else None,
+            "r": r,
+            "usefulness": _stats(notes[k]),
+            "rank": _stats(ranks[k]),
+        }
+    return out
