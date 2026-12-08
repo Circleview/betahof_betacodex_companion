@@ -281,7 +281,16 @@ def _call_claude(model: str, system: str, user: str, channel: str, email: str | 
     return message, usage_dict, "timeout" if timed_out else getattr(message, "stop_reason", None)
 
 
-def _finish_claude(variant, model, started, message, usage_dict, stop, offer_allowed=False, lang="de", sources=None,
+def _finish_claude(variant, model, started, message, usage_dict, stop, **kw):
+    """Fehler nach dem gebuchten Aufruf tragen den Verbrauch weiter (_failure rechnet ihn ein)."""
+    try:
+        return _finish_claude_unchecked(variant, model, started, message, usage_dict, stop, **kw)
+    except Exception as exc:
+        exc.usage_dict = usage_dict
+        raise
+
+
+def _finish_claude_unchecked(variant, model, started, message, usage_dict, stop, offer_allowed=False, lang="de", sources=None,
                    web_pics=True):
     """Antwort bereinigen (nur echte Links, gültige Bild-Marker) und Bilder suchen."""
     if message is None:
