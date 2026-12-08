@@ -545,43 +545,41 @@ def _mean(values: list) -> float | None:
     return sum(values) / len(values) if values else None
 
 
+TOKEN_AVG_MIN_N = 5  # Token-Durchschnitte erst ab 5 Fragen je Variante und Monat (Re-Identifizierung)
+
+
 def variant_cost_stats(month: str) -> dict:
-    """Je Variante a/b/c: Kosten (nur Status ok zählen als Frage mit Kosten; error/aborted
-    mit Kosten fließen in die Summen und stehen in failed_with_cost), Ø Tokens/Suchen/Sekunden,
-    Bewertung (Ø Rang, Anteil Rang 1, Mülleimer-Anteil) und Kosten je Sieg (Summe der Kosten
-    je Bewertung / Anzahl Siege; None bei 0 Siegen). Exakte Tokens je Frage verlässt dieses
-    Modul nie, nur Durchschnitte."""
+    """Je Variante a/b/c: Kosten (nur Status ok zählt als Frage mit Kosten; jeder andere Status
+    mit bekannten Kosten, z. B. timeout, max_tokens, no_topic, error, aborted, fließt in die Summe und
+    in not_ok_with_cost), Ø Sekunden/Suchen, Ø Tokens erst ab TOKEN_AVG_MIN_N Fragen, Bewertung
+    (Ø Rang, Anteil Rang 1, Mülleimer-Anteil) und Kosten je Sieg (Summe der Kosten je Bewertung /
+    Anzahl Siege; nur ok-Läufe; None bei 0 Siegen). Exakte Tokens je Frage verlässt dieses Modul nie."""
     rows = variant_rows(month)
     out = {}
     for variant in "abc":
         mine = [r for r in rows if r["variant"] == variant]
-        statuses: dict[str, int] = {}
-        for r in mine:
-            statuses[r["meta"].get("status", "unknown")] = statuses.get(r["meta"].get("status", "unknown"), 0) + 1
         ok = [r["meta"] for r in mine if r["meta"].get("status") == "ok"]
         known = [x for x in ok if x.get("cost_eur") is not None]
-        failed = [r["meta"] for r in mine if r["meta"].get("status") in ("error", "aborted")
-                  and r["meta"].get("cost_eur") is not None]
-        counted = known + failed
+        not_ok = [r["meta"] for r in mine if r["meta"].get("status") != "ok" and r["meta"].get("cost_eur") is not None]
 
-        def avg(field, source=known):
-            return _mean([x[field] for x in source if x.get(field) is not None])
+        def avg(field):
+            return _mean([x[field] for x in known if x.get(field) is not None])
 
         ranks = [rank for r in mine for rank in r["ranks"]]
         wins = sum(rank == 1 for rank in ranks)
-        costed = [r for r in mine if r["meta"].get("cost_eur") is not None and r["ranks"]]
+        costed = [r for r in mine if r["meta"].get("status") == "ok" and r["meta"].get("cost_eur") is not None]
         per_win_cost = sum(r["meta"]["cost_eur"] * len(r["ranks"]) for r in costed)
         per_win_wins = sum(rank == 1 for r in costed for rank in r["ranks"])
+        enough = len(known) >= TOKEN_AVG_MIN_N
         out[variant] = {
-            "statuses": statuses,
             "n_cost": len(known),
             "unknown": len(ok) - len(known),
             "incomplete": sum(bool(x.get("incomplete")) for x in ok),
-            "failed_with_cost": len(failed),
-            "cost_eur_sum": sum(x["cost_eur"] for x in counted),
-            "cost_usd_sum": sum(x.get("cost_usd") or 0 for x in counted),
-            "avg_eur": avg("cost_eur"), "avg_usd": avg("cost_usd"),
-            "avg_input_tokens": avg("input_tokens"), "avg_output_tokens": avg("output_tokens"),
+            "not_ok_with_cost": len(not_ok),
+            "cost_eur_sum": sum(x["cost_eur"] for x in known + not_ok),
+            "avg_eur": avg("cost_eur"),
+            "avg_input_tokens": avg("input_tokens") if enough else None,
+            "avg_output_tokens": avg("output_tokens") if enough else None,
             "avg_searches": avg("web_search_requests"), "avg_seconds": avg("seconds"),
             "n_reviews": len(ranks),
             "avg_rank": _mean(ranks),

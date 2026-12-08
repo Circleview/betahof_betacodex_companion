@@ -56,8 +56,8 @@ def test_cost_sums_and_averages_per_variant():
     seed({"a": 0.3, "b": 0.4, "c": 0.6})
     b = stats()["b"]
     assert b["n_cost"] == 2 and b["cost_eur_sum"] == pytest.approx(0.6) and b["avg_eur"] == pytest.approx(0.3)
-    assert b["cost_usd_sum"] == pytest.approx(0.6 / 0.9) and b["avg_usd"] == pytest.approx(0.3 / 0.9)
-    assert (b["avg_input_tokens"], b["avg_output_tokens"], b["avg_searches"], b["avg_seconds"]) == (1000, 500, 2, 10)
+    assert (b["avg_searches"], b["avg_seconds"]) == (2, 10)
+    assert "cost_usd_sum" not in b and "avg_usd" not in b and "statuses" not in b
 
 
 def test_unknown_cost_is_counted_as_unknown_not_as_zero():
@@ -74,32 +74,47 @@ def test_incomplete_is_counted_separately():
     assert stats()["c"]["incomplete"] == 1
 
 
-def test_error_and_aborted_with_cost_count_in_sums_but_are_listed_separately():
-    seed({"b": 0.2})
-    seed({"b": m(0.1, status="error")})
-    seed({"b": m(0.05, status="aborted")})
-    seed({"b": m(None, status="error")})
+def test_mixed_statuses_sum_by_hand_and_not_ok_is_counted_separately():
+    seed({"b": 0.2})                              # ok
+    seed({"b": m(0.1, status="timeout")})
+    seed({"b": m(0.05, status="max_tokens")})
+    seed({"b": m(0.02, status="no_topic")})
+    seed({"b": m(0.03, status="error")})
+    seed({"b": m(None, status="refusal")})        # nicht ok, Kosten unbekannt: weder Summe noch Zähler
     b = stats()["b"]
-    assert b["n_cost"] == 1 and b["avg_eur"] == pytest.approx(0.2)
-    assert b["cost_eur_sum"] == pytest.approx(0.35)
-    assert b["failed_with_cost"] == 2
-    assert b["statuses"] == {"ok": 1, "error": 2, "aborted": 1}
+    assert b["n_cost"] == 1 and b["avg_eur"] == pytest.approx(0.2) and b["unknown"] == 0
+    assert b["cost_eur_sum"] == pytest.approx(0.4)  # 0,2 + 0,1 + 0,05 + 0,02 + 0,03
+    assert b["not_ok_with_cost"] == 4
 
 
-def test_skipped_and_waiting_have_no_cost_and_are_counted_per_status():
+def test_skipped_and_waiting_have_no_cost():
     seed({"b": {"status": "skipped_budget"}})
     seed({"b": {"status": "skipped_busy"}})
     seed({"b": {"status": "waiting", "queued": datetime.now(timezone.utc).isoformat()}})
-    seed({"b": {"status": "no_topic", "model": "x"}})
     b = stats()["b"]
-    assert b["n_cost"] == 0 and b["unknown"] == 0 and b["cost_eur_sum"] == 0 and b["avg_eur"] is None
-    assert b["statuses"] == {"skipped_budget": 1, "skipped_busy": 1, "waiting": 1, "no_topic": 1}
+    assert b["n_cost"] == 0 and b["unknown"] == 0 and b["not_ok_with_cost"] == 0
+    assert b["cost_eur_sum"] == 0 and b["avg_eur"] is None
 
 
-def test_old_running_is_counted_as_aborted():
+def test_old_running_is_read_as_aborted():
     old = (datetime.now(timezone.utc) - timedelta(days=2)).isoformat()
     seed({"b": {"status": "running", "started": old}})
-    assert stats()["b"]["statuses"] == {"aborted": 1}
+    assert [r["meta"]["status"] for r in question_log.variant_rows(MONTH)] == ["aborted"]
+
+
+def test_cost_per_win_ignores_non_ok_runs():
+    seed({"a": 0.1, "b": m(0.9, status="max_tokens"), "c": 0.4}, [("bac", {1: 1, 2: 2, 3: 3}, [])])
+    assert stats()["b"]["cost_per_win_eur"] is None and stats()["b"]["win_share"] == 1
+
+
+def test_token_averages_only_from_five_questions_on():
+    for _ in range(4):
+        seed({"b": 0.2})
+    b = stats()["b"]
+    assert b["n_cost"] == 4 and b["avg_input_tokens"] is None and b["avg_output_tokens"] is None
+    seed({"b": 0.2})
+    b = stats()["b"]
+    assert b["n_cost"] == 5 and b["avg_input_tokens"] == 1000 and b["avg_output_tokens"] == 500
 
 
 def test_variant_without_review_has_no_rank_and_no_crash():
