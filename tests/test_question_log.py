@@ -386,3 +386,26 @@ def test_log_question_writes_variant_only_when_given(tmp_path, monkeypatch):
     by_text = {e["text"]: e for e in question_log.list_entries()}
     assert "variant" not in by_text["Ohne"]
     assert by_text["Mit"]["variant"] == "A"
+
+
+# --- Idee bcf23cb8: mehrere Prozesse schreiben dieselbe Datei ---
+
+def _append_many(path, count):
+    from app import question_log as ql
+
+    ql.QUESTION_LOG_FILE = __import__("pathlib").Path(path)
+    for i in range(count):
+        ql.log_question(f"Frage {i}")
+
+
+def test_two_processes_appending_lose_no_entry(tmp_path):
+    import multiprocessing
+
+    path = str(tmp_path / "question_log.json")
+    ctx = multiprocessing.get_context("fork")
+    procs = [ctx.Process(target=_append_many, args=(path, 50)) for _ in range(2)]
+    [p.start() for p in procs]
+    [p.join(120) for p in procs]
+    assert all(p.exitcode == 0 for p in procs)
+    entries = json.loads((tmp_path / "question_log.json").read_text())
+    assert len(entries) == 100
