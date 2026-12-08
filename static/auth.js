@@ -34,13 +34,14 @@ const CLOSE_ICON =
 const ROLE_LABEL_KEYS = {
   quellen_pfleger: 'auth.roleQuellenPfleger',
   mcp_nutzer: 'auth.roleMcpNutzer',
+  antwort_pruefer: 'auth.roleAntwortPruefer',
   user_admin: 'auth.roleUserAdmin',
   system_admin: 'auth.roleSystemAdmin',
 };
 export const ALL_ROLES = Object.keys(ROLE_LABEL_KEYS);
 // Gleiche Regel wie im Backend (app/main.py: set_user_roles/invite_user) -
 // Admin-Rollen vergeben/entziehen nur System-Admins.
-const ADMIN_ROLES = ['user_admin', 'system_admin'];
+const ADMIN_ROLES = ['antwort_pruefer', 'user_admin', 'system_admin'];
 
 export function manageableRoles() {
   return hasRole('system_admin') ? ALL_ROLES : ALL_ROLES.filter((r) => !ADMIN_ROLES.includes(r));

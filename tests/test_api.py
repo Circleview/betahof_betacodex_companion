@@ -11261,3 +11261,63 @@ def test_privacy_page_rating_text_only_when_flag_set(anon_client, monkeypatch, p
     assert rating_text in on.text
     assert thumbs_text not in on.text
     assert "answer-rating:" not in on.text
+
+
+# --- Idee 621f83fa: Rolle Antwort-Qualitätsprüfer ---
+
+
+def test_user_admin_cannot_grant_or_revoke_antwort_pruefer(anon_client):
+    login(anon_client, "uadmin@test.local", users.USER_ADMIN)
+    invite = anon_client.post(
+        "/api/auth/invite", json={"email": "new@test.local", "role": users.ANTWORT_PRUEFER}
+    )
+    assert invite.status_code == 403
+    users.invite_user("new@test.local", users.QUELLEN_PFLEGER, invited_by="test")
+    grant = anon_client.put("/api/auth/users/new@test.local/roles", json={"roles": [users.ANTWORT_PRUEFER]})
+    assert grant.status_code == 403
+    users.invite_user("rev@test.local", users.ANTWORT_PRUEFER, invited_by="test")
+    revoke = anon_client.put("/api/auth/users/rev@test.local/roles", json={"roles": []})
+    assert revoke.status_code == 403
+
+
+def test_system_admin_can_grant_and_revoke_antwort_pruefer(anon_client):
+    login(anon_client, "root@test.local", users.SYSTEM_ADMIN)
+    invite = anon_client.post(
+        "/api/auth/invite", json={"email": "new@test.local", "role": users.ANTWORT_PRUEFER}
+    )
+    assert invite.status_code == 201
+    revoke = anon_client.put("/api/auth/users/new@test.local/roles", json={"roles": [users.QUELLEN_PFLEGER]})
+    assert revoke.status_code == 200
+    grant = anon_client.put("/api/auth/users/new@test.local/roles", json={"roles": [users.ANTWORT_PRUEFER]})
+    assert grant.status_code == 200
+    assert grant.json()["roles"] == [users.ANTWORT_PRUEFER]
+
+
+def test_ask_does_not_log_antwort_pruefer_questions(anon_client, monkeypatch):
+    login(anon_client, "pruefer@test.local", users.ANTWORT_PRUEFER)
+    monkeypatch.setattr(main_module, "IS_DEV_ENVIRONMENT", False)
+
+    anon_client.post("/api/ask", json={"question": "Frage der Prüferin", "is_first_message": True})
+
+    assert question_log.list_entries() == []
+
+
+def test_restricted_source_hides_text_from_antwort_pruefer(client, anon_client):
+    client.post(
+        "/api/sources",
+        json={"title": "Geschützt", "text": "Urheberrechtlich geschützter Inhalt.", "restricted": True},
+    )
+    login(anon_client, "pruefer@test.local", users.ANTWORT_PRUEFER)
+
+    sources = anon_client.get("/api/sources").json()
+
+    assert sources[0]["restricted"] is True
+    assert sources[0]["text"] == ""
+
+
+def test_user_admin_cannot_delete_antwort_pruefer_account(anon_client):
+    login(anon_client, "uadmin@test.local", users.USER_ADMIN)
+    users.invite_user("rev@test.local", users.ANTWORT_PRUEFER, invited_by="test")
+
+    assert anon_client.delete("/api/auth/users/rev@test.local").status_code == 403
+    assert users.get_user("rev@test.local") is not None

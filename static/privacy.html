@@ -113,9 +113,10 @@
   via the MCP tool ask_question, also anonymously.
   This data is used solely for internal analysis of topic gaps and
   answer quality and is only accessible to system administrators in the
-  internal question log; none of it is recorded when system
-  administrators use the service themselves, or in the development
-  environment. Legal basis: Art. 6(1)(f) GDPR (legitimate interest in
+  internal question log (people with the answer quality reviewer role only
+  see the entries presented to them for rating); none of it is recorded
+  when system administrators and answer quality reviewers use the service
+  themselves, or in the development environment. Legal basis: Art. 6(1)(f) GDPR (legitimate interest in
   quality assurance and improving the service).</p>
   <!-- answer-rating:on -->
   <p>Rating answers: Below each answer in conversation mode you can
@@ -128,9 +129,14 @@
   and to improve the service. Legal basis: Art. 6(1)(f) GDPR (legitimate
   interest in quality assurance). The rating is deleted together with
   the question log entry after two years (section 12).</p>
-  <p>Reviewing system administrators also rate answers on an internal page;
-  these ratings are linked to their account and are deleted together with
-  the question after two years (section 12).</p>
+  <p>People with the answer quality reviewer role and system
+  administrators also rate answers on an internal page. They see the
+  question text and three answers, but no details about the person who
+  asked (no email address, no IP address, no time); question texts are
+  still not anonymous, because they can contain names or other details
+  entered by the user. These ratings are linked to the reviewer's account
+  and are deleted together with the question after two years
+  (section 12).</p>
   <!-- /answer-rating:on -->
   <!-- answer-variants:on -->
   <p>In addition, for every question in conversation mode we have two
@@ -244,7 +250,7 @@
   questions and answers of a conversation in conversation mode, and
   Creative Mode instructions) are deleted automatically after two
   years, and earlier if a system administrator deletes them manually; question
-  text that is not recorded (for example when system administrators use
+  text that is not recorded (for example when system administrators or answer quality reviewers use
   the service themselves) is not stored beyond generating the answer.
   Creative Mode usage data (section 10) is deleted automatically after two
   years; records of MCP access keys are kept after revocation so costs

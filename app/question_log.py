@@ -32,7 +32,7 @@ Antwortbewertung (Idee 6c29251b), nur bei ANSWER_VARIANTS_ENABLED befüllt:
 
 Alle drei teilen sich dieselbe Datei/denselben Namensraum, damit sich das
 Fragen-Log (question-log.html) chronologisch gemischt und nach Ereignistyp
-filterbar darstellen lässt. Ausschlüsse (System-Admin, Dev/Stabil) prüft
+filterbar darstellen lässt. Ausschlüsse (System-Admin, Antwort-Qualitätsprüfer:in, Dev/Stabil) prüft
 einheitlich app/main.py: _should_log_question_event()."""
 import logging
 import random

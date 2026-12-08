@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from fastapi.testclient import TestClient
 
-from app import auth, question_log, users
+from app import auth, question_log, ratelimit, users
 from app import main as main_module
 
 T0 = datetime(2026, 1, 1, 12, 0, tzinfo=timezone.utc)
@@ -19,6 +19,7 @@ def _isolate(tmp_path, monkeypatch):
     monkeypatch.setattr(question_log, "QUESTION_LOG_FILE", tmp_path / "question_log.json")
     monkeypatch.setattr(users, "USERS_FILE", tmp_path / "users.json")
     monkeypatch.setenv("ANSWER_VARIANTS_ENABLED", "true")
+    monkeypatch.setattr(ratelimit, "_request_log", {})
 
 
 def seed(text="Frage", variants=("Antwort AAA", "Antwort BBB", "Antwort CCC"), event_types=None, first=True):
@@ -293,7 +294,7 @@ def call(http, method, path, body=None):
 @pytest.mark.parametrize("method,path,body", ROUTES)
 def test_routes_forbidden_without_login_and_for_other_roles(http, method, path, body):
     assert call(http, method, path, body).status_code == 403
-    for role in (users.QUELLEN_PFLEGER, users.USER_ADMIN):
+    for role in (users.QUELLEN_PFLEGER, users.USER_ADMIN, users.MCP_NUTZER):
         as_user(http, f"{role}@test.local", role)
         assert call(http, method, path, body).status_code == 403
 
@@ -417,3 +418,76 @@ def test_skipped_entry_goes_immediately_to_another_reviewer():
     nxt("b@x")
     question_log.skip_review(entry_id, "a@x", now=T0)
     assert nxt("c@x", now=T0)["entry_id"] == entry_id
+
+
+# --- Idee 621f83fa: Rolle Antwort-Qualitätsprüfer ---
+
+REVIEWER = "pruefer@test.local"
+
+
+def reviewer(http):
+    as_user(http, REVIEWER, users.ANTWORT_PRUEFER)
+
+
+def test_reviewer_can_use_all_review_routes(http):
+    reviewer(http)
+    assert http.get("/api/answer-review/status").status_code == 200
+    entry_id = seed()
+    assert http.post("/api/answer-review/next").json()["entry_id"] == entry_id
+    assert http.put(f"/api/answer-review/{entry_id}", json={"ranks": {"1": 1}, "bad": []}).status_code == 200
+    assert http.post(f"/api/answer-review/{entry_id}/skip").status_code == 200
+
+
+def test_reviewer_gets_conflict_when_switch_off(http, monkeypatch):
+    reviewer(http)
+    monkeypatch.setenv("ANSWER_VARIANTS_ENABLED", "")
+    assert http.get("/api/answer-review/status").json() == {"enabled": False}
+    for method, path, body in ROUTES[1:]:
+        assert call(http, method, path, body).status_code == 409
+
+
+def test_reviewer_next_has_exactly_the_blind_fields(http):
+    reviewer(http)
+    seed()
+    body = http.post("/api/answer-review/next").json()
+    assert set(body) == {"entry_id", "text", "answers", "ranks", "bad"}
+    dumped = json.dumps(body)
+    assert "@" not in dumped and "conversation_id" not in dumped
+
+
+def test_reviewer_is_locked_out_of_admin_routes(http):
+    reviewer(http)
+    entry_id = seed()
+    checks = [
+        ("get", "/api/question-log", None),
+        ("get", f"/api/question-log/{entry_id}", None),
+        ("delete", f"/api/question-log/{entry_id}", None),
+        ("get", "/api/audit-log", None),
+        ("get", "/api/auth/users", None),
+        ("put", "/api/auth/users/x@test.local/roles", {"roles": []}),
+        ("post", "/api/auth/invite", {"email": "n@test.local", "role": users.QUELLEN_PFLEGER}),
+        ("get", "/varianten", None),
+    ]
+    for method, path, body in checks:
+        assert call(http, method, path, body).status_code == 403, path
+
+
+def test_review_next_and_skip_are_rate_limited_per_account(http):
+    reviewer(http)
+    seed()
+    codes = [http.post("/api/answer-review/next").status_code for _ in range(60)]
+    assert set(codes) == {200}
+    assert http.post("/api/answer-review/next").status_code == 429
+    assert http.post("/api/answer-review/x/skip").status_code == 429
+    admin(http, "other-admin@test.local")  # anderes Konto bleibt frei
+    assert http.post("/api/answer-review/next").status_code == 200
+
+
+def test_review_limit_counts_next_and_skip_together(http):
+    reviewer(http)
+    seed()
+    for _ in range(30):
+        assert http.post("/api/answer-review/next").status_code == 200
+    for _ in range(30):
+        assert http.post("/api/answer-review/x/skip").status_code == 404  # zählt trotzdem
+    assert http.post("/api/answer-review/next").status_code == 429

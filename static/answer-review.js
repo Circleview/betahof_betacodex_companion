@@ -3,7 +3,7 @@ import { initAuth } from '/auth.js';
 import { renderMarkdown } from '/markdown.js';
 import { emptyState, fromPayload, toPayload, pick, toggleBad, isComplete, slotView } from '/answer-review-rank.js';
 
-// Idee 6c29251b: blinde Antwortbewertung (nur System-Admins). Die Rang-Logik
+// Idee 6c29251b: blinde Antwortbewertung (Rolle Antwort-Qualitätsprüfer:in, auch System-Admins). Die Rang-Logik
 // steht in answer-review-rank.js; hier wird nur gerendert und gespeichert.
 // Jede Eingabe löst ein PUT aus. PUTs laufen nacheinander (Promise-Kette),
 // damit der letzte Klick gewinnt; nach einem Fehler lädt die Seite den

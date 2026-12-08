@@ -362,10 +362,11 @@ Andere MCP-Clients brauchen die Adresse `https://companion.betahof.com/mcp`
 - Echtes, einladungsbasiertes Login-System (Magic Link, kein Passwort)
   mit abgestuften Rollen: anonymes Fragenstellen bleibt für alle offen,
   Quellenpflege ist `quellen_pfleger` vorbehalten, `mcp_nutzer` erlaubt den
-  MCP-Zugang zum Kreativ-Modus, `user_admin` verwaltet Einladungen,
-  `system_admin` darf alles. Ein Konto kann mehrere Rollen haben – sie
+  MCP-Zugang zum Kreativ-Modus, `antwort_pruefer` darf Antworten in der
+  Antwortbewertung bewerten (sonst nichts; seine Fragen landen nicht im
+  Fragen-Log), `user_admin` verwaltet Einladungen, `system_admin` darf alles. Ein Konto kann mehrere Rollen haben – sie
   werden auf der eigenen Seite „Nutzerverwaltung“ einzeln per Häkchen
-  vergeben und entzogen (Admin-Rollen nur durch System-Admins). Dort lassen
+  vergeben und entzogen (Admin-Rollen, auch `antwort_pruefer`, nur durch System-Admins). Dort lassen
   sich Personen mit mehreren Rollen einladen, Einladungen erneut senden und
   Konten entfernen.
 - Kostenübersicht (`costs.html`): System-Admins sehen die Kosten aller
@@ -379,7 +380,7 @@ Andere MCP-Clients brauchen die Adresse `https://companion.betahof.com/mcp`
 - Alle Fragen und Antworten im Konversationsmodus werden je Konversation
   über eine zufällige Kennung (ohne IP-Adresse oder Konto) separat
   protokolliert und helfen dabei, Lücken im Quellenbestand zu erkennen.
-- Antwortbewertung (`answer-review.html`, nur System-Admins, Schalter
+- Antwortbewertung (`answer-review.html`, nur Antwort-Qualitätsprüfer:innen und System-Admins, Schalter
   `ANSWER_VARIANTS_ENABLED`, Standard aus): Admins bewerten Antworten aus dem
   Fragen-Log blind (ohne Variantenname) per Rang und Mülleimer. Jede Antwort
   bekommt höchstens 2 Bewertungen; Zurückstellen sperrt sie 3 Tage für die
@@ -560,8 +561,8 @@ unter `data/chroma/`), Embeddings lokal über `sentence-transformers`
 API (`claude-haiku-4-5-20251001`) mit striktem quellenbasiertem
 System-Prompt und Chunk-Referenzen; `/api/ask` antwortet als
 NDJSON-Stream. Auth ist ein selbstgebautes Magic-Link-System
-(`app/auth.py`, `app/users.py`, `app/mail.py`) mit drei Rollen
-(`quellen_pfleger`, `user_admin`, `system_admin`) plus anonymem
+(`app/auth.py`, `app/users.py`, `app/mail.py`) mit fünf Rollen
+(`quellen_pfleger`, `mcp_nutzer`, `antwort_pruefer`, `user_admin`, `system_admin`) plus anonymem
 Lesezugriff; Sessions laufen über signierte Cookies. Schreibende Endpunkte
 sind gegen Bots über Rate-Limiting (`app/ratelimit.py`) und Cloudflare
 Turnstile (`app/captcha.py`) abgesichert, dazu eine pfadabhängige
@@ -755,6 +756,7 @@ Commit-/Tag-Nachrichten in Git.
 | Version | Wesentliche Änderungen |
 |---|---|
 | v0.106.1 | **Ein Schalter für das Antwort-Experiment** (Idee bcf23cb8): `ANSWER_VARIANTS_ENABLED` steuert jetzt allein Bewertung 1–5 samt Variante „A“, KI-Varianten-Test `/varianten` (aus = 409 ohne Modellaufruf), blinde Antwortbewertung, Rollout B/C und alle Datenschutz-Absätze dazu. `ANSWER_RATING_ENABLED` entfällt. Aus = normaler Fragemodus. 2558 Tests. |
+| v0.107.0 | **Rolle Antwort-Qualitätsprüfer:in** (Idee 621f83fa): neue Rolle `antwort_pruefer` öffnet nur die blinde Antwortbewertung (Gold/Silber/Bronze), nicht Nutzerverwaltung, Fragen-Log, Änderungslog oder `/varianten`. Vergabe nur durch System-Admins, Limit 60 Bewertungsabrufe/Minute je Konto, eigene Fragen der Prüfer:innen werden nicht geloggt; Datenschutzerklärung DE/EN und Architekturdiagramm nachgezogen. 2573 Tests. |
 | v0.106.0 | **Rollout der Antwort-Varianten** (Idee bcf23cb8): Bei jeder echten Chatfrage (auch Folgefragen) entstehen nach der gespeicherten A-Antwort im Hintergrund die Varianten B (Sonnet im Skill-Rahmen) und C (Opus frei, mit Themencheck) und landen im Fragen-Log; Nutzer:innen sehen weiter nur A. B/C bekommen die letzten 3 Gesprächsrunden. Kostenbremse 10 €/Tag, 150 €/Monat (`VARIANTEN_EUR_TAG`/`_MONAT`), 2 Läufe parallel, Schlange 20. Fragen-Log zeigt B/C mit Modell, Kosten und Status (läuft, wartet, abgebrochen, übersprungen). Fragen-Log und Verbrauchslog sperren jetzt auch über Prozesse (Blue/Green). Ausgeliefert hinter `ANSWER_VARIANTS_ENABLED` (aus). Datenschutzerklärung DE/EN ergänzt (nur bei aktivem Schalter). 2556 Tests. |
 | v0.105.0 | **Antwortbewertung für System-Admins** (Idee 6c29251b): Neue Seite `/answer-review.html` (nur Rolle system_admin). Prüfer:innen sehen eine echte Log-Frage mit allen drei Antwort-Varianten blind und zufällig als „Antwort 1/2/3“, vergeben Gold/Silber/Bronze (Rangbalken, jeder Rang einmal) oder legen eine Antwort in den Mülleimer (vollkommen ungeeignet, mindestens eine bleibt im Ranking). Jede Eingabe speichert sofort am Fragen-Log-Eintrag je Prüfer:in, Variante nur serverseitig. Höchstens zwei Bewertungen je Frage, unbewertete zuerst; „Frage zurückstellen“ (nach 3 Tagen wieder, beim zweiten Mal nie mehr für diese Person); liegengelassene Reservierung frei nach 7 Tagen. Ausgeliefert hinter `ANSWER_VARIANTS_ENABLED` (aus = graue Seite). Datenschutzerklärung DE/EN ergänzt. **Fix:** Mehr-Menü der Kopfzeile schon unter 960 px – der Header sprang beim Scrollen zwischen ein und zwei Zeilen (Flackern). 2503 Tests. |
 | v0.104.0 | **KI-Varianten-Test für System-Admins** (Idee dce2e57f): Neue Seite `/varianten` (nur Rolle system_admin, alle Routen serverseitig geschützt). Eine Testfrage liefert drei Antworten nebeneinander: A = heutiger Chat (Haiku, kuratierte Quellen), B = Sonnet 5.5 mit Skill „Beta-Kodex offen“ + Tonalitäts-Skill, kuratierten Quellen und Websuche, C = Opus 5.5 frei mit Websuche und Themen-Check („Allgemeinen KI-Chat nutzen“). Je Spalte Modell, Dauer, Tokens, Kosten, Status; Titel per Haiku; Web-Quellen nur aus echten Suchtreffern; Web-Bilder per og:image über signierten Bild-Proxy (SSRF-Schutz, Neukodierung). Testläufe gehen nicht ins Fragen-Log, Kosten in die Kostenübersicht (Preise Sonnet/Opus 5.5 ergänzt). Mobil zeigt die Kopfzeile nur Konversation, Kreativ, Quellen und „Mehr“ (Dropdown mit Erkunden, Fragen-Log, Änderungs-Log, KI-Varianten-Test). Chat-Eingabe-Autosize als gemeinsames Modul. **Fix:** Embedding-`encode` serialisiert – parallele Anfragen ließen den Tokenizer abstürzen („Already borrowed“, Segfault). Tonalität in A gemessen und bewusst nicht übernommen (keine Wirkung). 2454 Tests. |

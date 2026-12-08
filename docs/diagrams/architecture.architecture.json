@@ -276,7 +276,7 @@
     },
     {
       "dot": "violet",
-      "title": "Antwortbewertung (nur System-Admin, ANSWER_VARIANTS_ENABLED)",
+      "title": "Antwortbewertung (Antwort-Qualitätsprüfer:in und System-Admin, ANSWER_VARIANTS_ENABLED)",
       "items": [
         "Datenfluss: Fragen-Log (shared/data) -> /api/answer-review/next -> blinde Bewertung (Rang, Mülleimer) -> PUT /api/answer-review/{id} zurück ins Fragen-Log",
         "Höchstens 2 Bewertungen je Antwort; Zurückstellen 3 Tage, höchstens 2-mal; Reservierung 7 Tage",

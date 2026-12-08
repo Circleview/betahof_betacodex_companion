@@ -128,7 +128,7 @@ const MORE_ICON =
   '</svg>';
 
 // gated: Rolle, ab der der Link sichtbar ist (siehe updateNavVisibility;
-// Fragen-Log nur System-Admins, Änderungslog Quellen-Pfleger:innen) - Konversation und Quellenverzeichnis bleiben für
+// Fragen-Log nur System-Admins, Änderungslog Quellen-Pfleger:innen, Antwortbewertung Antwort-Qualitätsprüfer:innen) - Konversation und Quellenverzeichnis bleiben für
 // alle Besucher:innen sichtbar.
 // badge: Backlog (2026-08-02) - Warn-Badge, falls mindestens eine Quelle
 // einen defekten Link hat (siehe updateBrokenLinksBadge unten), damit das
@@ -144,7 +144,7 @@ const NAV_LINKS = [
   { id: 'question-log-link', href: '/question-log.html', icon: QUESTION_LOG_ICON, titleKey: 'index.viewQuestionLog', gated: 'system_admin', more: true },
   { id: 'changelog-link', href: '/changelog.html', icon: CHANGELOG_ICON, titleKey: 'index.viewChangelog', gated: 'quellen_pfleger', more: true },
   { id: 'varianten-link', href: '/varianten', icon: VARIANTEN_ICON, titleKey: 'index.viewVarianten', gated: 'system_admin', more: true },
-  { id: 'answer-review-link', href: '/answer-review.html', icon: ANSWER_REVIEW_ICON, titleKey: 'index.viewAnswerReview', gated: 'system_admin', more: true },
+  { id: 'answer-review-link', href: '/answer-review.html', icon: ANSWER_REVIEW_ICON, titleKey: 'index.viewAnswerReview', gated: 'antwort_pruefer', more: true },
 ];
 
 // Gleiches Warndreieck-Motiv wie das bestehende Vorbild für fehlgeschlagene

@@ -32,7 +32,7 @@ const TRASH_ICON =
   '<path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>' +
   '</svg>';
 
-const ADMIN_ROLES = ['user_admin', 'system_admin'];
+const ADMIN_ROLES = ['antwort_pruefer', 'user_admin', 'system_admin'];
 let entries = [];
 // Welche Konten gerade im Namens-Bearbeiten-Modus sind - überlebt ein
 // Neuzeichnen der Liste (z. B. nach dem Einladen einer weiteren Person).
