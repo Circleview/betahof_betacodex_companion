@@ -114,20 +114,29 @@ def _result(variant: str, model: str, started: float, **fields) -> dict:
     out = {
         "variant": variant, "status": "ok", "model": model, "seconds": round(_now() - started, 1),
         "answer": "", "offer": False, "sources": [], "web_sources": [], "web_images": [],
-        "usage": None, "cost_usd": 0.0, "cost_eur": 0.0, "incomplete": False, "error": None,
+        "usage": None, "cost_usd": None, "cost_eur": None, "usd_to_eur": None, "fx_date": None,  # None = unbekannt, nie 0
+        "incomplete": False, "error": None,
     }
     out.update(fields)
     return out
 
 
 def _with_cost(usage_dict: dict | None) -> dict:
-    """Verbrauch -> Kosten (USD, EUR zum Tageskurs); ohne Verbrauch 0."""
+    """Verbrauch -> Kosten (USD, EUR zum Tageskurs). Ohne Verbrauch oder bei
+    unbekanntem Modell (kein Preis) bleiben die Kosten None, nie 0."""
     if not usage_dict:
         return {}
-    usd = usage_log.cost_usd(usage_dict)
+    fx = usage_log.current_fx()
+    try:
+        usd = usage_log.cost_usd(usage_dict)
+    except KeyError:
+        usd = None
     return {
-        "usage": {k: usage_dict[k] for k in ("input_tokens", "output_tokens", "web_search_requests")},
-        "cost_usd": round(usd, 6), "cost_eur": round(usd * usage_log.current_fx()["rate"], 6),
+        "usage": {k: usage_dict[k] for k in ("input_tokens", "output_tokens", "cache_creation_input_tokens",
+                                            "cache_read_input_tokens", "web_search_requests")},
+        "cost_usd": None if usd is None else round(usd, 6),
+        "cost_eur": None if usd is None else round(usd * fx["rate"], 6),
+        "usd_to_eur": fx["rate"], "fx_date": fx["date"],
         "incomplete": bool(usage_dict.get("incomplete")),
     }
 
@@ -139,11 +148,12 @@ def _slim(ref) -> dict:
 
 def _failure(variant: str, model: str, started: float, exc: Exception) -> dict:
     logging.getLogger("app.main").exception("Variante %s fehlgeschlagen", variant)
+    cost = _with_cost(getattr(exc, "usage_dict", None))  # Verbrauch vor dem Abbruch (_call_claude) zählt
     if isinstance(exc, HTTPException):
-        return _result(variant, model, started, status="error", error=str(exc.detail))
+        return _result(variant, model, started, status="error", error=str(exc.detail), **cost)
     if isinstance(exc, FileNotFoundError):
-        return _result(variant, model, started, status="error", error=f"Skill-Datei fehlt: {Path(exc.filename or '').name}")
-    return _result(variant, model, started, status="error", error=type(exc).__name__)
+        return _result(variant, model, started, status="error", error=f"Skill-Datei fehlt: {Path(exc.filename or '').name}", **cost)
+    return _result(variant, model, started, status="error", error=type(exc).__name__, **cost)
 
 
 # --- A: heutiger Chat ---
@@ -266,6 +276,7 @@ def _call_claude(model: str, system: str, user: str, channel: str, email: str | 
         except Exception:
             logging.getLogger("app.main").exception("Kostenmessung (%s) fehlgeschlagen", channel)
     if failure is not None:
+        failure.usage_dict = usage_dict  # _failure rechnet den bereits gebuchten Verbrauch ein
         raise failure
     return message, usage_dict, "timeout" if timed_out else getattr(message, "stop_reason", None)
 
