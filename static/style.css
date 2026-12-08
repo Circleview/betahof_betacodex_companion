@@ -6889,7 +6889,7 @@ details a {
   display: none;
 }
 
-/* Idee c17c5b0f: Tabelle "Antwort-Varianten" (12 Spalten) scrollt auf schmalen Bildschirmen seitlich. */
+/* Idee c17c5b0f: Tabelle "Antwort-Varianten" (13 Spalten) scrollt auf schmalen Bildschirmen seitlich. */
 #costs-variants-table {
   overflow-x: auto;
 }

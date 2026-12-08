@@ -66,6 +66,14 @@ export function formatCost(eur, incomplete, lang) {
   return `${incomplete ? '≥ ' : ''}${text} €`;
 }
 
+// Summe über mehrere Spalten: unbekannte Kosten (null/undefined) sind nie 0 - ist ein Teil
+// unbekannt, steht "≥" vor der Summe, ist alles unbekannt, steht "unbekannt".
+export function formatTotalCost(costs, incomplete, lang) {
+  const known = costs.filter((c) => c != null);
+  if (costs.length && !known.length) return formatCost(null, false, lang);
+  return formatCost(known.reduce((a, b) => a + b, 0), incomplete || known.length < costs.length, lang);
+}
+
 // Laufzähler: eine neue Frage macht alle noch laufenden Antworten der alten ungültig.
 export function createRunGuard() {
   let current = 0;

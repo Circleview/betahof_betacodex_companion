@@ -248,7 +248,6 @@ function variantRow(v, s, formatCost, locale) {
   const notes = [
     s.unknown && t('costs.variants.unknown', { n: s.unknown }),
     s.incomplete && t('costs.variants.incomplete', { n: s.incomplete }),
-    s.failed_with_cost && t('costs.variants.failed', { n: s.failed_with_cost }),
   ].filter(Boolean);
   const questions = notes.length ? `${s.n_cost} (${notes.join(', ')})` : String(s.n_cost);
   const reviews = s.n_reviews === 0;
@@ -256,7 +255,8 @@ function variantRow(v, s, formatCost, locale) {
     t('costs.variants.variant', { v: v.toUpperCase() }),
     questions,
     s.avg_eur == null ? '–' : formatCost(s.avg_eur, false, lang),
-    s.n_cost + s.failed_with_cost === 0 ? '–' : formatCost(s.cost_eur_sum, false, lang),
+    s.n_cost + s.not_ok_with_cost === 0 ? '–' : formatCost(s.cost_eur_sum, false, lang),
+    String(s.not_ok_with_cost),
     s.avg_input_tokens == null ? '–' : `${num(s.avg_input_tokens, 0)} / ${num(s.avg_output_tokens, 0)}`,
     num(s.avg_searches),
     num(s.avg_seconds),
@@ -292,7 +292,7 @@ async function loadVariants() {
   const caption = document.createElement('caption');
   caption.textContent = t('costs.variants.caption');
   const head = document.createElement('tr');
-  ['Variant', 'Questions', 'Cost', 'CostSum', 'Tokens', 'Searches', 'Seconds', 'Reviews', 'Rank', 'Wins', 'Trash', 'PerWin'].forEach(
+  ['Variant', 'Questions', 'Cost', 'CostSum', 'NotOk', 'Tokens', 'Searches', 'Seconds', 'Reviews', 'Rank', 'Wins', 'Trash', 'PerWin'].forEach(
     (key) => {
       const th = document.createElement('th');
       th.scope = 'col';
