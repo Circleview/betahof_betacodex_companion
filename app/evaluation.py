@@ -54,7 +54,7 @@ def aggregate(entries: list[dict]) -> dict:
         r = None
         if len(pairs) >= MIN_R_PAIRS:
             try:
-                r = -correlation([p[0] for p in pairs], [p[1] for p in pairs])
+                r = 0.0 - correlation([p[0] for p in pairs], [p[1] for p in pairs])
             except StatisticsError:  # Varianz 0
                 pass
         out[k] = {
