@@ -943,3 +943,33 @@ def test_page_js_links_skill_c_per_ui_language_and_makes_ab_citations_clickable(
     assert "'variante-c-en'" in js and "'variante-c'" in js and "varianten.skillCLink" in js
     assert "from '/question-sources.js'" in js and "makeCitationsClickable(body, data.sources" in js
     assert "variant !== 'c'" in js  # C bleibt bei answerHtml/vr-cite
+
+
+def test_b_run_like_the_rollout_computes_no_highlights(env):
+    # Rollout ruft _run_b ohne context (eigene Suche), aber ohne Highlight-Wunsch.
+    calls = []
+    env.monkeypatch.setattr(main_module, "_best_local_sentence", lambda *a: calls.append(a) or "x")
+    env.monkeypatch.setattr(main_module, "_compute_occurrence_highlights", lambda *a: calls.append(a) or [["y"]])
+    env.claude.next_stream = FakeStream(_msg("Antwort [1]."))
+    src = routes_varianten._run_b("Frage?", "de", None, [], web_pics=False)["sources"][0]
+    assert calls == [] and src["text"] == "Text eins." and src["highlighted_texts"] == []
+
+
+def test_b_highlight_failure_keeps_the_paid_answer(env):
+    def boom(*a):
+        raise RuntimeError("Embedding kaputt")
+    env.monkeypatch.setattr(main_module, "_compute_occurrence_highlights", boom)
+    env.claude.next_stream = FakeStream(_msg("Antwort [1]."))
+    body = post(env, "b").json()
+    assert body["status"] == "ok" and body["answer"] == "Antwort [1]." and body["sources"][0]["highlighted_texts"] == []
+
+
+def test_sources_carry_the_chat_card_fields(env):
+    ref = _ref().model_copy(update={"listen_url": "https://l.example/1", "url_reachable": False,
+                                    "text_lang": "de", "title_en": "Source One"})
+    env.monkeypatch.setattr(main_module, "_ask_context", lambda *a, **k: (CTX[0], [ref], [], [0.0]))
+    env.claude.next_stream = FakeStream(_msg("Antwort [1]."))
+    for variant in ("a", "b"):
+        src = post(env, variant).json()["sources"][0]
+        assert (src["listen_url"], src["url_reachable"], src["text_lang"], src["title_en"]) == \
+            ("https://l.example/1", False, "de", "Source One"), variant

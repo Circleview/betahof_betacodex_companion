@@ -6503,3 +6503,9 @@ def test_question_log_shows_served_variant_with_textcontent_and_cache_bust():
     assert "question-log-blocks.js?v=6293338a" in js_source
     assert "String(entry.variant || 'A').toUpperCase()" in js_source
     assert js_source.count("servedLabel(entry)") == 2
+
+
+def test_question_sources_does_not_import_question_js_but_gets_state_bound():
+    sources = (STATIC_DIR / "question-sources.js").read_text(encoding="utf-8")
+    assert "from '/question.js'" not in sources
+    assert "bindChatState(" in (STATIC_DIR / "question.js").read_text(encoding="utf-8")
