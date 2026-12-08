@@ -3,6 +3,7 @@
 import json
 import logging
 import os
+import time
 import uuid
 from fastapi import APIRouter, HTTPException, Header, Request
 from fastapi.responses import Response, StreamingResponse
@@ -123,6 +124,9 @@ def _ask_event_stream(
     ]
     offered_counts = [len(images) for images in offered_images]
 
+    started = time.monotonic()
+    if info is None and main.answer_variants_enabled():
+        info = {}  # Idee c17c5b0f: Verbrauch von A fürs Fragen-Log
     buffer = ""
     sent_len = 0
     label_resolved = False
@@ -236,9 +240,11 @@ def _ask_event_stream(
         # Idee bcf23cb8: A und "waiting" für B/C in einem Schreibvorgang; B/C erst NACH der
         # Chat-Antwort einreihen (nie Dev/Systemadmin: dort ist log_id None). start() wirft nie.
         variants_on = main.answer_variants_enabled()
-        question_log.set_answer(
-            log_id, log_answer, variant_a=variants_on, meta=varianten_rollout.waiting_meta() if variants_on else None
-        )
+        meta = None
+        if variants_on:
+            meta = {**varianten_rollout.waiting_meta(),
+                    "a": varianten_rollout.a_meta((info or {}).get("usage"), time.monotonic() - started)}
+        question_log.set_answer(log_id, log_answer, variant_a=variants_on, meta=meta)
         varianten_rollout.start(log_id, question_text, history, lang)
 
     # Backlog (2026-07-31, ergaenzt 2026-08-03): der fertige Antworttext

@@ -115,12 +115,27 @@ def _work() -> None:
 
 
 def _meta(status: str, model: str, started: str | None = None, result: dict | None = None) -> dict:
+    """Meta einer Variante fürs Fragen-Log. Fehlende Kosten sind None (unbekannt), nie 0.
+    result: _result/_with_cost-Dict. Keine E-Mail, keine Texte (Fragen-Log bleibt anonym)."""
     meta = {"status": status, "model": model}
     if started:
         meta["started"] = started
-    if result:
-        meta.update(cost_eur=result.get("cost_eur", 0.0), seconds=result.get("seconds", 0.0))
+    if result is not None:
+        usage = result.get("usage") or {}
+        meta.update({k: result.get(k) for k in ("cost_usd", "cost_eur", "usd_to_eur", "fx_date", "seconds")})
+        meta.update({k: usage.get(k) for k in (
+            "input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens",
+            "web_search_requests")})
+        meta["incomplete"] = bool(result.get("incomplete"))
     return meta
+
+
+def a_meta(usage: dict | None, seconds: float) -> dict:
+    """Meta für A (Chat-Antwort ohne Umformulierung): usage = info["usage"] aus llm, None = unbekannt."""
+    from app import llm
+    from app import routes_varianten as rv  # lazy: routes_ask importiert dieses Modul
+
+    return _meta("ok", llm.MODEL_NAME, result={**rv._with_cost(usage), "seconds": round(seconds, 1)})
 
 
 def _process(log_id: str, question: str, history: list[dict], lang: str) -> None:
