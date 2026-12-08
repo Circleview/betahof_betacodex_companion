@@ -102,6 +102,7 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setattr(auth, "_consumed_jti", {})
     monkeypatch.setattr(auth, "_JTI_FILE", tmp_path / "jti.json")
     monkeypatch.setattr(main_module, "IS_DEV_ENVIRONMENT", True)
+    monkeypatch.setenv("ANSWER_VARIANTS_ENABLED", "true")  # Idee bcf23cb8: ein Schalter fürs ganze Experiment
     monkeypatch.setattr(main_module, "_load_sources", lambda: {})
     monkeypatch.setattr(main_module, "_compute_occurrence_highlights", lambda a, docs, q: [[] for _ in docs])
     monkeypatch.setattr(main_module, "_best_local_sentence", lambda *a: "")
@@ -171,6 +172,15 @@ def test_every_route_of_the_router_is_403_without_system_admin(env, role):
     for method, path in routes:
         assert client.request(method, path).status_code == 403, (method, path)
     assert env.stream_calls == [] and env.claude.calls == []
+
+
+@pytest.mark.parametrize("variant", ["a", "b", "c", "titel"])
+def test_model_routes_are_409_without_any_model_call_when_experiment_is_off(env, monkeypatch, variant):
+    monkeypatch.setenv("ANSWER_VARIANTS_ENABLED", "")
+    res = post(env, variant)
+    assert res.status_code == 409 and "nicht aktiv" in res.json()["detail"]
+    assert env.stream_calls == [] and env.claude.calls == []
+    assert env.client.get("/varianten").status_code == 200  # Seite lädt, zeigt den Hinweis je Spalte
 
 
 def test_system_admin_gets_page_and_assets_without_inline_script(env):

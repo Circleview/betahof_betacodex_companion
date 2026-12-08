@@ -423,13 +423,15 @@ def test_waiting_is_aborted_only_after_the_longest_possible_queue_wait(web):
 DE_TEXT, EN_TEXT = "zwei weitere Antwort-Varianten", "two further answer variants"
 
 
-@pytest.mark.parametrize("variants,rating,present", [("true", "", True), ("true", "true", True), ("", "true", False), ("", "", False)])
-def test_privacy_paragraph_follows_the_variants_switch_not_the_rating_switch(web, monkeypatch, variants, rating, present):
+@pytest.mark.parametrize("variants,present", [("true", True), ("", False)])
+def test_privacy_paragraph_follows_the_single_experiment_switch(web, monkeypatch, variants, present):
+    # Ein Schalter für das ganze Experiment: ANSWER_RATING_ENABLED wirkt nicht mehr.
     monkeypatch.setenv("ANSWER_VARIANTS_ENABLED", variants)
-    monkeypatch.setenv("ANSWER_RATING_ENABLED", rating)
-    for page, text in (("/datenschutz.html", DE_TEXT), ("/privacy.html", EN_TEXT)):
+    monkeypatch.setenv("ANSWER_RATING_ENABLED", "" if variants else "true")
+    for page, text, rating in (("/datenschutz.html", DE_TEXT, "Bewertung von Antworten:"), ("/privacy.html", EN_TEXT, "Rating answers:")):
         body = " ".join(web.get(page).text.split())
-        assert (text in body) is present and "answer-variants" not in body
+        assert (text in body) is present and (rating in body) is present
+        assert "answer-variants" not in body and "answer-rating" not in body
 
 
 def test_ask_error_before_the_answer_starts_no_rollout(web, env, monkeypatch):

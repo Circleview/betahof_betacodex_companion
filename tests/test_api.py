@@ -36,6 +36,7 @@ from app import (
     tts,
     usage,
     users,
+    varianten_rollout,
     vectorstore,
     web_allowlist,
     web_candidates,
@@ -11076,7 +11077,7 @@ def test_source_list_shows_image_count_only_to_curators(client, anon_client):
     assert theirs.get(source_id, {"image_count": 0})["image_count"] == 0
 
 
-# Idee 918e687b: Antwort-Bewertung 1-5 hinter ANSWER_RATING_ENABLED.
+# Idee 918e687b: Antwort-Bewertung 1-5 hinter ANSWER_VARIANTS_ENABLED.
 def _rating_ask_events(client, **extra):
     client.post("/api/sources", json={"title": "Q", "text": "Text."})
     res = client.post("/api/ask", json={"question": "Frage?", "is_first_message": True, **extra})
@@ -11088,12 +11089,13 @@ def _answer_events(events):
 
 
 def _rating_on(monkeypatch):
-    monkeypatch.setenv("ANSWER_RATING_ENABLED", "true")
+    monkeypatch.setenv("ANSWER_VARIANTS_ENABLED", "true")
+    monkeypatch.setattr(varianten_rollout, "start", lambda *a, **kw: None)  # keine echten B/C-Läufe
     monkeypatch.setattr(main_module, "IS_DEV_ENVIRONMENT", False)
 
 
 def test_rating_off_answer_event_has_no_log_id_and_entry_no_variant(client, monkeypatch):
-    monkeypatch.delenv("ANSWER_RATING_ENABLED", raising=False)
+    monkeypatch.delenv("ANSWER_VARIANTS_ENABLED", raising=False)
     monkeypatch.setattr(main_module, "IS_DEV_ENVIRONMENT", False)
 
     answers = _answer_events(_rating_ask_events(client))
@@ -11104,7 +11106,7 @@ def test_rating_off_answer_event_has_no_log_id_and_entry_no_variant(client, monk
 
 
 def test_rating_endpoint_is_404_when_off(client, monkeypatch):
-    monkeypatch.delenv("ANSWER_RATING_ENABLED", raising=False)
+    monkeypatch.delenv("ANSWER_VARIANTS_ENABLED", raising=False)
 
     res = client.post("/api/answer-rating", json={"log_id": "a" * 32, "rating": 3})
 
@@ -11130,7 +11132,8 @@ def test_rating_variant_is_never_taken_from_request(client, monkeypatch):
 
 
 def test_rating_on_in_dev_gives_throwaway_hex_id_and_logs_nothing(client, monkeypatch):
-    monkeypatch.setenv("ANSWER_RATING_ENABLED", "true")  # client-Fixture: IS_DEV_ENVIRONMENT True
+    monkeypatch.setenv("ANSWER_VARIANTS_ENABLED", "true")  # client-Fixture: IS_DEV_ENVIRONMENT True
+    monkeypatch.setattr(varianten_rollout, "start", lambda *a, **kw: None)
 
     answers = _answer_events(_rating_ask_events(client))
 
@@ -11228,15 +11231,15 @@ def test_handoff_rejects_invalid_log_id_and_rating(client):
 def test_answer_rating_endpoint_exempt_from_early_access(anon_client, monkeypatch):
     # Wie /api/answer-feedback: ohne Ausnahme bekäme der POST die Gate-Seite (200).
     monkeypatch.setenv("EARLY_ACCESS_PASSWORD", "geheim123")
-    monkeypatch.delenv("ANSWER_RATING_ENABLED", raising=False)
+    monkeypatch.delenv("ANSWER_VARIANTS_ENABLED", raising=False)
     assert anon_client.post("/api/answer-rating", json={"log_id": "a" * 32, "rating": 3}).status_code == 404
 
-    monkeypatch.setenv("ANSWER_RATING_ENABLED", "true")
+    monkeypatch.setenv("ANSWER_VARIANTS_ENABLED", "true")
     assert anon_client.post("/api/answer-rating", json={"log_id": "a" * 32, "rating": 9}).status_code == 422
 
 
 # Idee 918e687b: Der Datenschutz-Text zur Antwort-Bewertung erscheint nur bei
-# ANSWER_RATING_ENABLED=true; der Server entfernt den inaktiven Text.
+# ANSWER_VARIANTS_ENABLED=true; der Server entfernt den inaktiven Text.
 @pytest.mark.parametrize(
     "page, rating_text, thumbs_text",
     [
@@ -11245,14 +11248,14 @@ def test_answer_rating_endpoint_exempt_from_early_access(anon_client, monkeypatc
     ],
 )
 def test_privacy_page_rating_text_only_when_flag_set(anon_client, monkeypatch, page, rating_text, thumbs_text):
-    monkeypatch.delenv("ANSWER_RATING_ENABLED", raising=False)
+    monkeypatch.delenv("ANSWER_VARIANTS_ENABLED", raising=False)
     off = anon_client.get(page)
     assert off.status_code == 200
     assert rating_text not in off.text
     assert thumbs_text in off.text
     assert "answer-rating:" not in off.text
 
-    monkeypatch.setenv("ANSWER_RATING_ENABLED", "true")
+    monkeypatch.setenv("ANSWER_VARIANTS_ENABLED", "true")
     on = anon_client.get(page)
     assert on.status_code == 200
     assert rating_text in on.text
