@@ -59,7 +59,8 @@ Assistent das offen, statt zu spekulieren.
   Original-Quelle und hebt die exakte Textpassage hervor, bei
   Video/Audio-Quellen inklusive Zeitstempel.
 - Bewertung 1–5 je Antwort (Idee 918e687b), hinter dem Schalter
-  `ANSWER_RATING_ENABLED` (Standard aus; aus = Daumen wie bisher). Die
+  `ANSWER_VARIANTS_ENABLED` (seit v0.106.1 der eine Experiment-Schalter, Standard
+  aus; aus = Daumen wie bisher). Die
   Antwort bekommt eine Variante „A“ je Frage; das Fragen-Log zeigt die Marke
   „n/5 · A“. Die Datenschutzerklärung DE/EN zieht mit demselben Schalter
   mit: Der Server liefert den Absatz zur Bewertung nur bei an aus

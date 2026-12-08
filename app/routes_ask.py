@@ -69,7 +69,8 @@ ANSWER_VARIANT = "A"
 
 
 def answer_rating_enabled() -> bool:
-    return os.environ.get("ANSWER_RATING_ENABLED", "") == "true"
+    # Idee bcf23cb8: ein Schalter fürs ganze Experiment (vorher ANSWER_RATING_ENABLED).
+    return main.answer_variants_enabled()
 
 
 def _ask_event_stream(

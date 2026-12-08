@@ -566,7 +566,7 @@ def get_embed_page():
 
 
 # Idee 918e687b: Der Datenschutz-Text zur Antwort-Bewertung gilt nur, wenn
-# die Bewertung per ANSWER_RATING_ENABLED eingeschaltet ist. Die Seiten
+# das Experiment per ANSWER_VARIANTS_ENABLED eingeschaltet ist (Idee bcf23cb8). Die Seiten
 # markieren beide Fassungen mit <!-- answer-rating:on/off -->; der Server
 # liefert nur die aktive aus (ohne JavaScript, auch für Crawler gleich).
 def _privacy_page(filename: str) -> HTMLResponse:
@@ -574,7 +574,7 @@ def _privacy_page(filename: str) -> HTMLResponse:
     # Idee bcf23cb8: der Absatz zu den Hintergrund-Varianten hängt an ANSWER_VARIANTS_ENABLED
     # (Marker answer-variants:on), unabhängig von der Bewertung.
     for name, enabled in (
-        ("answer-rating", os.environ.get("ANSWER_RATING_ENABLED", "") == "true"),
+        ("answer-rating", answer_variants_enabled()),
         ("answer-variants", answer_variants_enabled()),
     ):
         drop, keep = ("off", "on") if enabled else ("on", "off")

@@ -312,7 +312,7 @@ class ConversationTurnIn(BaseModel):
     question: str
     answer: str
     sources: list[ChunkRef] = []
-    # Idee 918e687b: Bewertung 1-5 (nur bei ANSWER_RATING_ENABLED); sonst None.
+    # Idee 918e687b: Bewertung 1-5 (nur bei ANSWER_VARIANTS_ENABLED); sonst None.
     log_id: str | None = Field(None, pattern="^[0-9a-f]{32}$")
     rating: Literal[1, 2, 3, 4, 5] | None = None
 
