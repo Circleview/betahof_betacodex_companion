@@ -167,7 +167,8 @@ def stream(served: str, a: dict):
     except BaseException:
         slots.release()
         raise
-    deadline = time.monotonic() + rv.DEADLINE_BC + RESERVE_SECONDS
+    t_start = time.monotonic()
+    deadline = t_start + rv.DEADLINE_BC + RESERVE_SECONDS
     try:
         while True:
             try:
@@ -191,6 +192,9 @@ def stream(served: str, a: dict):
                 if not sent and len(visible) < VARIANT_STREAM_MIN_LEN:
                     continue
                 if visible.startswith(sent) and len(visible) > len(sent):
+                    if not sent:  # Messpunkt: Wartezeit bis zum ersten delta (Modell oder Brücke?)
+                        logger.info("Variante %s: erstes delta nach %.1f s, %d Zeichen", key,
+                                    time.monotonic() - t_start, len(visible))
                     yield _line({"type": "delta", "text": visible[len(sent):]})
                     sent = visible
         with lock:

@@ -617,3 +617,14 @@ def test_without_log_id_the_served_letter_is_a(env):
     serve(env, "b", [("text", LONG)])
     events, _ = post(env)
     assert env.client.calls == [] and [e["answer"] for e in events if e["type"] == "answer"] == [A_TEXT]
+
+
+@pytest.mark.parametrize("letter", ["b", "c"])
+def test_sources_event_and_done_agree_in_length_order_and_ids_for_the_client_history(env, letter):
+    # question.js hängt done-Daten per Position an die Quellen des sources-Events (Idee 6293338a).
+    serve(env, letter, [("search",), ("text", LONG + f" Siehe [Der Artikel]({REAL}) [1].")])
+    events, _ = post(env)
+    early = next(e["sources"] for e in events if e["type"] == "sources")
+    done = next(e["sources"] for e in events if e["type"] == "done")
+    assert [s["chunk_id"] for s in early] == [s["chunk_id"] for s in done]
+    assert all(s["url"] == d["url"] for s, d in zip(early, done))
