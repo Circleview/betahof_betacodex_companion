@@ -67,3 +67,9 @@ export function variantRows(entry) {
       costEur: meta[key] && meta[key].cost_eur != null ? meta[key].cost_eur : null,
     }));
 }
+
+// Aufklappbar, wenn es eine Antwort gibt oder nur Varianten-Meta (z. B. Chat-Antwort fehlt).
+export const hasDetails = (entry) => Boolean(entry.has_answer || Object.keys(entry.variant_meta || {}).length);
+
+// Solange B oder C läuft oder wartet, wird die Antwort nicht zwischengespeichert.
+export const rowsSettled = (rows) => rows.every((r) => r.status !== 'running' && r.status !== 'waiting');

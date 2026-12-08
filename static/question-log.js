@@ -1,6 +1,6 @@
 import { initI18n, t, getLang } from '/i18n.js';
 import { initAuth } from '/auth.js';
-import { buildBlocks, pageBlocks, shortId, variantRows } from '/question-log-blocks.js?v=bcf23cb8';
+import { buildBlocks, hasDetails, pageBlocks, rowsSettled, shortId, variantRows } from '/question-log-blocks.js?v=bcf23cb8b';
 
 // Backlog #97, erweitert 2026-09-01: zeigt GET /api/question-log
 // chronologisch (neueste zuerst), nach Kalendertag gruppiert - gleiches
@@ -239,8 +239,9 @@ async function loadAnswer(entry, answerEl, variantsEl) {
     const res = await fetch(`/api/question-log/${entry.id}`, { headers: { 'X-Lang': getLang() } });
     if (!res.ok) throw new Error();
     const full = await res.json();
-    answerCache.set(entry.id, { answer: full.answer || '', rows: variantRows(full) });
-    show(answerCache.get(entry.id));
+    const loaded = { answer: full.answer || '', rows: variantRows(full) };
+    if (rowsSettled(loaded.rows)) answerCache.set(entry.id, loaded);
+    show(loaded);
   } catch (err) {
     answerEl.textContent = t('questionLog.loadFailed');
   }
@@ -314,7 +315,7 @@ function buildEntryElement(entry, k, n, blockStart) {
 
   appendQuestionText(li, entry);
 
-  if (entry.has_answer) {
+  if (hasDetails(entry)) {
     // Nutzerwunsch (2026-09-01): die volle Antwort steht standardmäßig
     // eingeklappt, damit das Log auf einen Blick überschaubar bleibt (nur
     // Frage + Badges) - ein Klick auf "Antwort anzeigen" öffnet sie, um die

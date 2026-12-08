@@ -388,7 +388,7 @@ Andere MCP-Clients brauchen die Adresse `https://companion.betahof.com/mcp`
   Navigation greift jetzt schon unter 960 px.
 - Antwort-Varianten im Hintergrund (Idee bcf23cb8, gleicher Schalter
   `ANSWER_VARIANTS_ENABLED`): Zu jeder geloggten Frage (erste und Folgefragen)
-  erzeugt ein Hintergrundlauf nach der Chat-Antwort (A) auch B (Sonnet 5.5 mit
+  erzeugt ein Hintergrundlauf nach der gespeicherten Chat-Antwort (A) auch B (Sonnet 5.5 mit
   Skill) und C (Opus 5.5 frei, mit Themencheck) und legt sie im Fragen-Log ab
   (`variants`, `variant_meta` mit Status, Modell, Kosten). B und C bekommen die
   letzten 3 Gesprächsrunden, keine Bildsuche, keine E-Mail im Verbrauch.
@@ -407,6 +407,14 @@ Andere MCP-Clients brauchen die Adresse `https://companion.betahof.com/mcp`
   der Anfrage kann B/C-Texte färben (durch die Begrenzung auf 3 Runden
   gemindert). Fragen-Log und Verbrauchsprotokoll sind jetzt auch über
   mehrere Prozesse hinweg gesperrt (`flock` auf `*.lock` neben der Datei).
+  Betrieb: Der Rollout startet erst nach der gespeicherten Chat-Antwort (bei
+  einem Fehler davor läuft nichts) und braucht je Frage höchstens 4
+  Schreibvorgänge am Fragen-Log. B zeigt „wartet“, bis sein Ergebnis steht.
+  Beim Deploy wartet der Stop der alten Farbe bis zu etwa 6 Minuten auf
+  laufende B/C-Läufe; wartende Fragen stehen danach als „abgebrochen“ im Log.
+  Bekanntes Risiko: Gäste können das Tagesbudget mit vielen Fragen leeren
+  (Ratenlimit des Chats, 10 je 60 s je IP); dann stehen B/C bis zum nächsten
+  UTC-Tag auf „übersprungen (Kosten)“.
 - Öffentliche Quellenliste im Repo: [`docs/sources/QUELLEN.md`](docs/sources/QUELLEN.md)
   (DE), [`SOURCES.md`](docs/sources/SOURCES.md) (EN) und maschinenlesbar
   [`sources.json`](docs/sources/sources.json) (beide Sprachen, mit
