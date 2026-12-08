@@ -25,6 +25,7 @@ import {
   scrollQuestionIntoView,
   rescrollAfterKeyboard,
   buildTypingIndicator,
+  bindChatState,
 } from '/question-sources.js';
 
 // Spam-/Bot-Schutz für die Frage-Eingabe (Cloudflare Turnstile) - die
@@ -426,6 +427,10 @@ function saveConversationId() {
 }
 
 export let conversationId = loadConversationId();
+bindChatState({
+  conversationHistory, conversationCitedSources, saveConversationHistory, renderSidebarSources, refreshImageStrip,
+  questionInput, questionForm, getConversationId: () => conversationId,
+});
 saveConversationId();
 // Wurde in dieser Seitenansicht schon eine Frage dieser Konversation gesendet?
 // (Nach Reload mit Verlauf entscheidet conversationHistory.)

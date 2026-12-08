@@ -3,16 +3,25 @@ import { renderMarkdown } from '/markdown.js';
 import { hasRole } from '/auth.js';
 import { displayTitle, citationHref, citationLinkLabel, isHiddenForLang, translatedBadge } from '/source-lang.js';
 import { createConversationHandoffToken } from '/conversation-handoff.js';
-import {
-  conversationHistory,
-  conversationId,
-  conversationCitedSources,
-  saveConversationHistory,
-  renderSidebarSources,
-  refreshImageStrip,
-  questionInput,
-  questionForm,
-} from '/question.js';
+
+// Idee 9f755652: kein Import von /question.js mehr (er verdrahtet beim Laden die ganze Chat-Seite und
+// bräche z. B. auf dem KI-Varianten-Test). Stattdessen übergibt question.js seinen Zustand per
+// bindChatState; ohne Chat laufen die Funktionen hier mit leeren Vorgaben.
+let conversationHistory = [];
+let conversationCitedSources = new Map();
+let saveConversationHistory = () => {};
+let renderSidebarSources = () => {};
+let refreshImageStrip = () => {};
+let questionInput = null;
+let questionForm = null;
+let getConversationId = () => null;
+
+export function bindChatState(state) {
+  ({
+    conversationHistory, conversationCitedSources, saveConversationHistory, renderSidebarSources,
+    refreshImageStrip, questionInput, questionForm, getConversationId,
+  } = state);
+}
 
 // Idee 313ad93d: Quellen-/Zitat-Darstellung aus question.js ausgelagert
 // (Verhalten unverändert). Die Zyklus-Importe aus /question.js werden nur in
@@ -87,7 +96,7 @@ function hasPflegerRole() {
 // "Konversation"-Link im gemeinsamen Header lädt sie dann im selben Tab.
 function attachConversationHandoff(anchor) {
   if (conversationHistory.length === 0) return;
-  createConversationHandoffToken(conversationHistory, conversationId).then((token) => {
+  createConversationHandoffToken(conversationHistory, getConversationId()).then((token) => {
     if (!token) return;
     const url = new URL(anchor.href, window.location.origin);
     url.searchParams.set('handoff', token);
