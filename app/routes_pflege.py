@@ -11,6 +11,7 @@ from app import (
     i18n,
     monitoring,
     question_log,
+    ratelimit,
     source_images,
     source_suggestions,
     summarization,
@@ -758,6 +759,13 @@ def _review_enabled(lang: str) -> None:
         raise HTTPException(409, i18n.get_message("answer_review_disabled", lang))
 
 
+# Idee 621f83fa: next und skip zählen gemeinsam je Konto (60/Minute) - bremst
+# automatisiertes Durchblättern, normale Arbeit liegt weit darunter.
+def _review_rate_limit(user: str, lang: str) -> None:
+    if ratelimit.is_rate_limited(f"answer-review:{user}", max_requests=60, window_seconds=60):
+        raise HTTPException(429, i18n.get_message("rate_limited", lang))
+
+
 def _review_raise(result: str, lang: str) -> None:
     if result != "ok":
         status, key = _REVIEW_ERRORS[result]
@@ -765,15 +773,16 @@ def _review_raise(result: str, lang: str) -> None:
 
 
 @router.get("/api/answer-review/status")
-def answer_review_status(_user: str = Depends(main.require_role(users.SYSTEM_ADMIN))):
+def answer_review_status(_user: str = Depends(main.require_role(users.ANTWORT_PRUEFER))):
     return {"enabled": main.answer_variants_enabled()}
 
 
 @router.post("/api/answer-review/next")
 def answer_review_next(
-    x_lang: str = Header(default=i18n.DEFAULT_LANG), user: str = Depends(main.require_role(users.SYSTEM_ADMIN))
+    x_lang: str = Header(default=i18n.DEFAULT_LANG), user: str = Depends(main.require_role(users.ANTWORT_PRUEFER))
 ):
     _review_enabled(x_lang)
+    _review_rate_limit(user, x_lang)
     result = question_log.next_for_review(user)
     if result == "unavailable":
         _review_raise(result, x_lang)
@@ -785,7 +794,7 @@ def answer_review_save(
     entry_id: str,
     payload: AnswerReviewIn,
     x_lang: str = Header(default=i18n.DEFAULT_LANG),
-    user: str = Depends(main.require_role(users.SYSTEM_ADMIN)),
+    user: str = Depends(main.require_role(users.ANTWORT_PRUEFER)),
 ):
     _review_enabled(x_lang)
     bad = set(payload.bad)
@@ -803,8 +812,9 @@ def answer_review_save(
 def answer_review_skip(
     entry_id: str,
     x_lang: str = Header(default=i18n.DEFAULT_LANG),
-    user: str = Depends(main.require_role(users.SYSTEM_ADMIN)),
+    user: str = Depends(main.require_role(users.ANTWORT_PRUEFER)),
 ):
     _review_enabled(x_lang)
+    _review_rate_limit(user, x_lang)
     _review_raise(question_log.skip_review(entry_id, user), x_lang)
     return {"ok": True}

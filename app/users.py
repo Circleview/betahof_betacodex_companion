@@ -12,10 +12,12 @@ SYSTEM_ADMIN = "system_admin"
 # 2026-09-24: Zugriff auf den Kreativ-Modus per MCP (app/mcp_keys.py) -
 # an dieser Rolle hängen die persönlichen MCP-Schlüssel.
 MCP_NUTZER = "mcp_nutzer"
+# 2026-12-08 (Idee 621f83fa): darf Antworten blind bewerten (/api/answer-review*);
+# nur System-Admins vergeben sie (ADMIN_ROLES), die Fragen der Rolle werden nicht geloggt.
 ANTWORT_PRUEFER = "antwort_pruefer"
 ALL_ROLES = [QUELLEN_PFLEGER, MCP_NUTZER, ANTWORT_PRUEFER, USER_ADMIN, SYSTEM_ADMIN]
 # Rollen, die nur System-Admins vergeben oder entziehen dürfen.
-ADMIN_ROLES = (USER_ADMIN, SYSTEM_ADMIN)
+ADMIN_ROLES = (ANTWORT_PRUEFER, USER_ADMIN, SYSTEM_ADMIN)
 
 
 def _normalize_email(email: str) -> str:

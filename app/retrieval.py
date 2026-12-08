@@ -480,7 +480,7 @@ def _diversify(order, reserve, metadatas, documents, score, max_per_source, exem
 # ausgeschlossen (ihre eigene Nutzung bleibt ein sinnvolles Signal).
 def _should_log_question_event(request: Request) -> bool:
     return not main.IS_DEV_ENVIRONMENT and not users.has_role(
-        main._get_current_user_email(request), users.SYSTEM_ADMIN
+        main._get_current_user_email(request), users.ANTWORT_PRUEFER
     )
 
 

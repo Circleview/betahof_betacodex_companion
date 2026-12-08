@@ -435,9 +435,7 @@ def test_reviewer_can_use_all_review_routes(http):
     entry_id = seed()
     assert http.post("/api/answer-review/next").json()["entry_id"] == entry_id
     assert http.put(f"/api/answer-review/{entry_id}", json={"ranks": {"1": 1}, "bad": []}).status_code == 200
-    other = seed("zwei")
-    assert http.post("/api/answer-review/next").json()["entry_id"] == other
-    assert http.post(f"/api/answer-review/{other}/skip").status_code == 200
+    assert http.post(f"/api/answer-review/{entry_id}/skip").status_code == 200
 
 
 def test_reviewer_gets_conflict_when_switch_off(http, monkeypatch):

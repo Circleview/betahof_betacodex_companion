@@ -114,7 +114,7 @@ def _run_creative(key: dict, instruction: str, document: str, lang: str, web_sea
         elif event["type"] == "error":
             raise ToolError(event["message"])
 
-    if not main.IS_DEV_ENVIRONMENT and not users.has_role(key["email"], users.SYSTEM_ADMIN):
+    if not main.IS_DEV_ENVIRONMENT and not users.has_role(key["email"], users.ANTWORT_PRUEFER):
         question_log.log_mcp(instruction, result_document)
     return _format_result(result_document, sources, lang)
 
@@ -197,7 +197,7 @@ def _run_ask(key: dict, question: str, lang: str) -> str:
         elif event["type"] == "error":
             raise ToolError(event["message"])
 
-    if not main.IS_DEV_ENVIRONMENT and not users.has_role(key["email"], users.SYSTEM_ADMIN):
+    if not main.IS_DEV_ENVIRONMENT and not users.has_role(key["email"], users.ANTWORT_PRUEFER):
         question_log.log_mcp(question, answer)
     return _format_answer(answer, sources, lang)
 
