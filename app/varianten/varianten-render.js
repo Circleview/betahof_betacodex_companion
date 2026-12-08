@@ -58,6 +58,7 @@ export function answerHtml(text, renderMarkdown) {
 }
 
 export function formatCost(eur, incomplete, lang) {
+  if (eur == null) return lang === 'en' ? 'unknown' : 'unbekannt'; // Idee c17c5b0f: unbekannt ist nicht 0
   const text = new Intl.NumberFormat(lang === 'en' ? 'en-GB' : 'de-DE', {
     minimumFractionDigits: 4,
     maximumFractionDigits: 4,
