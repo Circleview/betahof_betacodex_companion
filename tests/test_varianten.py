@@ -114,7 +114,7 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setattr(routes_varianten, "TONALITAET_FILE", skills / "t.md")
     (skills / "c.md").write_text("SKILL-C-DE", encoding="utf-8")
     (skills / "c.en.md").write_text("SKILL-C-EN", encoding="utf-8")
-    monkeypatch.setattr(routes_varianten, "SKILL_C_FILE", {"de": skills / "c.md", "en": skills / "c.en.md"}, raising=False)
+    monkeypatch.setattr(routes_varianten, "SKILL_C_FILE", {"de": skills / "c.md", "en": skills / "c.en.md"})
 
     ctx = {"calls": [], "boom": None}
 
