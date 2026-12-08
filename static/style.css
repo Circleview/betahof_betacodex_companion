@@ -459,7 +459,7 @@ header h1 {
   color: var(--color-bg);
 }
 
-/* Idee dce2e57f: "Mehr"-Menü (seit Idee 6c29251b bis 1019 px). Dort wandern Erkunden,
+/* Idee dce2e57f: "Mehr"-Menü (Idee a31f86f0: sobald die Leiste nicht passt). Dann wandern Erkunden,
    Fragen-Log, Änderungslog und Testbereich aus der Leiste in ein Dropdown
    (ersetzt die frühere Regel, die Fragen-Log/Änderungslog dort ausblendete).
    !important nötig, da updateNavVisibility() .hidden entfernt. */
@@ -489,37 +489,34 @@ header h1 {
   text-decoration: none;
 }
 
-/* Idee 9d6a8257: 1019 px (vorher 959) - mit neun Admin-Symbolen passt der
-   Header erst ab 990 px in eine Zeile (Messung 2026-12-08); darunter sprang er beim Scrollen
-   zwischen ein und zwei Zeilen (kompakter Header ohne Markenname) und
-   flackerte. Gemessen per Playwright 2026-12-08. */
-@media (max-width: 1019px) {
-  .nav-more-item {
-    display: none !important;
-  }
+/* Idee a31f86f0: Das Mehr-Menü greift, sobald die Leiste nicht in eine Zeile
+   passt. header.js misst das (syncNavCollapse) und setzt dann die Klasse
+   site-header--nav-collapsed; keine feste Breite mehr. */
+#site-header.site-header--nav-collapsed .nav-more-item {
+  display: none !important;
+}
 
-  .nav-more:not([hidden]) {
-    display: inline-flex;
-  }
+#site-header.site-header--nav-collapsed .nav-more:not([hidden]) {
+  display: inline-flex;
+}
 
-  /* Überschreibt die mobile .popover-Regel (position: static): das Menü
-     schwebt rechtsbündig am Kopfzeilenrand (#site-header ist sticky, also
-     Bezugsrahmen) und bleibt so bei 320 px im Bild. */
-  .nav-more-menu[hidden] {
-    display: none;
-  }
+/* Überschreibt die mobile .popover-Regel (position: static): das Menü
+   schwebt rechtsbündig am Kopfzeilenrand (#site-header ist sticky, also
+   Bezugsrahmen) und bleibt so bei 320 px im Bild. */
+#site-header.site-header--nav-collapsed .nav-more-menu[hidden] {
+  display: none;
+}
 
-  .nav-more .nav-more-menu {
-    position: absolute;
-    top: calc(100% + 10px);
-    right: 1rem;
-    left: auto;
-    transform: none;
-    margin-top: 0;
-    width: min(260px, calc(100vw - 3rem));
-    padding: 0.5rem 1rem;
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
-  }
+.nav-more .nav-more-menu {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 1rem;
+  left: auto;
+  transform: none;
+  margin-top: 0;
+  width: min(260px, calc(100vw - 3rem));
+  padding: 0.5rem 1rem;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
 }
 
 .header-actions {
