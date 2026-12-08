@@ -1,12 +1,14 @@
 # Idee 313ad93d: aus app/main.py ausgelagert (Verhalten unverändert).
 
+import csv
+import io
 import logging
 import re
 from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Header, Request
 from fastapi.responses import FileResponse, Response
 from urllib.parse import quote
-from app import i18n, llm, mcp_keys, usage, users
+from app import i18n, llm, mcp_keys, question_log, usage, users
 from app.models import DevVergleichIn, McpKeyCreateIn, McpKeyCreatedOut, McpKeyLimitsIn, McpKeyOut
 
 from app import main
@@ -22,7 +24,7 @@ _MONTH_RE = re.compile(r"^\d{4}-\d{2}$")
 def _usage_month(month: str | None, x_lang: str) -> str:
     if month is None:
         return datetime.now(timezone.utc).strftime("%Y-%m")
-    if not _MONTH_RE.match(month):
+    if not _MONTH_RE.fullmatch(month):  # fullmatch: "$" ließe einen Zeilenumbruch am Ende zu
         raise HTTPException(400, i18n.get_message("mcp_limits_invalid", x_lang))
     return month
 
@@ -119,6 +121,42 @@ def costs_csv(
 ):
     month = _usage_month(month, x_lang)
     return _csv_response(usage.export_csv(month), f"betacodex-kosten-{month}.csv")
+
+
+# Idee c17c5b0f: Kosten x blinde Bewertung je Antwort-Variante (Fragen-Log, anonym).
+# Pro Frage nur gerundete Werte (A wird mit E-Mail gebucht: exakte Tokens je Frage
+# könnten Fragen einer Person zuordnen); Token-Durchschnitte nur je Monat.
+@router.get("/api/costs/variants")
+def costs_variants(
+    month: str | None = None,
+    _user: str = Depends(main.require_role(users.SYSTEM_ADMIN)),
+    x_lang: str = Header(default=i18n.DEFAULT_LANG),
+):
+    return question_log.variant_cost_stats(_usage_month(month, x_lang))
+
+
+def _cell(value, digits: int) -> str:
+    return "" if value is None else f"{round(value, digits):g}"
+
+
+@router.get("/api/costs/variants.csv")
+def costs_variants_csv(
+    month: str | None = None,
+    _user: str = Depends(main.require_role(users.SYSTEM_ADMIN)),
+    x_lang: str = Header(default=i18n.DEFAULT_LANG),
+):
+    month = _usage_month(month, x_lang)
+    out = io.StringIO()
+    writer = csv.writer(out)
+    writer.writerow(["date", "variant", "model", "status", "cost_eur", "seconds", "avg_rank", "bad_count"])
+    for r in question_log.variant_rows(month):
+        meta, ranks = r["meta"], r["ranks"]
+        writer.writerow([
+            r["date"], r["variant"], meta.get("model", ""), meta.get("status", ""),
+            _cell(meta.get("cost_eur"), 3), _cell(meta.get("seconds"), 0),
+            _cell(sum(ranks) / len(ranks) if ranks else None, 2), r["bad"],
+        ])
+    return _csv_response(out.getvalue(), f"betacodex-antwort-varianten-{month}.csv")
 
 
 HISTORY_MONTHS = 12

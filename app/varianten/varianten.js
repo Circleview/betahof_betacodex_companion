@@ -4,7 +4,7 @@ import { initI18n, t, getLang } from '/i18n.js';
 import { initAuth } from '/auth.js';
 import { renderMarkdown } from '/markdown.js';
 import { createAutosize } from '/autosize-input.js';
-import { answerHtml, createRunGuard, formatCost, isSubmitShortcut, safeHref, safeImageSrc, splitAtImageMarker } from '/varianten/varianten-render.js';
+import { answerHtml, createRunGuard, formatCost, formatTotalCost, isSubmitShortcut, safeHref, safeImageSrc, splitAtImageMarker } from '/varianten/varianten-render.js';
 
 await initI18n();
 await initAuth();
@@ -211,9 +211,9 @@ function render() {
   resultEl.hidden = false;
   titleEl.textContent = state.title || state.question.slice(0, 60);
   questionTextEl.textContent = `${t('varianten.questionPrefix')} ${state.question}`;
-  const total = VARIANTS.reduce((sum, v) => sum + (state.cols[v].data?.cost_eur || 0), 0);
+  const costs = VARIANTS.map((v) => state.cols[v].data).filter(Boolean).map((d) => d.cost_eur ?? null);
   const anyIncomplete = VARIANTS.some((v) => state.cols[v].data?.incomplete);
-  totalEl.textContent = t('varianten.total', { cost: formatCost(total, anyIncomplete, getLang()) });
+  totalEl.textContent = t('varianten.total', { cost: formatTotalCost(costs, anyIncomplete, getLang()) });
   columnsEl.replaceChildren(...VARIANTS.map(columnNode));
 }
 

@@ -513,3 +513,78 @@ def skip_review(entry_id: str, email: str, now: datetime | None = None) -> str:
             "updated_at": now.isoformat(),
         }
         return "ok" if _try_save(entries) else "unavailable"
+
+
+# --- Kosten x blinde Bewertung (Idee c17c5b0f) ---
+
+def variant_rows(month: str) -> list[dict]:
+    """Eine Zeile je Frage und Variante mit variant_meta im Monat (UTC): Datum,
+    Variante, meta und die Ränge der vollständigen Bewertungen (Mülleimer = 3).
+    Einträge ohne variant_meta (Altdaten) fehlen. Liest nur das Fragen-Log,
+    nie das Verbrauchsprotokoll (Testkanäle varianten_* bleiben draußen)."""
+    from app.varianten_rollout import with_effective_status  # lazy: das Rollout importiert dieses Modul
+
+    rows = []
+    for raw in list_entries():
+        if not str(raw.get("timestamp", "")).startswith(month):
+            continue
+        entry = with_effective_status(raw)
+        reviews = [r for r in (entry.get("reviews") or {}).values() if _complete(r)]
+        for variant, meta in (entry.get("variant_meta") or {}).items():
+            ranks, bad = [], 0
+            for review in reviews:
+                slot = review["order"].index(variant) + 1
+                trash = slot in review["bad"]
+                bad += trash
+                ranks.append(3 if trash else review["ranks"][str(slot)])
+            rows.append({"date": entry["timestamp"][:10], "variant": variant, "meta": meta, "ranks": ranks, "bad": bad})
+    return rows
+
+
+def _mean(values: list) -> float | None:
+    return sum(values) / len(values) if values else None
+
+
+TOKEN_AVG_MIN_N = 5  # Token-Durchschnitte erst ab 5 Fragen je Variante und Monat (Re-Identifizierung)
+
+
+def variant_cost_stats(month: str) -> dict:
+    """Je Variante a/b/c: Kosten (nur Status ok zählt als Frage mit Kosten; jeder andere Status
+    mit bekannten Kosten, z. B. timeout, max_tokens, no_topic, error, aborted, fließt in die Summe und
+    in not_ok_with_cost), Ø Sekunden/Suchen, Ø Tokens erst ab TOKEN_AVG_MIN_N Fragen, Bewertung
+    (Ø Rang, Anteil Rang 1, Mülleimer-Anteil) und Kosten je Sieg (Summe der Kosten je Bewertung /
+    Anzahl Siege; nur ok-Läufe; None bei 0 Siegen). Exakte Tokens je Frage verlässt dieses Modul nie."""
+    rows = variant_rows(month)
+    out = {}
+    for variant in "abc":
+        mine = [r for r in rows if r["variant"] == variant]
+        ok = [r["meta"] for r in mine if r["meta"].get("status") == "ok"]
+        known = [x for x in ok if x.get("cost_eur") is not None]
+        not_ok = [r["meta"] for r in mine if r["meta"].get("status") != "ok" and r["meta"].get("cost_eur") is not None]
+
+        def avg(field):
+            return _mean([x[field] for x in known if x.get(field) is not None])
+
+        ranks = [rank for r in mine for rank in r["ranks"]]
+        wins = sum(rank == 1 for rank in ranks)
+        costed = [r for r in mine if r["meta"].get("status") == "ok" and r["meta"].get("cost_eur") is not None]
+        per_win_cost = sum(r["meta"]["cost_eur"] * len(r["ranks"]) for r in costed)
+        per_win_wins = sum(rank == 1 for r in costed for rank in r["ranks"])
+        enough = len(known) >= TOKEN_AVG_MIN_N
+        out[variant] = {
+            "n_cost": len(known),
+            "unknown": len(ok) - len(known),
+            "incomplete": sum(bool(x.get("incomplete")) for x in ok),
+            "not_ok_with_cost": len(not_ok),
+            "cost_eur_sum": sum(x["cost_eur"] for x in known + not_ok),
+            "avg_eur": avg("cost_eur"),
+            "avg_input_tokens": avg("input_tokens") if enough else None,
+            "avg_output_tokens": avg("output_tokens") if enough else None,
+            "avg_searches": avg("web_search_requests"), "avg_seconds": avg("seconds"),
+            "n_reviews": len(ranks),
+            "avg_rank": _mean(ranks),
+            "win_share": wins / len(ranks) if ranks else None,
+            "bad_share": sum(r["bad"] for r in mine) / len(ranks) if ranks else None,
+            "cost_per_win_eur": per_win_cost / per_win_wins if per_win_wins else None,
+        }
+    return {"month": month, "variants": out}

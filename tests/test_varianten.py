@@ -648,3 +648,50 @@ def test_rollout_mode_makes_no_image_search(env):
     env.claude.next_stream = FakeStream(_msg("Antwort."))
     routes_varianten._run_c("Frage", "de", None, offen=False, web_pics=False)
     assert called == []
+
+
+# --- Idee c17c5b0f: Kosten je Variante vollständig und nie falsch 0 ---
+
+def test_cost_fields_carry_cache_tokens_and_fx(env):
+    env.claude.next_stream = FakeStream(_msg("Text"))
+    body = post(env, "b").json()
+    assert body["usage"] == {
+        "input_tokens": 2000, "output_tokens": 1000, "web_search_requests": 1,
+        "cache_creation_input_tokens": 0, "cache_read_input_tokens": 0,
+    }
+    assert body["usd_to_eur"] > 0 and "fx_date" in body
+
+
+def test_unknown_model_keeps_answer_ok_and_cost_is_none_not_zero(env, monkeypatch):
+    monkeypatch.setattr(routes_varianten, "MODEL_B", "modell-ohne-preis")
+    env.claude.next_stream = FakeStream(_msg("Text"))
+    body = post(env, "b").json()
+    assert body["status"] == "ok" and body["answer"]
+    assert body["cost_usd"] is None and body["cost_eur"] is None
+
+
+@pytest.mark.parametrize("raises", [RuntimeError("Netz weg"), anthropic.APITimeoutError(request=SimpleNamespace())])
+def test_failure_result_carries_the_cost_already_incurred(env, raises):
+    env.claude.next_stream = FakeStream(_msg("Teil"), raises=raises)
+    body = post(env, "c").json()
+    assert body["status"] in ("error", "timeout")
+    assert body["cost_usd"] > 0 and body["cost_eur"] > 0 and body["incomplete"] is True
+
+
+def test_failure_without_any_usage_has_unknown_cost_not_zero(env):
+    env.claude.next_stream = RuntimeError("sofort kaputt")
+    body = post(env, "c").json()
+    assert body["status"] == "error" and body["cost_usd"] is None and body["cost_eur"] is None
+
+
+@pytest.mark.parametrize("variant", ["b", "c"])
+def test_error_after_the_booked_call_still_carries_its_cost(env, variant):
+    def boom(urls, **kw):
+        raise RuntimeError("Bildsuche kaputt")
+
+    env.monkeypatch.setattr(web_images, "og_images", boom)
+    env.claude.next_stream = FakeStream(_msg("Text"))
+    body = post(env, variant).json()
+    assert body["status"] == "error"
+    assert body["cost_usd"] > 0 and body["cost_eur"] > 0
+    assert usage.list_entries()[-1]["channel"] == f"varianten_{variant}"

@@ -6888,3 +6888,23 @@ details a {
 .review-question:empty {
   display: none;
 }
+
+/* Idee c17c5b0f: Tabelle "Antwort-Varianten" (13 Spalten) scrollt auf schmalen Bildschirmen seitlich. */
+#costs-variants-table {
+  overflow-x: auto;
+}
+#costs-variants-table .mcp-summary-table th,
+#costs-variants-table .mcp-summary-table td {
+  white-space: nowrap;
+}
+#costs-variants-table .mcp-summary-table th:nth-child(3) {
+  white-space: normal;
+  min-width: 14rem;
+}
+#costs-variants-table .mcp-summary-table {
+  font-variant-numeric: tabular-nums;
+}
+#costs-variants-table .mcp-summary-table th:nth-child(n + 3),
+#costs-variants-table .mcp-summary-table td:nth-child(n + 3) {
+  text-align: right;
+}
