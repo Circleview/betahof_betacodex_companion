@@ -6922,11 +6922,6 @@ details a {
 
 .eval-disabled {
   margin: 1rem 0;
-  padding: 2rem 1rem;
-  text-align: center;
-  font-weight: 600;
-  color: var(--color-text-muted);
-  background: var(--color-surface);
 }
 
 .eval-notices {
@@ -6937,6 +6932,7 @@ details a {
   font-size: 0.9rem;
 }
 
+.eval-disabled,
 .eval-empty {
   padding: 2rem 1rem;
   text-align: center;

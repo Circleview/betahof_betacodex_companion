@@ -31,9 +31,11 @@ function el(tag, attrs = {}, text) {
   return e;
 }
 
-function setStatus(text) {
-  statusEl.textContent = text || '';
-  statusEl.hidden = !text;
+let statusKey = null; // Schlüssel merken, damit ein Sprachwechsel die Meldung neu übersetzt
+function setStatus(key) {
+  statusKey = key || null;
+  statusEl.textContent = key ? t(key) : '';
+  statusEl.hidden = !key;
 }
 
 // ---- Skalen -------------------------------------------------------------
@@ -44,8 +46,8 @@ const PW = W - M.l - M.r;
 const xUse = (u) => M.l + ((u - 1) / 4) * PW;
 const xRank = (r) => M.l + ((4 - r) / 3) * PW;
 
-function svgRoot(h, label) {
-  const svg = el('svg', { viewBox: `0 0 ${W} ${h}`, role: 'img', 'aria-label': label, class: 'eval-svg' });
+function svgRoot(h, label, role = 'img') {
+  const svg = el('svg', { viewBox: `0 0 ${W} ${h}`, role, 'aria-label': label, class: 'eval-svg' });
   return svg;
 }
 
@@ -83,7 +85,7 @@ function showTip(target, v, b, variant) {
 const hideTip = () => tooltipEl.classList.add('hidden');
 
 function renderBubbles() {
-  const svg = svgRoot(BH, t('evaluation.bubblesAria'));
+  const svg = svgRoot(BH, t('evaluation.bubblesAria'), 'group');
   for (let u = 1; u <= 5; u++) {
     svg.appendChild(el('line', { x1: xUse(u), x2: xUse(u), y1: BM.t, y2: BH - BM.b, class: 'eval-grid' }));
     axisText(svg, xUse(u), BH - BM.b + 20, String(u));
@@ -196,7 +198,7 @@ function renderLegend() {
       if (box.checked) hidden.delete(v); else hidden.add(v);
       renderCharts();
     });
-    const r = variant.n >= MIN_N && variant.r != null ? t('evaluation.rValue', { r: fmt(variant.r) }) : t('evaluation.rNone');
+    const r = variant.r != null ? t('evaluation.rValue', { r: fmt(variant.r) }) : t('evaluation.rNone');
     const text = document.createElement('span');
     text.textContent = t('evaluation.legend', { v: v.toUpperCase(), n: variant.n, r });
     label.append(box, text);
@@ -218,7 +220,6 @@ function render() {
   const notices = $('eval-notices');
   notices.replaceChildren();
   const add = (key) => { const li = document.createElement('li'); li.textContent = t(key); notices.appendChild(li); };
-  if (!data.rating_enabled) add('evaluation.ratingOff');
   add('evaluation.onlyANote');
   const any = hasData(data);
   $('eval-empty').hidden = any;
@@ -228,24 +229,29 @@ function render() {
   renderCharts();
 }
 
-document.addEventListener('i18n:changed', () => { if (data) render(); });
+document.title = t('evaluation.pageTitle');
+document.addEventListener('i18n:changed', () => {
+  document.title = t('evaluation.pageTitle');
+  setStatus(statusKey);
+  if (data) render();
+});
 
-setStatus(t('evaluation.loading'));
+setStatus('evaluation.loading');
 try {
   const res = await fetch('/api/evaluation', { headers: { 'X-Lang': getLang() } });
   if (res.status === 403) {
-    setStatus(t('evaluation.noAccess'));
+    setStatus('evaluation.noAccess');
   } else if (res.status === 409) {
-    setStatus('');
+    setStatus(null);
     $('eval-disabled').hidden = false;
   } else if (!res.ok) {
-    setStatus(t('evaluation.loadFailed'));
+    setStatus('evaluation.loadFailed');
   } else {
     data = await res.json();
-    setStatus('');
+    setStatus(null);
     contentEl.hidden = false;
     render();
   }
 } catch {
-  setStatus(t('evaluation.loadFailed'));
+  setStatus('evaluation.loadFailed');
 }
