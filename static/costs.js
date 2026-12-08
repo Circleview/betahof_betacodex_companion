@@ -237,6 +237,80 @@ async function loadMonth() {
   document.getElementById('costs-summary').replaceChildren(buildSummaryTable(summary, { showAccounts: all }));
   statusEl.classList.add('hidden');
   contentEl.classList.remove('hidden');
+  await loadVariants();
+}
+
+// Idee c17c5b0f: Tabelle "Antwort-Varianten" (nur System-Admins), Daten aus dem Fragen-Log.
+function variantRow(v, s, formatCost, locale) {
+  const num = (x, digits = 1) => (x == null ? '–' : x.toLocaleString(locale, { maximumFractionDigits: digits }));
+  const pct = (x) => (x == null ? '–' : `${Math.round(x * 100)} %`);
+  const lang = getLang();
+  const notes = [
+    s.unknown && t('costs.variants.unknown', { n: s.unknown }),
+    s.incomplete && t('costs.variants.incomplete', { n: s.incomplete }),
+    s.failed_with_cost && t('costs.variants.failed', { n: s.failed_with_cost }),
+  ].filter(Boolean);
+  const questions = notes.length ? `${s.n_cost} (${notes.join(', ')})` : String(s.n_cost);
+  const reviews = s.n_reviews === 0;
+  return [
+    t('costs.variants.variant', { v: v.toUpperCase() }),
+    questions,
+    s.avg_eur == null ? '–' : formatCost(s.avg_eur, false, lang),
+    s.n_cost + s.failed_with_cost === 0 ? '–' : formatCost(s.cost_eur_sum, false, lang),
+    s.avg_input_tokens == null ? '–' : `${num(s.avg_input_tokens, 0)} / ${num(s.avg_output_tokens, 0)}`,
+    num(s.avg_searches),
+    num(s.avg_seconds),
+    reviews ? t('costs.variants.noReviews') : String(s.n_reviews),
+    reviews ? '–' : num(s.avg_rank, 2),
+    pct(s.win_share),
+    pct(s.bad_share),
+    s.cost_per_win_eur == null ? '–' : formatCost(s.cost_per_win_eur, false, lang),
+  ];
+}
+
+async function loadVariants() {
+  const section = document.getElementById('costs-variants');
+  if (!hasRole('system_admin')) {
+    section.classList.add('hidden');
+    return;
+  }
+  const month = encodeURIComponent(monthInput.value);
+  document.getElementById('costs-variants-csv-link').href = `/api/costs/variants.csv?month=${month}`;
+  section.classList.remove('hidden');
+  const target = document.getElementById('costs-variants-table');
+  const res = await fetch(`/api/costs/variants?month=${month}`, { headers: { 'X-Lang': getLang() } });
+  if (!res.ok) {
+    target.textContent = t('costs.variants.error');
+    return;
+  }
+  // Nur für System-Admins ausgeliefert (403 sonst): darum erst hier laden, nicht oben.
+  const { formatCost } = await import('/varianten/varianten-render.js');
+  const { variants } = await res.json();
+  const locale = getLang() === 'de' ? 'de-DE' : 'en-GB';
+  const table = document.createElement('table');
+  table.className = 'mcp-summary-table';
+  const caption = document.createElement('caption');
+  caption.textContent = t('costs.variants.caption');
+  const head = document.createElement('tr');
+  ['Variant', 'Questions', 'Cost', 'CostSum', 'Tokens', 'Searches', 'Seconds', 'Reviews', 'Rank', 'Wins', 'Trash', 'PerWin'].forEach(
+    (key) => {
+      const th = document.createElement('th');
+      th.scope = 'col';
+      th.textContent = t(`costs.variants.col${key}`);
+      head.appendChild(th);
+    }
+  );
+  table.append(caption, head);
+  Object.entries(variants).forEach(([v, s]) => {
+    const tr = document.createElement('tr');
+    variantRow(v, s, formatCost, locale).forEach((text) => {
+      const td = document.createElement('td');
+      td.textContent = text;
+      tr.appendChild(td);
+    });
+    table.appendChild(tr);
+  });
+  target.replaceChildren(table);
 }
 
 monthInput.addEventListener('change', () => {
