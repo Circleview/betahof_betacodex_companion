@@ -40,7 +40,9 @@ def aggregate(entries: list[dict]) -> dict:
             if letter in ranks:
                 ranks[letter].append(rank)
         variant = str(entry.get("variant") or "").lower()
-        rating = entry.get("rating")
+        # Idee 6293338a: A nach einem B/C-Fallback ist keine freie Ausspielung (sonst verzerrt die Auswertung).
+        fallback = any(isinstance(m, dict) and m.get("fallback_from") for m in (entry.get("variant_meta") or {}).values())
+        rating = None if fallback else entry.get("rating")
         if variant in notes and isinstance(rating, int):
             notes[variant].append(rating)
             if variant in mean_ranks:
