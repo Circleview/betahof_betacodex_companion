@@ -465,7 +465,7 @@ def submit_answer_feedback(
 def submit_answer_rating(
     payload: AnswerRatingIn, request: Request, x_lang: str = Header(default=i18n.DEFAULT_LANG)
 ):
-    # Idee 918e687b: Bewertung 1-5, nur bei ANSWER_RATING_ENABLED. Unbekannte
+    # Idee 918e687b: Bewertung 1-5, nur bei ANSWER_VARIANTS_ENABLED. Unbekannte
     # id: 200 ohne Änderung (verrät nichts über vorhandene Einträge).
     from app.routes_ask import answer_rating_enabled  # lazy: routes_ask importiert app.main
 

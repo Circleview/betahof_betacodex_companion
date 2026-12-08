@@ -6286,7 +6286,7 @@ def test_question_log_shows_version_tag_only_when_entry_has_one():
     assert _run_question_log_version({}) == []
 
 
-# --- Antwort-Bewertung 1-5 (Idee 918e687b, hinter ANSWER_RATING_ENABLED) ---
+# --- Antwort-Bewertung 1-5 (Idee 918e687b, hinter ANSWER_VARIANTS_ENABLED) ---
 
 _RATING_FAKE_DOM_JS = r"""
 class FakeEl {

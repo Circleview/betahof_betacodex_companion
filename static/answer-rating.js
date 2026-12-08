@@ -1,6 +1,6 @@
 import { t } from '/i18n.js';
 
-// Antwort-Bewertung 1-5 (Idee 918e687b, nur bei ANSWER_RATING_ENABLED): ersetzt
+// Antwort-Bewertung 1-5 (Idee 918e687b, nur bei ANSWER_VARIANTS_ENABLED): ersetzt
 // im Konversationsmodus die Daumen, wenn das answer-Event eine log_id trug
 // (siehe question.js). Liest/schreibt turn.log_id und turn.rating - dieselben
 // Namen wie ConversationTurnIn im Backend. Nach erfolgreichem Absenden bleibt
