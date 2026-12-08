@@ -328,9 +328,9 @@ def test_b_web_images_only_for_cited_pages_with_domain(env):
     assert img["src"].startswith("/api/varianten/bild?u=") and img["domain"] == "real.example.org"
 
 
-def test_b_user_message_asks_for_ui_language(env):
+def test_b_user_message_asks_for_the_question_language_not_the_ui_language(env):
     env.claude.next_stream = FakeStream(_msg("x"))
-    post(env, "b", headers={"X-Lang": "en"})
+    post(env, "b", question="How do you lead teams with more trust?", headers={"X-Lang": "de"})
     assert "Answer in English." in env.claude.calls[0]["messages"][0]["content"]
 
 

@@ -148,7 +148,7 @@ def test_b_raises_then_b_error_c_runs_a_unchanged(env):
 def test_a_written_after_b_and_c_still_gives_a_b_c(env):
     entry_id = new_entry()
     run(entry_id)
-    question_log.set_answer(entry_id, "Antwort A", served="a")
+    question_log.set_answer(entry_id, "Antwort A", served="a", meta={"a": {"status": "ok"}})
     e = entry(entry_id)
     assert e["variants"] == {"b": "Text B", "c": "Text C", "a": "Antwort A"}
     assert question_log._reviewable(e) is True

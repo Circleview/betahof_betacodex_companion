@@ -92,6 +92,12 @@ def _lang(x_lang: str) -> str:
     return x_lang if x_lang in ("de", "en") else i18n.DEFAULT_LANG
 
 
+def _answer_lang(question: str) -> str:
+    """Antwortsprache wie bei A: nach der Frage, nicht nach der Oberfläche; unklar = Englisch (2026-10-25).
+    Fallback-Texte und Fehlermeldungen bleiben in der Oberflächensprache."""
+    return llm._question_language(question) or "en"
+
+
 def _email(request: Request) -> str | None:
     return main._get_current_user_email(request)
 
@@ -369,6 +375,7 @@ def _run_b(question: str, lang: str, email: str | None, history=(), web_pics: bo
     """context = (chunks, refs, bios) aus dem Chat (Idee 6293338a): keine zweite Suche."""
     started = _now()
     try:
+        qlang = _answer_lang(question)
         system = f"{_read_skill(SKILL_B_FILE)}\n\n{_read_skill(TONALITAET_FILE)}"  # fehlt eine Datei: kein Modellaufruf
         if context is not None:
             chunks, refs, bios = context
@@ -386,11 +393,12 @@ def _run_b(question: str, lang: str, email: str | None, history=(), web_pics: bo
         context = llm._build_context(llm_chunks, lang, bios or None)
         user = (
             f"Kontext-Textausschnitte:\n\n{context}\n\nFrage: {question}\n\n"
-            f"{llm._LANGUAGE_REMINDERS[lang]}"
-            + (f"\n{llm._IMAGE_REMINDERS[lang]}" if any(c.get("images") for c in llm_chunks) else "")
+            f"{llm._LANGUAGE_REMINDERS[qlang]}"
+            + (f"\n{llm._IMAGE_REMINDERS[qlang]}" if any(c.get("images") for c in llm_chunks) else "")
+            + f"\n{llm._EXPLICIT_LANGUAGE[qlang]}"
         )
         message, usage_dict, stop_reason = _call_claude(
-            MODEL_B, system, user, "varianten_b", email, lang, history, on_event=on_event, stop=stop
+            MODEL_B, system, user, "varianten_b", email, qlang, history, on_event=on_event, stop=stop
         )
         sources = [_slim(r) for r in _redact_restricted_refs(with_images, sources_by_id, True)]
         return _finish_claude("b", MODEL_B, started, message, usage_dict, stop_reason, lang=lang, sources=sources,
@@ -403,9 +411,10 @@ def _run_c(question: str, lang: str, email: str | None, offen: bool, history=(),
            on_event=None, stop=None) -> dict:
     started = _now()
     try:
-        system = _C_BASE[lang] + ("" if offen else f"\n\n{_C_THEMA}")
+        qlang = _answer_lang(question)
+        system = _C_BASE[qlang] + ("" if offen else f"\n\n{_C_THEMA}")
         message, usage_dict, stop_reason = _call_claude(
-            MODEL_C, system, f"Frage: {question}", "varianten_c", email, lang, history, on_event=on_event, stop=stop
+            MODEL_C, system, f"Frage: {question}", "varianten_c", email, qlang, history, on_event=on_event, stop=stop
         )
         return _finish_claude("c", MODEL_C, started, message, usage_dict, stop_reason, offer_allowed=not offen, lang=lang,
                               web_pics=web_pics)
