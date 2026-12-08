@@ -11,17 +11,37 @@
 - "feedback" (Nutzerwunsch 2026-09-01): Daumen-hoch/-runter zu einer
   konkreten Antwort (siehe static/question.js: attachFeedbackButtons).
 
+Antwortbewertung (Idee 6c29251b), nur bei ANSWER_VARIANTS_ENABLED befüllt:
+- "variants": {"a": str, "b": str, "c": str} - drei Antwortvarianten zur
+  selben Frage; "answer" bleibt die tatsächlich ausgespielte Antwort.
+  Bewertbar nur, wenn alle drei nicht leer sind, event_types
+  "first_question" enthält und nicht "no_answer". Beim Schreiben wie "answer"
+  gekürzt (20000 Zeichen) und von Bildmarkern befreit (set_variants);
+  next_for_review kürzt nicht neu.
+- "reviews": {prüfer_email_normalisiert: {...}} - Bewertungen blinder
+  Prüfer:innen. Die E-Mail (users._normalize_email) ist hier bewusst
+  personenbezogen; sie bleibt auch nach einer Kontolöschung stehen
+  (Nutzerentscheidung) und verschwindet mit dem Eintrag (730 Tage/Löschen).
+  Je Prüfer: {"order": ["c","a","b"] (Slot 1..3 -> Variante, nie nach außen),
+  "ranks": {"<slot>": rang}, "bad": [slot, ...] (höchstens 2),
+  "updated_at": iso, "skips"?: n, "skipped_at"?: iso}.
+  Ohne "order" = zurückgestellt (skips>=1): zählt nie für die Grenze 2.
+  Vollständig = alle Slots entweder bad oder mit eindeutigem Rang 1..n,
+  n = 3 - len(bad). Für die Grenze 2 zählen vollständige Bewertungen und
+  unvollständige Reservierungen mit updated_at jünger als 7 Tage.
+
 Alle drei teilen sich dieselbe Datei/denselben Namensraum, damit sich das
 Fragen-Log (question-log.html) chronologisch gemischt und nach Ereignistyp
 filterbar darstellen lässt. Ausschlüsse (System-Admin, Dev/Stabil) prüft
 einheitlich app/main.py: _should_log_question_event()."""
 import logging
+import random
 import threading
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from app import jsonstore
+from app import jsonstore, llm, users
 from app.version import APP_VERSION
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -308,3 +328,178 @@ def delete_conversation(conversation_id: str) -> int:
         if removed:
             _save(remaining)
         return removed
+
+
+# --- Antwortbewertung (Idee 6c29251b) ---
+
+VARIANT_MAX_CHARS = 20000  # wie app/main.py: ANSWER_FEEDBACK_MAX_ANSWER_CHARS
+REVIEWS_PER_ENTRY = 2
+RESERVATION_DAYS = 7
+SKIP_PAUSE_DAYS = 3
+MAX_SKIPS = 2
+_SLOTS = (1, 2, 3)
+
+
+def set_variants(entry_id: str, variants: dict[str, str]) -> bool:
+    """Legt die drei Varianten am Eintrag ab (gekürzt wie "answer")."""
+    clean = {}
+    for key in "abc":
+        text = llm.strip_image_markers(variants.get(key) or "")
+        clean[key] = text if len(text) <= VARIANT_MAX_CHARS else text[: VARIANT_MAX_CHARS - 1] + "…"
+    with _question_log_lock:
+        entries = _writable()
+        if entries is None:
+            return False
+        for entry in entries:
+            if entry.get("id") == entry_id:
+                entry["variants"] = clean
+                return _try_save(entries)
+        return False
+
+
+def _now(now: datetime | None) -> datetime:
+    return now or datetime.now(timezone.utc)
+
+
+def _reviewable(entry: dict) -> bool:
+    variants = entry.get("variants")
+    types = entry.get("event_types", [])
+    return (
+        isinstance(variants, dict)
+        and all(isinstance(variants.get(k), str) and variants[k].strip() for k in "abc")
+        and "first_question" in types
+        and "no_answer" not in types
+    )
+
+
+def _complete(review: dict) -> bool:
+    bad = review.get("bad", [])
+    return bool(review.get("order")) and len(review.get("ranks", {})) == 3 - len(bad) and len(bad) < 3
+
+
+def _counts(review: dict, now: datetime) -> bool:
+    """Zählt die Bewertung für die Grenze 2 (vollständig oder frische Reservierung)?"""
+    if not review.get("order"):
+        return False
+    if _complete(review):
+        return True
+    return now - datetime.fromisoformat(review["updated_at"]) < timedelta(days=RESERVATION_DAYS)
+
+
+def _others_complete(entry: dict, email: str) -> int:
+    return sum(1 for e, r in entry.get("reviews", {}).items() if e != email and _complete(r))
+
+
+def _may_get_again(review: dict, now: datetime) -> bool:
+    """Eigener Eintrag ohne Reservierung: nur nach einmaligem Zurückstellen und 3 Tagen Pause."""
+    if review.get("order"):
+        return False
+    return review.get("skips", 0) < MAX_SKIPS and now >= datetime.fromisoformat(review["skipped_at"]) + timedelta(
+        days=SKIP_PAUSE_DAYS
+    )
+
+
+def _view(entry: dict, review: dict) -> dict:
+    letters = review["order"]
+    return {
+        "entry_id": entry["id"],
+        "text": entry["text"],
+        "answers": [{"slot": i + 1, "text": entry["variants"][letters[i]]} for i in range(3)],
+        "ranks": dict(review.get("ranks", {})),
+        "bad": list(review.get("bad", [])),
+    }
+
+
+def next_for_review(email: str, now: datetime | None = None):
+    """Nächste Frage für diese Prüfer:in: zuerst die eigene unvollständige,
+    sonst die älteste mit den wenigsten zählenden Bewertungen (0 vor 1).
+    Reserviert sofort (order wird gespeichert). None = nichts offen,
+    "unavailable" = Log nicht lesbar/schreibbar. Nie Buchstaben/order nach außen."""
+    email = users._normalize_email(email)
+    now = _now(now)
+    with _question_log_lock:
+        entries = _writable()
+        if entries is None:
+            return "unavailable"
+        mine = [e for e in entries if _reviewable(e) and (e.get("reviews", {}).get(email) or {}).get("order")]
+        for entry in mine:
+            review = entry["reviews"][email]
+            if not _complete(review) and _others_complete(entry, email) < REVIEWS_PER_ENTRY:
+                return _view(entry, review)
+        best = None
+        for entry in entries:
+            if not _reviewable(entry):
+                continue
+            reviews = entry.get("reviews", {})
+            if email in reviews and not _may_get_again(reviews[email], now):
+                continue
+            count = sum(1 for r in reviews.values() if _counts(r, now))
+            if count >= REVIEWS_PER_ENTRY:
+                continue
+            key = (count, entry["timestamp"])
+            if best is None or key < best[0]:
+                best = (key, entry)
+        if best is None:
+            return None
+        entry = best[1]
+        order = list("abc")
+        random.shuffle(order)
+        old = entry.setdefault("reviews", {}).get(email, {})
+        review = {"order": order, "ranks": {}, "bad": [], "updated_at": now.isoformat()}
+        if old.get("skips"):
+            review["skips"] = old["skips"]
+        entry["reviews"][email] = review
+        return _view(entry, review) if _try_save(entries) else "unavailable"
+
+
+def save_review(entry_id: str, email: str, ranks: dict[int, int], bad: set[int], now: datetime | None = None) -> str:
+    """Ersetzt den Stand der Bewertung (idempotent). ValueError bei ungültigen
+    Rängen; sonst "ok" | "not_found" | "conflict" | "unavailable"."""
+    n = 3 - len(bad)
+    if (
+        not bad <= set(_SLOTS)
+        or n < 1
+        or not set(ranks) <= set(_SLOTS) - bad
+        or len(set(ranks.values())) != len(ranks)
+        or not all(1 <= r <= n for r in ranks.values())
+    ):
+        raise ValueError("invalid ranking")
+    email = users._normalize_email(email)
+    now = _now(now)
+    with _question_log_lock:
+        entries = _writable()
+        if entries is None:
+            return "unavailable"
+        entry = next((e for e in entries if e.get("id") == entry_id), None)
+        review = ((entry or {}).get("reviews") or {}).get(email)
+        if not review or not review.get("order"):
+            return "not_found"
+        if not _complete(review) and _others_complete(entry, email) >= REVIEWS_PER_ENTRY:
+            return "conflict"
+        review["ranks"] = {str(s): r for s, r in sorted(ranks.items())}
+        review["bad"] = sorted(bad)
+        review["updated_at"] = now.isoformat()
+        return "ok" if _try_save(entries) else "unavailable"
+
+
+def skip_review(entry_id: str, email: str, now: datetime | None = None) -> str:
+    """Stellt die Frage für diese Person zurück: gibt sie sofort für andere
+    frei; für sie selbst nach 3 Tagen wieder (1. Mal), nach dem 2. Mal nie."""
+    email = users._normalize_email(email)
+    now = _now(now)
+    with _question_log_lock:
+        entries = _writable()
+        if entries is None:
+            return "unavailable"
+        entry = next((e for e in entries if e.get("id") == entry_id), None)
+        review = ((entry or {}).get("reviews") or {}).get(email)
+        if not review or not review.get("order") or _complete(review):
+            return "not_found"
+        entry["reviews"][email] = {
+            "ranks": {},
+            "bad": [],
+            "skips": review.get("skips", 0) + 1,
+            "skipped_at": now.isoformat(),
+            "updated_at": now.isoformat(),
+        }
+        return "ok" if _try_save(entries) else "unavailable"

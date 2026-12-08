@@ -134,6 +134,11 @@ IS_DEV_ENVIRONMENT = os.environ.get("ENVIRONMENT", "").strip().lower() == "devel
 TURNSTILE_SITE_KEY = os.environ.get("TURNSTILE_SITE_KEY", "")
 
 
+def answer_variants_enabled() -> bool:
+    # Idee 6c29251b: pro Anfrage gelesen wie EMBED_ENABLED.
+    return os.environ.get("ANSWER_VARIANTS_ENABLED", "") == "true"
+
+
 def _get_current_user_email(request: Request) -> str | None:
     return auth.verify_session_token(request.cookies.get(auth.SESSION_COOKIE_NAME))
 

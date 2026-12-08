@@ -1,4 +1,4 @@
-// Idee dce2e57f: "Mehr"-Menü der Kopfzeile auf dem Handy (<= 480 px). Reine
+// Idee dce2e57f: "Mehr"-Menü der Kopfzeile unter 960 px Breite. Reine
 // Logik ohne eigenes DOM-Bauen, damit tests/nav-more.test.mjs sie mit
 // Attrappen prüfen kann; header.js baut die Elemente.
 

@@ -378,6 +378,14 @@ Andere MCP-Clients brauchen die Adresse `https://companion.betahof.com/mcp`
 - Alle Fragen und Antworten im Konversationsmodus werden je Konversation
   über eine zufällige Kennung (ohne IP-Adresse oder Konto) separat
   protokolliert und helfen dabei, Lücken im Quellenbestand zu erkennen.
+- Antwortbewertung (`answer-review.html`, nur System-Admins, Schalter
+  `ANSWER_VARIANTS_ENABLED`, Standard aus): Admins bewerten Antworten aus dem
+  Fragen-Log blind (ohne Variantenname) per Rang und Mülleimer. Jede Antwort
+  bekommt höchstens 2 Bewertungen; Zurückstellen sperrt sie 3 Tage für die
+  eigene Person, höchstens 2-mal; eine Reservierung hält 7 Tage. API:
+  `/api/answer-review/*`. Hinweis: Admins sehen im Fragen-Log die ausgespielte
+  Antwort, daher ist die Blindheit nicht vollständig. Das Mehr-Menü der
+  Navigation greift jetzt schon unter 960 px.
 - Öffentliche Quellenliste im Repo: [`docs/sources/QUELLEN.md`](docs/sources/QUELLEN.md)
   (DE), [`SOURCES.md`](docs/sources/SOURCES.md) (EN) und maschinenlesbar
   [`sources.json`](docs/sources/sources.json) (beide Sprachen, mit
@@ -716,6 +724,7 @@ Commit-/Tag-Nachrichten in Git.
 
 | Version | Wesentliche Änderungen |
 |---|---|
+| v0.105.0 | **Antwortbewertung für System-Admins** (Idee 6c29251b): Neue Seite `/answer-review.html` (nur Rolle system_admin). Prüfer:innen sehen eine echte Log-Frage mit allen drei Antwort-Varianten blind und zufällig als „Antwort 1/2/3“, vergeben Gold/Silber/Bronze (Rangbalken, jeder Rang einmal) oder legen eine Antwort in den Mülleimer (vollkommen ungeeignet, mindestens eine bleibt im Ranking). Jede Eingabe speichert sofort am Fragen-Log-Eintrag je Prüfer:in, Variante nur serverseitig. Höchstens zwei Bewertungen je Frage, unbewertete zuerst; „Frage zurückstellen“ (nach 3 Tagen wieder, beim zweiten Mal nie mehr für diese Person); liegengelassene Reservierung frei nach 7 Tagen. Ausgeliefert hinter `ANSWER_VARIANTS_ENABLED` (aus = graue Seite). Datenschutzerklärung DE/EN ergänzt. **Fix:** Mehr-Menü der Kopfzeile schon unter 960 px – der Header sprang beim Scrollen zwischen ein und zwei Zeilen (Flackern). 2503 Tests. |
 | v0.104.0 | **KI-Varianten-Test für System-Admins** (Idee dce2e57f): Neue Seite `/varianten` (nur Rolle system_admin, alle Routen serverseitig geschützt). Eine Testfrage liefert drei Antworten nebeneinander: A = heutiger Chat (Haiku, kuratierte Quellen), B = Sonnet 5.5 mit Skill „Beta-Kodex offen“ + Tonalitäts-Skill, kuratierten Quellen und Websuche, C = Opus 5.5 frei mit Websuche und Themen-Check („Allgemeinen KI-Chat nutzen“). Je Spalte Modell, Dauer, Tokens, Kosten, Status; Titel per Haiku; Web-Quellen nur aus echten Suchtreffern; Web-Bilder per og:image über signierten Bild-Proxy (SSRF-Schutz, Neukodierung). Testläufe gehen nicht ins Fragen-Log, Kosten in die Kostenübersicht (Preise Sonnet/Opus 5.5 ergänzt). Mobil zeigt die Kopfzeile nur Konversation, Kreativ, Quellen und „Mehr“ (Dropdown mit Erkunden, Fragen-Log, Änderungs-Log, KI-Varianten-Test). Chat-Eingabe-Autosize als gemeinsames Modul. **Fix:** Embedding-`encode` serialisiert – parallele Anfragen ließen den Tokenizer abstürzen („Already borrowed“, Segfault). Tonalität in A gemessen und bewusst nicht übernommen (keine Wirkung). 2454 Tests. |
 | v0.103.1 | **Datenschutzerklärung zur Antwort-Bewertung** (Idee 918e687b): DE/EN nennen Bewertung 1–5 und Antwort-Variante im Fragen-Log (ohne IP/Konto, Art. 6 Abs. 1 lit. f, Löschung nach zwei Jahren). Der Absatz erscheint nur bei `ANSWER_RATING_ENABLED=true`; der Server liefert die aktive Fassung aus, ohne JavaScript. 2353 Tests. |
 | v0.103.0 | **Nützlichkeit je Antwort bewerten, vorbereitet** (Idee 918e687b): Unter jeder Antwort im Chat steht eine Skala 1–5 („Wie nützlich war diese Antwort?“) statt der Daumen. Jede Bewertung hängt per `log_id` fest an ihrer Frage im Fragen-Log, dazu die ausgespielte Variante (heute „A“); das Fragen-Log zeigt „n/5 · A“ und hat einen Filter „Bewertung“. Alles hinter dem Schalter `ANSWER_RATING_ENABLED` (Standard aus: Daumen, Datenfluss und Antwort wie bisher). Neuer Endpunkt `POST /api/answer-rating` (Ratenlimit 30/h je IP, nur Werte 1–5, je Frage nur einmal). Vor dem Einschalten die Datenschutzerklärung ergänzen. **Warum:** Nützlichkeit je Antwortvariante auswerten, sobald mehrere Varianten ausgespielt werden. 2351 Tests. |

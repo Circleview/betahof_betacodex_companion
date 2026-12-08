@@ -273,6 +273,15 @@
         "Nie im Fragen-Log; Kosten unter eigenen Kanälen (varianten_*), 40 Aufrufe je 10 Minuten",
         "Web-Bilder: og:image-Abruf mit SSRF-Schutz, Auslieferung nur über signierten, neu kodierten Bild-Proxy"
       ]
+    },
+    {
+      "dot": "violet",
+      "title": "Antwortbewertung (nur System-Admin, ANSWER_VARIANTS_ENABLED)",
+      "items": [
+        "Datenfluss: Fragen-Log (shared/data) -> /api/answer-review/next -> blinde Bewertung (Rang, Mülleimer) -> PUT /api/answer-review/{id} zurück ins Fragen-Log",
+        "Höchstens 2 Bewertungen je Antwort; Zurückstellen 3 Tage, höchstens 2-mal; Reservierung 7 Tage",
+        "Blindheit nicht vollständig: Admins sehen im Fragen-Log die ausgespielte Antwort"
+      ]
     }
   ]
 }

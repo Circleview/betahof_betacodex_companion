@@ -5464,6 +5464,18 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           <li>Web-Bilder: og:image-Abruf mit SSRF-Schutz, Auslieferung nur über signierten, neu kodierten Bild-Proxy</li>
         </ul>
       </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-dot violet"></div>
+          <h3>Antwortbewertung (nur System-Admin, ANSWER_VARIANTS_ENABLED)</h3>
+        </div>
+        <ul>
+          <li>Datenfluss: Fragen-Log (shared/data) -&gt; /api/answer-review/next -&gt; blinde Bewertung (Rang, Mülleimer) -&gt; PUT /api/answer-review/{id} zurück ins Fragen-Log</li>
+          <li>Höchstens 2 Bewertungen je Antwort; Zurückstellen 3 Tage, höchstens 2-mal; Reservierung 7 Tage</li>
+          <li>Blindheit nicht vollständig: Admins sehen im Fragen-Log die ausgespielte Antwort</li>
+        </ul>
+      </div>
     </div>
     <nav class="node-outline no-print" id="node-outline" hidden aria-labelledby="node-outline-title">
       <div class="node-outline-head">

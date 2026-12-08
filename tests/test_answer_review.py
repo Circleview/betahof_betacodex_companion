@@ -1,0 +1,418 @@
+"""Idee 6c29251b: blinde Antwortbewertung (Paket P1, Backend)."""
+
+import json
+import threading
+from datetime import datetime, timedelta, timezone
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app import auth, question_log, users
+from app import main as main_module
+
+T0 = datetime(2026, 1, 1, 12, 0, tzinfo=timezone.utc)
+DAY = timedelta(days=1)
+
+
+@pytest.fixture(autouse=True)
+def _isolate(tmp_path, monkeypatch):
+    monkeypatch.setattr(question_log, "QUESTION_LOG_FILE", tmp_path / "question_log.json")
+    monkeypatch.setattr(users, "USERS_FILE", tmp_path / "users.json")
+    monkeypatch.setenv("ANSWER_VARIANTS_ENABLED", "true")
+
+
+def seed(text="Frage", variants=("Antwort AAA", "Antwort BBB", "Antwort CCC"), event_types=None, first=True):
+    entry_id = question_log.log_question(text, first=first)
+    if variants:
+        question_log.set_variants(entry_id, dict(zip("abc", variants)))
+    for event_type in event_types or []:
+        question_log.add_event_type(entry_id, event_type)
+    return entry_id
+
+
+def raw(entry_id):
+    return next(e for e in question_log.list_entries() if e["id"] == entry_id)
+
+
+def nxt(email, now=T0):
+    return question_log.next_for_review(email, now=now)
+
+
+def full(email, entry_id, now=T0):
+    return question_log.save_review(entry_id, email, {1: 1, 2: 2, 3: 3}, set(), now=now)
+
+
+@pytest.fixture
+def http(tmp_path):
+    return TestClient(main_module.app)
+
+
+def as_user(http, email, role):
+    users.invite_user(email, role, invited_by="test")
+    http.cookies.set(auth.SESSION_COOKIE_NAME, auth.create_session_token(email))
+
+
+def admin(http, email="admin@test.local"):
+    as_user(http, email, users.SYSTEM_ADMIN)
+
+
+# --- Format / Kürzung ---
+
+
+def test_set_variants_truncates_like_answer_and_strips_image_markers():
+    entry_id = seed(variants=None)
+    question_log.set_variants(entry_id, {"a": "x" * 30000, "b": "Text [bild:1.1] Ende", "c": "c"})
+    variants = raw(entry_id)["variants"]
+    assert len(variants["a"]) == 20000 and variants["a"].endswith("…")
+    assert "[bild" not in variants["b"]
+
+
+def test_later_writes_keep_variants_and_reviews():
+    entry_id = seed(event_types=[])
+    nxt("a@x")
+    question_log.set_answer(entry_id, "Antwort")
+    question_log.add_event_type(entry_id, "no_answer")
+    question_log.log_feedback("Frage", "Antwort", "up")
+    entry = raw(entry_id)
+    assert set(entry["variants"]) == {"a", "b", "c"} and "a@x" in entry["reviews"]
+
+
+# --- Zuteilung ---
+
+
+def test_nothing_open_returns_none():
+    assert nxt("a@x") is None
+
+
+def test_ineligible_entries_are_never_assigned():
+    seed(variants=None)
+    seed(variants=("a", "", "c"))
+    seed(event_types=["no_answer"])
+    seed(first=False)
+    assert nxt("a@x") is None
+
+
+def test_next_hides_variant_identity():
+    seed()
+    result = nxt("a@x")
+    assert result["text"] == "Frage"
+    dumped = json.dumps(result)
+    assert "order" not in dumped and "variant" not in dumped
+    assert not {"a", "b", "c"} & set(result) and "a@x" not in dumped
+    assert sorted(a["slot"] for a in result["answers"]) == [1, 2, 3]
+    assert {a["text"] for a in result["answers"]} == {"Antwort AAA", "Antwort BBB", "Antwort CCC"}
+    assert all(set(a) == {"slot", "text"} for a in result["answers"])
+
+
+def test_order_is_shuffled_across_entries():
+    orders = set()
+    for i in range(30):
+        entry_id = seed(f"F{i}")
+        nxt("a@x")
+        orders.add(tuple(raw(entry_id)["reviews"]["a@x"]["order"]))
+        full("a@x", entry_id)
+    assert len(orders) > 1
+    assert all(sorted(o) == ["a", "b", "c"] for o in orders)
+
+
+def test_own_incomplete_review_comes_back_first():
+    first = seed("Alt")
+    seed("Neu")
+    one = nxt("a@x")
+    assert one["entry_id"] == first
+    question_log.save_review(first, "a@x", {2: 1}, set(), now=T0)
+    again = nxt("a@x")
+    assert again["entry_id"] == first and again["ranks"] == {"2": 1} and again["bad"] == []
+    assert [a["text"] for a in again["answers"]] == [a["text"] for a in one["answers"]]
+
+
+def test_entries_without_reviews_first_then_oldest_first():
+    old_one = seed("alt1")
+    old_two = seed("alt2")
+    new = seed("neu")
+    assert nxt("a@x")["entry_id"] == old_one
+    full("a@x", old_one)
+    assert nxt("b@x")["entry_id"] == old_two  # 0 Bewertungen vor 1
+    question_log.save_review(old_two, "b@x", {}, set(), now=T0)
+    assert nxt("c@x")["entry_id"] == new
+    # c hat new reserviert; d: new hat 1 Reservierung, old_one 1 vollständige, old_two 1 Reservierung -> älteste zuerst
+    assert nxt("d@x")["entry_id"] == old_one
+
+
+def test_reviewer_never_gets_own_completed_entry_again():
+    entry_id = seed()
+    nxt("a@x")
+    full("a@x", entry_id)
+    assert nxt("a@x") is None
+
+
+def test_third_reviewer_does_not_get_entry_with_two_complete_reviews():
+    entry_id = seed()
+    for email in ("a@x", "b@x"):
+        nxt(email)
+        full(email, entry_id)
+    assert nxt("c@x") is None
+
+
+def test_old_reservation_does_not_count_after_seven_days():
+    entry_id = seed()
+    nxt("a@x", now=T0)
+    nxt("b@x", now=T0)
+    assert nxt("c@x", now=T0) is None  # zwei frische Reservierungen
+    assert nxt("c@x", now=T0 + 8 * DAY)["entry_id"] == entry_id
+
+
+def test_reservation_just_inside_seven_days_still_counts():
+    seed()
+    nxt("a@x", now=T0)
+    nxt("b@x", now=T0)
+    assert nxt("c@x", now=T0 + 6 * DAY) is None
+
+
+def test_email_is_normalized():
+    entry_id = seed()
+    nxt(" A@X ")
+    assert full("A@X", entry_id) == "ok"
+    assert nxt("A@x") is None
+    assert list(raw(entry_id)["reviews"]) == ["a@x"]
+
+
+# --- Speichern ---
+
+
+@pytest.mark.parametrize(
+    "ranks,bad",
+    [
+        ({1: 1, 2: 1}, set()),  # Rang doppelt
+        ({1: 1, 2: 4}, set()),  # Rang > n
+        ({1: 1, 2: 2}, {2}),  # Rang auf bad-Slot
+        ({}, {1, 2, 3}),  # alle bad
+        ({4: 1}, set()),  # Slot 4
+        ({1: 3}, {2}),  # Rang 3 bei n=2
+    ],
+)
+def test_invalid_rankings_raise(ranks, bad):
+    entry_id = seed()
+    nxt("a@x")
+    with pytest.raises(ValueError):
+        question_log.save_review(entry_id, "a@x", ranks, bad, now=T0)
+
+
+def test_partial_ranks_ok_and_overwrite_and_mapping_via_order():
+    entry_id = seed()
+    shown = nxt("a@x")
+    assert question_log.save_review(entry_id, "a@x", {2: 1}, set(), now=T0) == "ok"
+    assert question_log.save_review(entry_id, "a@x", {3: 1, 1: 2}, {2}, now=T0) == "ok"
+    review = raw(entry_id)["reviews"]["a@x"]
+    texts = {a["slot"]: a["text"] for a in shown["answers"]}
+    order = review["order"]
+    by_letter = {"a": "Antwort AAA", "b": "Antwort BBB", "c": "Antwort CCC"}
+    assert by_letter[order[0]] == texts[1] and by_letter[order[2]] == texts[3]
+    assert review["ranks"] == {"3": 1, "1": 2} and review["bad"] == [2]
+
+
+def test_save_without_reservation_or_unknown_entry_is_not_found():
+    entry_id = seed()
+    assert full("a@x", entry_id) == "not_found"
+    assert full("a@x", "nope") == "not_found"
+
+
+def test_race_two_others_completed_gives_conflict():
+    entry_id = seed()
+    nxt("c@x", now=T0)
+    later = T0 + 8 * DAY  # Reservierung von c ist veraltet
+    for email in ("a@x", "b@x"):
+        nxt(email, now=later)
+        full(email, entry_id, now=later)
+    assert full("c@x", entry_id, now=later) == "conflict"
+
+
+def test_deleted_entry_takes_reviews_along_and_save_is_not_found():
+    entry_id = seed()
+    nxt("a@x")
+    question_log.delete_entry(entry_id)
+    assert full("a@x", entry_id) == "not_found"
+    assert nxt("a@x") is None
+
+
+def test_unreadable_log_is_unavailable_not_not_found():
+    entry_id = seed()
+    nxt("a@x")
+    question_log.QUESTION_LOG_FILE.write_bytes(b"[{kaputt")
+    assert full("a@x", entry_id) == "unavailable"
+    assert question_log.skip_review(entry_id, "a@x", now=T0) == "unavailable"
+    assert nxt("a@x") == "unavailable"
+
+
+# --- Zurückstellen ---
+
+
+def test_skip_once_frees_entry_for_others_and_for_self_after_three_days():
+    entry_id = seed()
+    nxt("a@x")
+    nxt("b@x")
+    assert question_log.skip_review(entry_id, "a@x", now=T0) == "ok"
+    review = raw(entry_id)["reviews"]["a@x"]
+    assert review["skips"] == 1 and review["ranks"] == {} and review["bad"] == []
+    assert nxt("a@x", now=T0 + 2 * DAY) is None  # Pause läuft, a zählt nicht mehr
+    again = nxt("a@x", now=T0 + 3 * DAY + timedelta(seconds=1))
+    assert again["entry_id"] == entry_id
+    assert nxt("c@x", now=T0 + 3 * DAY + timedelta(seconds=1)) is None  # b + a = 2
+
+
+def test_skip_twice_never_again_for_self_but_others_continue():
+    entry_id = seed()
+    nxt("a@x")
+    question_log.skip_review(entry_id, "a@x", now=T0)
+    assert nxt("a@x", now=T0 + 4 * DAY)["entry_id"] == entry_id
+    question_log.skip_review(entry_id, "a@x", now=T0 + 4 * DAY)
+    assert raw(entry_id)["reviews"]["a@x"]["skips"] == 2
+    assert nxt("a@x", now=T0 + 400 * DAY) is None
+    assert nxt("b@x", now=T0 + 400 * DAY)["entry_id"] == entry_id
+
+
+def test_skip_requires_reservation():
+    entry_id = seed()
+    assert question_log.skip_review(entry_id, "a@x", now=T0) == "not_found"
+
+
+# --- HTTP ---
+
+ROUTES = [
+    ("get", "/api/answer-review/status", None),
+    ("post", "/api/answer-review/next", None),
+    ("put", "/api/answer-review/x", {"ranks": {}, "bad": []}),
+    ("post", "/api/answer-review/x/skip", None),
+]
+
+
+def call(http, method, path, body=None):
+    return getattr(http, method)(path, **({"json": body} if body is not None else {}))
+
+
+@pytest.mark.parametrize("method,path,body", ROUTES)
+def test_routes_forbidden_without_login_and_for_other_roles(http, method, path, body):
+    assert call(http, method, path, body).status_code == 403
+    for role in (users.QUELLEN_PFLEGER, users.USER_ADMIN):
+        as_user(http, f"{role}@test.local", role)
+        assert call(http, method, path, body).status_code == 403
+
+
+def test_status_and_disabled_switch(http, monkeypatch):
+    admin(http)
+    assert http.get("/api/answer-review/status").json() == {"enabled": True}
+    monkeypatch.setenv("ANSWER_VARIANTS_ENABLED", "")
+    assert http.get("/api/answer-review/status").json() == {"enabled": False}
+    for method, path, body in ROUTES[1:]:
+        assert call(http, method, path, body).status_code == 409
+
+
+def test_next_http_hides_variants_and_returns_null_when_empty(http):
+    admin(http)
+    assert http.post("/api/answer-review/next").json() == {"entry": None}
+    seed()
+    body = http.post("/api/answer-review/next").json()
+    assert "order" not in json.dumps(body) and "variant" not in json.dumps(body)
+    assert body["text"] == "Frage"
+
+
+def test_put_http_validation(http):
+    admin(http)
+    entry_id = seed()
+    http.post("/api/answer-review/next")
+    url = f"/api/answer-review/{entry_id}"
+    bad_bodies = [
+        {"ranks": {"1": 1, "2": 1}, "bad": []},  # doppelt
+        {"ranks": {"1": 1, "2": 2}, "bad": [3, 3]},  # Duplikat bad
+        {"ranks": {"1": 1}, "bad": [1]},  # Rang auf bad
+        {"ranks": {}, "bad": [1, 2, 3]},  # alle bad
+        {"ranks": {"4": 1}, "bad": []},  # Slot 4
+        {"ranks": {"1": 4}, "bad": []},  # Rang 4
+        {"ranks": {"1": True}, "bad": []},  # bool
+        {"ranks": {"1": 1}, "bad": [], "extra": 1},  # Zusatzschlüssel
+        {"ranks": {"1": 1, "2": 2}, "bad": [True]},
+        {"ranks": {"1": 3}, "bad": [2]},  # Rang 3 bei n=2
+    ]
+    for body in bad_bodies:
+        assert http.put(url, json=body).status_code == 422, body
+    assert http.put(url, json={"ranks": {"2": 1}, "bad": []}).status_code == 200
+    assert http.put(url, json={"ranks": {"2": 2, "1": 1, "3": 3}, "bad": []}).status_code == 200
+
+
+def test_put_http_not_found_conflict_and_unavailable(http):
+    admin(http)
+    foreign = seed()
+    nxt("other@x")
+    url = f"/api/answer-review/{foreign}"
+    assert http.put(url, json={"ranks": {}, "bad": []}).status_code == 404
+    entry_id = seed("zwei")
+    for email in ("m@x", "n@x"):
+        nxt(email)
+        full(email, entry_id)
+    http.post("/api/answer-review/next")  # admin reserviert foreign/zwei? zwei hat 2 vollständige
+    assert http.put(f"/api/answer-review/{entry_id}", json={"ranks": {}, "bad": []}).status_code == 404
+    question_log.QUESTION_LOG_FILE.write_bytes(b"[{kaputt")
+    assert http.post("/api/answer-review/next").status_code == 503
+    assert http.put(url, json={"ranks": {}, "bad": []}).status_code == 503
+
+
+def test_skip_http(http):
+    admin(http)
+    entry_id = seed()
+    body = http.post("/api/answer-review/next").json()
+    assert body["entry_id"] == entry_id
+    assert http.post(f"/api/answer-review/{entry_id}/skip").status_code == 200
+    assert http.post(f"/api/answer-review/{entry_id}/skip").status_code == 404
+    assert http.post("/api/answer-review/next").json() == {"entry": None}
+
+
+def test_deleted_during_review_is_404_and_next_loads_following(http):
+    admin(http)
+    first = seed("eins")
+    second = seed("zwei")
+    assert http.post("/api/answer-review/next").json()["entry_id"] == first
+    question_log.delete_entry(first)
+    assert http.put(f"/api/answer-review/{first}", json={"ranks": {"1": 1}, "bad": []}).status_code == 404
+    assert http.post("/api/answer-review/next").json()["entry_id"] == second
+
+
+def test_switch_off_during_review_gives_409(http, monkeypatch):
+    admin(http)
+    entry_id = seed()
+    http.post("/api/answer-review/next")
+    monkeypatch.setenv("ANSWER_VARIANTS_ENABLED", "")
+    assert http.put(f"/api/answer-review/{entry_id}", json={"ranks": {"1": 1}, "bad": []}).status_code == 409
+
+
+def test_admin_question_log_routes_hide_variants_and_reviews(http):
+    admin(http)
+    entry_id = seed()
+    nxt("a@x")
+    for body in (
+        http.get("/api/question-log").json(),
+        [http.get(f"/api/question-log/{entry_id}").json()],
+    ):
+        dumped = json.dumps(body)
+        assert "variants" not in dumped and "reviews" not in dumped and "Antwort AAA" not in dumped
+
+
+def test_three_reviewers_in_parallel_get_distinct_limits():
+    ids = [seed(f"F{i}") for i in range(3)]
+    results = []
+
+    def work(email):
+        results.append(nxt(email)["entry_id"])
+
+    threads = [threading.Thread(target=work, args=(f"{n}@x",)) for n in "abcdef"]
+    [t.start() for t in threads]
+    [t.join() for t in threads]
+    assert len(results) == 6
+    assert all(results.count(i) == 2 for i in ids)
+
+
+def test_skipped_entry_goes_immediately_to_another_reviewer():
+    entry_id = seed()
+    nxt("a@x")
+    nxt("b@x")
+    question_log.skip_review(entry_id, "a@x", now=T0)
+    assert nxt("c@x", now=T0)["entry_id"] == entry_id
