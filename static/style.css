@@ -3069,7 +3069,7 @@ button.send-button {
 
 .question-log-variant-head {
   margin: 0;
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   font-weight: 700;
   color: var(--color-text-muted);
   overflow-wrap: anywhere;
