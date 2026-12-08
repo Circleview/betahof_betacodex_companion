@@ -476,7 +476,7 @@ def _diversify(order, reserve, metadatas, documents, score, max_per_source, exem
 # extrahiert, damit _ask_event_stream (no_answer) und /api/answer-feedback
 # (feedback) dieselbe Regel verwenden. Ausgeschlossen: Dev/Stabil
 # (IS_DEV_ENVIRONMENT ist dort identisch gesetzt, siehe .env) und der
-# System-Admin selbst - Quellen-Pfleger:innen werden bewusst NICHT
+# System-Admin und Antwort-Qualitätsprüfer:innen selbst - Quellen-Pfleger:innen werden bewusst NICHT
 # ausgeschlossen (ihre eigene Nutzung bleibt ein sinnvolles Signal).
 def _should_log_question_event(request: Request) -> bool:
     return not main.IS_DEV_ENVIRONMENT and not users.has_role(

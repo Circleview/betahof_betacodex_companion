@@ -749,7 +749,7 @@ def set_source_image_visibility(
     return next(image for image in _source_image_list(sources, source_id, x_lang) if image.key == payload.key)
 
 
-# Idee 6c29251b: blinde Antwortbewertung - nur System-Admins.
+# Idee 6c29251b: blinde Antwortbewertung - Rolle Antwort-Qualitätsprüfer:in (System-Admins ebenfalls).
 _REVIEW_ERRORS = {"not_found": (404, "answer_review_not_found"), "conflict": (409, "answer_review_conflict"),
                   "unavailable": (503, "answer_review_unavailable")}
 
