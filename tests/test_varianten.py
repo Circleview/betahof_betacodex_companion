@@ -682,3 +682,16 @@ def test_failure_without_any_usage_has_unknown_cost_not_zero(env):
     env.claude.next_stream = RuntimeError("sofort kaputt")
     body = post(env, "c").json()
     assert body["status"] == "error" and body["cost_usd"] is None and body["cost_eur"] is None
+
+
+@pytest.mark.parametrize("variant", ["b", "c"])
+def test_error_after_the_booked_call_still_carries_its_cost(env, variant):
+    def boom(urls, **kw):
+        raise RuntimeError("Bildsuche kaputt")
+
+    env.monkeypatch.setattr(web_images, "og_images", boom)
+    env.claude.next_stream = FakeStream(_msg("Text"))
+    body = post(env, variant).json()
+    assert body["status"] == "error"
+    assert body["cost_usd"] > 0 and body["cost_eur"] > 0
+    assert usage.list_entries()[-1]["channel"] == f"varianten_{variant}"
