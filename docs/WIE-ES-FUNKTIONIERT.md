@@ -224,6 +224,12 @@ strikt belegte Antworten braucht, nutzt den Konversationsmodus.
 - Daumen hoch/runter unter jeder Antwort landet im Fragen-Log, zusammen mit
   anonymisierten Erstfragen und Absagen. Dort sieht man, welche Fragen gestellt
   werden und wo Quellen fehlen.
+- Antwort-Varianten (Experiment, per Schalter): Je Konversation wird gelost, ob
+  A (Haiku mit kuratierten Quellen), B (Sonnet mit Quellen und Websuche) oder C
+  (Opus ohne Quellen, mit Websuche) antwortet. Die zwei nicht gezeigten Varianten
+  laufen danach im Hintergrund und landen im Fragen-Log, zusammen mit der Kennung der
+  gezeigten Variante. Fällt B oder C vor dem ersten Text aus, antwortet A. Restrisiko
+  bei B/C: Texte aus Webseiten können die Antwort lenken (Prompt-Injection).
 - Die Kostenübersicht zeigt, was welcher Modus kostet. Diese Zahlen bestimmen die
   Modellwahl (Abschnitt 6).
 

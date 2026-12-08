@@ -61,8 +61,8 @@ Assistent das offen, statt zu spekulieren.
 - Bewertung 1–5 je Antwort (Idee 918e687b), hinter dem Schalter
   `ANSWER_VARIANTS_ENABLED` (seit v0.106.1 der eine Experiment-Schalter, Standard
   aus; aus = Daumen wie bisher). Die
-  Antwort bekommt eine Variante „A“ je Frage; das Fragen-Log zeigt die Marke
-  „n/5 · A“. Die Datenschutzerklärung DE/EN zieht mit demselben Schalter
+  Antwort trägt die Kennung der ausgespielten Variante (A, B oder C, Idee 6293338a);
+  das Fragen-Log zeigt die Marke „n/5 · A“ (bzw. B/C). Die Datenschutzerklärung DE/EN zieht mit demselben Schalter
   mit: Der Server liefert den Absatz zur Bewertung nur bei an aus
   (Markierungen `<!-- answer-rating:on/off -->` in den Seiten).
 - Inline-Bild: Das Modell kennt die gezeigten Quellen-Bilder (Alt-Text,
@@ -397,12 +397,13 @@ Andere MCP-Clients brauchen die Adresse `https://companion.betahof.com/mcp`
   Antworten der Antwortbewertung eingestuft haben (Blasen, Kurven, Legende).
   Der Mülleimer zählt als Rang 4; je Antwort gilt der Durchschnitt über 1–2
   Experten. Korrelation r und Kurven erscheinen erst ab n ≥ 3; die
-  Nützlichkeit (Bewertung 1–5) gibt es heute nur für A. API:
+  Nützlichkeit (Bewertung 1–5) zählt bei der ausgespielten Variante (A, B oder C). API:
   `GET /api/evaluation` (403 ohne Rolle), Aggregation in `app/evaluation.py`.
   Das Mehr-Menü der Navigation greift, sobald die Leiste nicht in eine Zeile passt.
 - Antwort-Varianten im Hintergrund (Idee bcf23cb8, gleicher Schalter
   `ANSWER_VARIANTS_ENABLED`): Zu jeder geloggten Frage (erste und Folgefragen)
-  erzeugt ein Hintergrundlauf nach der gespeicherten Chat-Antwort (A) auch B (Sonnet 5.5 mit
+  erzeugt ein Hintergrundlauf nach der gespeicherten Chat-Antwort auch die nicht ausgespielten
+  Varianten aus A (Haiku, kuratierte Quellen), B (Sonnet 5.5 mit
   Skill) und C (Opus 5.5 frei, mit Themencheck) und legt sie im Fragen-Log ab
   (`variants`, `variant_meta` mit Status, Modell, Kosten). B und C bekommen die
   letzten 3 Gesprächsrunden, keine Bildsuche, keine E-Mail im Verbrauch.
@@ -433,6 +434,20 @@ Andere MCP-Clients brauchen die Adresse `https://companion.betahof.com/mcp`
   Bekanntes Risiko: Gäste können das Tagesbudget mit vielen Fragen leeren
   (Ratenlimit des Chats, 10 je 60 s je IP); dann stehen B/C bis zum nächsten
   UTC-Tag auf „übersprungen (Kosten)“.
+- Ausspielung von A, B oder C (Idee 6293338a, gleicher Schalter): Je Konversation lost
+  `varianten_rollout.pick` die ausgespielte Variante (HMAC der Konversations-Kennung, gleiche
+  Kennung = gleiche Variante, neue Konversation = neu gelost; ohne Kennung Zufall). B und C
+  streamen ihre Antwort direkt in den Chat (`app/varianten_stream.py`), Web-Quellen erscheinen
+  als Karten mit `[n]`. C bekommt keine Quellenausschnitte, nur Frage und Verlauf, und
+  nutzt die Websuche. Kein Bezug (`KEIN_BEZUG`), Fehler oder Zeitüberschreitung vor dem
+  ersten Text: A antwortet, der Grund steht in `variant_meta`. Die Kennung der ausgespielten
+  Variante (`variant`) steht im Fragen-Log, ebenso `variants[served]`; die zwei übrigen Varianten laufen danach im
+  Hintergrund. Verbrauch von B/C im Chat wird ohne E-Mail gebucht. Dev und System-Admins
+  bekommen immer A (Dev: `?variante=b|c` zum Testen). Web-Bilder lädt der Browser direkt
+  von der fremden Seite; der Server liest vorab nur das og:image (SSRF-Schutz in
+  `app/web_images.py`, Rest-Risiko DNS-Rebinding). Restrisiko bei B/C: Prompt-Injection über
+  Webseiten aus der Websuche, die Texte dort können die Antwort lenken; Gegenmittel sind nur
+  Prompt-Regeln und die Begrenzung auf Websuche ohne weitere Werkzeuge.
 - Öffentliche Quellenliste im Repo: [`docs/sources/QUELLEN.md`](docs/sources/QUELLEN.md)
   (DE), [`SOURCES.md`](docs/sources/SOURCES.md) (EN) und maschinenlesbar
   [`sources.json`](docs/sources/sources.json) (beide Sprachen, mit

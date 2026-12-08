@@ -9,48 +9,336 @@
     "quality_profile": "standard"
   },
   "lanes": [
-    { "id": "ui", "label": "Chat-Oberflaeche" },
-    { "id": "retrieval", "label": "Quellen-Suche" },
-    { "id": "boost", "label": "Autor:innen-Erkennung", "variant": "exception" },
-    { "id": "llm", "label": "Sprachmodell" },
-    { "id": "evidence", "label": "Belege & Zitate", "variant": "exception" }
+    {
+      "id": "ui",
+      "label": "Chat-Oberflaeche"
+    },
+    {
+      "id": "retrieval",
+      "label": "Quellen-Suche"
+    },
+    {
+      "id": "boost",
+      "label": "Autor:innen-Erkennung",
+      "variant": "exception"
+    },
+    {
+      "id": "llm",
+      "label": "Sprachmodell"
+    },
+    {
+      "id": "evidence",
+      "label": "Belege & Zitate",
+      "variant": "exception"
+    }
   ],
   "phases": [
-    { "id": "intake", "label": "Frage stellen", "fromCol": 0, "toCol": 1 },
-    { "id": "retrieve", "label": "Quellen finden", "fromCol": 2, "toCol": 3, "variant": "emphasis" },
-    { "id": "respond", "label": "Antworten + belegen", "fromCol": 4, "toCol": 5, "variant": "dashed" }
+    {
+      "id": "intake",
+      "label": "Frage stellen",
+      "fromCol": 0,
+      "toCol": 1
+    },
+    {
+      "id": "retrieve",
+      "label": "Quellen finden",
+      "fromCol": 2,
+      "toCol": 3,
+      "variant": "emphasis"
+    },
+    {
+      "id": "respond",
+      "label": "Antworten + belegen",
+      "fromCol": 4,
+      "toCol": 5,
+      "variant": "dashed"
+    }
   ],
   "groups": [
-    { "id": "boost_group", "label": "Nur bei Autor:innen-Erwaehnung", "lane": "boost", "fromCol": 2, "toCol": 2, "variant": "security" },
-    { "id": "evidence_group", "label": "Zitat-Beleg-Pfad", "lane": "evidence", "fromCol": 4, "toCol": 5, "variant": "dashed" }
+    {
+      "id": "boost_group",
+      "label": "Nur bei Autor:innen-Erwaehnung",
+      "lane": "boost",
+      "fromCol": 2,
+      "toCol": 2,
+      "variant": "security"
+    },
+    {
+      "id": "evidence_group",
+      "label": "Zitat-Beleg-Pfad",
+      "lane": "evidence",
+      "fromCol": 4,
+      "toCol": 5,
+      "variant": "dashed"
+    }
   ],
-  "mainPath": ["user", "chat", "search", "rerank", "claude", "answer"],
+  "mainPath": [
+    "user",
+    "chat",
+    "search",
+    "rerank",
+    "claude",
+    "answer"
+  ],
   "nodes": [
-    { "id": "user", "lane": "ui", "col": 0, "type": "external", "label": "Nutzer:in", "sublabel": "stellt Frage", "width": 132 },
-    { "id": "chat", "lane": "ui", "col": 1, "type": "frontend", "label": "Chat-UI", "sublabel": "Frage + Verlauf", "width": 132 },
-    { "id": "answer", "lane": "ui", "col": 5, "type": "frontend", "label": "Antwort im Chat", "sublabel": "[n] anklickbar, 1 Inline-Bild", "width": 132 },
-    { "id": "rating", "lane": "retrieval", "col": 0, "type": "frontend", "label": "Bewertung 1-5", "sublabel": "answer-Event: log_id", "width": 132 },
-    { "id": "search", "lane": "retrieval", "col": 2, "type": "database", "label": "Vektorsuche", "sublabel": "ChromaDB + Web-Index", "width": 132 },
-    { "id": "rerank", "lane": "retrieval", "col": 3, "type": "backend", "label": "Relevanz-Ranking", "sublabel": "Top-K, max. 2 je Quelle/Autor:in", "width": 132 },
-    { "id": "log", "lane": "retrieval", "col": 1, "type": "database", "label": "Fragen-Log", "sublabel": "alle Fragen / keine Antwort", "width": 132 },
-    { "id": "boost", "lane": "boost", "col": 2, "type": "backend", "label": "Autor:innen-Boost", "sublabel": "Nachname/Tippfehler-Abgleich", "tag": "Distanz-Rabatt", "width": 132 },
-    { "id": "claude", "lane": "llm", "col": 4, "type": "cloud", "label": "Claude Haiku 4.5", "sublabel": "Antwort + Zitate + Bildmarker", "width": 132 },
-    { "id": "quotes", "lane": "evidence", "col": 4, "type": "database", "label": "Zitat-Block", "sublabel": "woertliche Belege je [n]", "tag": "---QUOTES---", "width": 132 },
-    { "id": "highlight", "lane": "evidence", "col": 5, "type": "backend", "label": "Zitat-Highlighting", "sublabel": "anfuehrungszeichen-tolerant", "width": 132 }
+    {
+      "id": "user",
+      "lane": "ui",
+      "col": 0,
+      "type": "external",
+      "label": "Nutzer:in",
+      "sublabel": "stellt Frage",
+      "width": 132
+    },
+    {
+      "id": "chat",
+      "lane": "ui",
+      "col": 1,
+      "type": "frontend",
+      "label": "Chat-UI",
+      "sublabel": "Frage + Verlauf",
+      "width": 132
+    },
+    {
+      "id": "answer",
+      "lane": "ui",
+      "col": 5,
+      "type": "frontend",
+      "label": "Antwort im Chat",
+      "sublabel": "[n] anklickbar, 1 Inline-Bild",
+      "width": 132
+    },
+    {
+      "id": "rating",
+      "lane": "retrieval",
+      "col": 0,
+      "type": "frontend",
+      "label": "Bewertung 1-5",
+      "sublabel": "answer-Event: log_id",
+      "width": 132
+    },
+    {
+      "id": "search",
+      "lane": "retrieval",
+      "col": 2,
+      "type": "database",
+      "label": "Vektorsuche",
+      "sublabel": "ChromaDB + Web-Index",
+      "width": 132
+    },
+    {
+      "id": "rerank",
+      "lane": "retrieval",
+      "col": 3,
+      "type": "backend",
+      "label": "Relevanz-Ranking",
+      "sublabel": "Top-K, max. 2 je Quelle",
+      "width": 132
+    },
+    {
+      "id": "log",
+      "lane": "retrieval",
+      "col": 1,
+      "type": "database",
+      "label": "Fragen-Log",
+      "sublabel": "alle Fragen / keine Antwort",
+      "width": 132
+    },
+    {
+      "id": "boost",
+      "lane": "boost",
+      "col": 2,
+      "type": "backend",
+      "label": "Autor:innen-Boost",
+      "sublabel": "Nachname/Tippfehler-Abgleich",
+      "tag": "Distanz-Rabatt",
+      "width": 132
+    },
+    {
+      "id": "claude",
+      "lane": "llm",
+      "col": 4,
+      "type": "cloud",
+      "label": "Claude Haiku 4.5",
+      "sublabel": "Antwort + Zitate + Bildmarker",
+      "width": 132
+    },
+    {
+      "id": "quotes",
+      "lane": "evidence",
+      "col": 4,
+      "type": "database",
+      "label": "Zitat-Block",
+      "sublabel": "woertliche Belege je [n]",
+      "tag": "---QUOTES---",
+      "width": 132
+    },
+    {
+      "id": "highlight",
+      "lane": "evidence",
+      "col": 5,
+      "type": "backend",
+      "label": "Zitat-Highlighting",
+      "sublabel": "anfuehrungszeichen-tolerant",
+      "width": 132
+    },
+    {
+      "id": "pick",
+      "lane": "ui",
+      "col": 2,
+      "type": "backend",
+      "label": "Los je Konversation",
+      "sublabel": "A / B / C, nur bei Schalter",
+      "width": 132
+    },
+    {
+      "id": "bc",
+      "lane": "ui",
+      "col": 4,
+      "type": "cloud",
+      "label": "B Sonnet / C Opus",
+      "sublabel": "Websuche, Stream; Fehler: A",
+      "width": 132
+    },
+    {
+      "id": "bg",
+      "lane": "retrieval",
+      "col": 5,
+      "type": "database",
+      "label": "Hintergrund",
+      "sublabel": "nicht gezeigte Varianten",
+      "width": 132
+    }
   ],
   "edges": [
-    { "id": "ask", "from": "user", "to": "chat", "variant": "default" },
-    { "id": "log-question", "from": "chat", "to": "log", "label": "protokolliert alle Fragen", "variant": "dashed", "role": "branch" },
-    { "id": "embed-search", "from": "chat", "to": "search", "label": "Frage embedden", "variant": "emphasis" },
-    { "id": "author-check", "from": "search", "to": "boost", "label": "Autor:in erkannt?", "variant": "security", "role": "branch" },
-    { "id": "boost-rerank", "from": "boost", "to": "rerank", "label": "Distanz-Rabatt", "variant": "dashed" },
-    { "id": "search-rerank", "from": "search", "to": "rerank", "variant": "default" },
-    { "id": "context-claude", "from": "rerank", "to": "claude", "label": "Top-K Kontext", "variant": "emphasis" },
-    { "id": "claude-quotes", "from": "claude", "to": "quotes", "label": "---QUOTES---", "variant": "dashed" },
-    { "id": "quotes-highlight", "from": "quotes", "to": "highlight", "variant": "default" },
-    { "id": "claude-answer", "from": "claude", "to": "answer", "label": "sichtbarer Text", "variant": "emphasis", "role": "return", "fromSide": "right", "toSide": "right", "route": "outside-right" },
-    { "id": "highlight-answer", "from": "highlight", "to": "answer", "label": "Highlights je Quelle", "variant": "emphasis" },
-    { "id": "rating-log", "from": "rating", "to": "log", "label": "answer-rating", "variant": "dashed", "role": "branch" }
+    {
+      "id": "ask",
+      "from": "user",
+      "to": "chat",
+      "variant": "default"
+    },
+    {
+      "id": "log-question",
+      "from": "chat",
+      "to": "log",
+      "label": "protokolliert alle Fragen",
+      "variant": "dashed",
+      "role": "branch"
+    },
+    {
+      "id": "embed-search",
+      "from": "chat",
+      "to": "search",
+      "label": "Frage embedden",
+      "variant": "emphasis"
+    },
+    {
+      "id": "author-check",
+      "from": "search",
+      "to": "boost",
+      "label": "Autor:in erkannt?",
+      "variant": "security",
+      "role": "branch"
+    },
+    {
+      "id": "boost-rerank",
+      "from": "boost",
+      "to": "rerank",
+      "label": "Distanz-Rabatt",
+      "variant": "dashed"
+    },
+    {
+      "id": "search-rerank",
+      "from": "search",
+      "to": "rerank",
+      "variant": "default"
+    },
+    {
+      "id": "context-claude",
+      "from": "rerank",
+      "to": "claude",
+      "label": "Top-K Kontext",
+      "variant": "emphasis"
+    },
+    {
+      "id": "claude-quotes",
+      "from": "claude",
+      "to": "quotes",
+      "label": "---QUOTES---",
+      "variant": "dashed"
+    },
+    {
+      "id": "quotes-highlight",
+      "from": "quotes",
+      "to": "highlight",
+      "variant": "default"
+    },
+    {
+      "id": "claude-answer",
+      "from": "claude",
+      "to": "answer",
+      "label": "sichtbarer Text",
+      "variant": "emphasis",
+      "role": "return",
+      "fromSide": "right",
+      "toSide": "right",
+      "route": "outside-right"
+    },
+    {
+      "id": "highlight-answer",
+      "from": "highlight",
+      "to": "answer",
+      "label": "Highlights je Quelle",
+      "variant": "emphasis"
+    },
+    {
+      "id": "rating-log",
+      "from": "rating",
+      "to": "log",
+      "label": "answer-rating",
+      "variant": "dashed",
+      "role": "branch"
+    },
+    {
+      "id": "chat-pick",
+      "from": "chat",
+      "to": "pick",
+      "label": "Konversation losen",
+      "variant": "dashed",
+      "role": "branch"
+    },
+    {
+      "id": "pick-bc",
+      "from": "pick",
+      "to": "bc",
+      "label": "B oder C",
+      "variant": "dashed",
+      "role": "branch"
+    },
+    {
+      "id": "bc-answer",
+      "from": "bc",
+      "to": "answer",
+      "label": "Stream + Web-Karten",
+      "variant": "dashed",
+      "role": "branch"
+    },
+    {
+      "id": "pick-bg",
+      "from": "pick",
+      "to": "bg",
+      "label": "Rest im Hintergrund",
+      "variant": "dashed",
+      "role": "branch"
+    },
+    {
+      "id": "bg-log",
+      "from": "bg",
+      "to": "log",
+      "label": "Varianten + Kennung",
+      "variant": "dashed",
+      "role": "branch"
+    }
   ],
   "cards": [
     {
@@ -68,6 +356,15 @@
       "items": [
         "Erkennt vollen Namen, Nachnamen allein oder Tippfehler",
         "Rabatt nur pro Quelle bei passendem Schlagwort staerker"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Antwort-Varianten (Schalter)",
+      "items": [
+        "Los je Konversation: A, B oder C wird gezeigt",
+        "C ohne Quellen, Fehler vor erstem Text: A antwortet",
+        "Die zwei uebrigen laufen im Hintergrund ins Fragen-Log"
       ]
     }
   ]
