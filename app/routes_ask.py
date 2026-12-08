@@ -67,10 +67,6 @@ router = APIRouter()
 
 
 # Idee 6293338a: sichtbarer Text von B/C beim Streamen (Logik in varianten_stream).
-def _visible_variant_text(*args, **kwargs):
-    return varianten_stream.visible_variant_text(*args, **kwargs)
-
-
 def answer_rating_enabled() -> bool:
     # Idee bcf23cb8: ein Schalter fürs ganze Experiment (vorher ANSWER_RATING_ENABLED).
     return main.answer_variants_enabled()
@@ -246,6 +242,8 @@ def _ask_event_stream(
                 yield json.dumps({"type": "answer", "answer": early_answer_text, **(answer_extra or {})}) + "\n"
                 answer_sent = True
     except Exception:
+        if log_id and fallback:  # Idee 6293338a: A nach Fallback gescheitert - Grund und Kennung bleiben im Log
+            question_log.set_answer(log_id, "", served="a", meta=fallback.get("meta"))
         yield json.dumps({"type": "error", "message": i18n.get_message("ask_llm_failed", lang)}) + "\n"
         return
 
@@ -598,6 +596,8 @@ def ask(question: QuestionIn, request: Request, x_lang: str = Header(default=i18
             first=question.is_first_message,
             variant=served.upper() if rating_on else None,
         )
+        if not log_id:
+            served = "a"  # nicht lesbares Log: nichts auswerten, nichts ausspielen
     # Idee 918e687b: Dev (kein Logging) bekommt eine Wegwerf-id, Systemadmin
     # in Prod null (Frontend zeigt dann Daumen).
     answer_extra = None

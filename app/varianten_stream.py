@@ -38,9 +38,8 @@ try:
 except ValueError:
     _slots = threading.BoundedSemaphore(2)
 
-# Ein halber Bildmarker am Ende (auch "[", "[bi") und ein noch offener Markdown-Link werden zurückgehalten.
-_OPEN_MARKER_RE = re.compile(r"\[(?:b|bi|bil|bild)?\Z|\[bild:[^\]\n]{0,12}\Z", re.I)
-_LINK_TAIL_RE = re.compile(r"\[[^\[\]]{0,200}\Z|\[[^\[\]]{0,200}\]\Z|\[[^\[\]]{0,200}\]\([^\s]{0,500}\Z")
+# Zurückgehalten am Ende: halber Bildmarker ("[bi"), offener Markdown-Link und der Anfang von [[KEIN_BEZUG]].
+_LINK_TAIL_RE = re.compile(r"\[\[[^\[\]]{0,40}\]{0,2}\Z|\[[^\[\]]{0,200}\Z|\[[^\[\]]{0,200}\]\Z|\[[^\[\]]{0,200}\]\([^\s]{0,500}\Z")
 
 
 def visible_variant_text(buf: str, offered: list[int], final: bool = False) -> str:
@@ -53,7 +52,7 @@ def visible_variant_text(buf: str, offered: list[int], final: bool = False) -> s
     if final:
         text = llm.drop_partial_marker(text)
     else:
-        hold = _PENDING_IMAGE_MARKER_RE.search(text) or _OPEN_MARKER_RE.search(text)
+        hold = _PENDING_IMAGE_MARKER_RE.search(text)
         text = text[: hold.start()] if hold else text
     text = rv._MD_LINK_RE.sub(lambda m: m.group(1), llm.filter_image_markers(text, offered))
     if not final:
@@ -99,7 +98,17 @@ def stream(served: str, a: dict):
     box: dict = {}
     todo = "abc".replace(key, "")
 
-    def log(result: dict, partial_ok: bool = False) -> None:
+    flags = {"logged": False, "started": False}
+
+    def start_background() -> None:
+        if flags["logged"] and not flags["started"]:
+            flags["started"] = True
+            try:
+                varianten_rollout.start(a["log_id"], a["question_text"], a["history"], lang, todo)
+            except Exception:
+                logger.exception("Hintergrund der Variante %s nicht gestartet", key)
+
+    def log(result: dict, partial_ok: bool = False, background: bool = True) -> None:
         """Antwort (mit Markdown-Links), Kennung und Meta ins Fragen-Log; der Rest läuft im Hintergrund.
         partial_ok: Client weg, der Lauf wurde abgebrochen - der bis dahin geschriebene Text steht im Log
         (Meta zeigt "timeout")."""
@@ -111,7 +120,9 @@ def stream(served: str, a: dict):
             text = _truncate_for_log(llm.strip_image_markers(text), main.ANSWER_FEEDBACK_MAX_ANSWER_CHARS)
             meta = {**varianten_rollout.waiting_meta(todo), key: varianten_rollout._meta(status, model, started_iso, result)}
             question_log.set_answer(a["log_id"], text, served=key, meta=meta)
-            varianten_rollout.start(a["log_id"], a["question_text"], a["history"], lang, todo)
+            flags["logged"] = True
+            if background:
+                start_background()
         except Exception:
             logger.exception("Fragen-Log der ausgespielten Variante %s fehlgeschlagen", key)
 
@@ -173,8 +184,11 @@ def stream(served: str, a: dict):
                     buf = ""
             elif not stopped:
                 buf += payload
+                if rv.KEIN_BEZUG in buf:  # nie senden, auch nicht nach dem ersten delta (endet dann als error)
+                    stopped = True
+                    continue
                 visible = visible_variant_text(buf, offered)
-                if not sent and (len(visible) < VARIANT_STREAM_MIN_LEN or rv.KEIN_BEZUG in buf):
+                if not sent and len(visible) < VARIANT_STREAM_MIN_LEN:
                     continue
                 if visible.startswith(sent) and len(visible) > len(sent):
                     yield _line({"type": "delta", "text": visible[len(sent):]})
@@ -186,11 +200,12 @@ def stream(served: str, a: dict):
             reason = "no_topic" if result.get("offer") else result.get("status", "error")
             if not sent:
                 return _fallback(key, model, reason, result, started_iso)
+            log(result)  # vor dem yield: bricht der Client am error ab, steht das Log
             yield _line({"type": "error", "message": i18n.get_message("ask_llm_failed", lang)})
-            log(result)
             return None
         text_md = result["answer"]
         offset = len(a["chunk_refs"]) if key == "b" else 0
+        log(result, background=False)  # vor dem ersten yield der Endphase; Hintergrund erst nach answer
         if not stopped:
             rest = _remaining(sent, visible_variant_text(text_md, offered, final=True))
             if rest:
@@ -207,7 +222,7 @@ def stream(served: str, a: dict):
             "sources": [r.model_dump() for r in corpus] + [r.model_dump() for r in rv._as_chat_refs(result, offset)],
         })
         yield _line({"type": "answer", "answer": text_chat, **(a["answer_extra"] or {})})
-        log(result)
+        start_background()
         try:  # Bilder erst nach dem Text (og:image-Abruf braucht bis zu 12 s)
             if result["web_sources"]:
                 result["web_images"] = rv.web_image_entries([s["url"] for s in result["web_sources"]])
@@ -222,11 +237,14 @@ def stream(served: str, a: dict):
         logger.exception("Variante %s im Chat fehlgeschlagen", key)
         with lock:
             st["handled"] = True
-        if not sent:
+        if not sent and not flags["logged"]:
             return _fallback(key, model, "error", None, started_iso)
+        if not flags["logged"] and "result" in box:
+            log(box["result"])
         yield _line({"type": "error", "message": i18n.get_message("ask_llm_failed", lang)})
         return None
     finally:
+        start_background()  # Client weg nach dem Log: der Rest läuft trotzdem
         stop.set()
         with lock:
             st["closed"] = True
