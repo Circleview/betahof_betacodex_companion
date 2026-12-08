@@ -1,0 +1,30 @@
+"""Idee 6c29251b: Seite Antwortbewertung - jeder verwendete i18n-Schluessel
+existiert in DE und EN, der Nav-Eintrag ist nur fuer system_admin sichtbar."""
+import json
+import re
+from pathlib import Path
+
+STATIC = Path(__file__).resolve().parent.parent / "static"
+
+
+def _used_keys():
+    src = (STATIC / "answer-review.js").read_text(encoding="utf-8") + (STATIC / "answer-review.html").read_text(encoding="utf-8")
+    keys = set(re.findall(r"""['"`](answerReview\.[\w.${}]+)['"`]""", src))
+    keys |= set(re.findall(r'data-i18n[\w-]*="([\w.]+)"', src))
+    keys.add("index.viewAnswerReview")
+    return {k for k in keys if "${" not in k}
+
+
+def test_used_i18n_keys_exist_in_both_languages():
+    for lang in ("de", "en"):
+        d = json.loads((STATIC / "i18n" / f"{lang}.json").read_text(encoding="utf-8"))
+        assert not [k for k in _used_keys() if k not in d], lang
+    for r in (1, 2, 3):
+        for lang in ("de", "en"):
+            d = json.loads((STATIC / "i18n" / f"{lang}.json").read_text(encoding="utf-8"))
+            assert f"answerReview.medal.{r}" in d and f"answerReview.tip.free.{r}" in d
+
+
+def test_nav_link_only_for_system_admin():
+    header = (STATIC / "header.js").read_text(encoding="utf-8")
+    assert re.search(r"id: 'answer-review-link', href: '/answer-review.html'[^\n]*gated: 'system_admin'", header)

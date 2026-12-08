@@ -109,6 +109,15 @@ const VARIANTEN_ICON =
   '<rect x="16.5" y="4" width="4.5" height="16" rx="1"></rect>' +
   '</svg>';
 
+// Idee 6c29251b: Antwortbewertung (nur System-Admins) - Siegerpodest.
+const ANSWER_REVIEW_ICON =
+  '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" ' +
+  'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+  '<rect x="2.5" y="12" width="5.5" height="8" rx="1"></rect>' +
+  '<rect x="9.25" y="5" width="5.5" height="15" rx="1"></rect>' +
+  '<rect x="16" y="9" width="5.5" height="11" rx="1"></rect>' +
+  '</svg>';
+
 // Drei Punkte im Kreis: Knopf des "Mehr"-Menüs auf dem Handy.
 const MORE_ICON =
   '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" ' +
@@ -135,6 +144,7 @@ const NAV_LINKS = [
   { id: 'question-log-link', href: '/question-log.html', icon: QUESTION_LOG_ICON, titleKey: 'index.viewQuestionLog', gated: 'system_admin', more: true },
   { id: 'changelog-link', href: '/changelog.html', icon: CHANGELOG_ICON, titleKey: 'index.viewChangelog', gated: 'quellen_pfleger', more: true },
   { id: 'varianten-link', href: '/varianten', icon: VARIANTEN_ICON, titleKey: 'index.viewVarianten', gated: 'system_admin', more: true },
+  { id: 'answer-review-link', href: '/answer-review.html', icon: ANSWER_REVIEW_ICON, titleKey: 'index.viewAnswerReview', gated: 'system_admin', more: true },
 ];
 
 // Gleiches Warndreieck-Motiv wie das bestehende Vorbild für fehlgeschlagene
