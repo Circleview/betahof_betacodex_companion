@@ -134,7 +134,7 @@ const MORE_ICON =
 // einen defekten Link hat (siehe updateBrokenLinksBadge unten), damit das
 // von JEDER Seite aus auffällt, nicht erst nach dem Öffnen der
 // Quellenübersicht.
-// more: Idee dce2e57f - auf dem Handy (<= 480 px) wandert der Eintrag aus der
+// more: Idee dce2e57f - unter 960 px Breite wandert der Eintrag aus der
 // Leiste in das "Mehr"-Menü (siehe nav-more.js); am Desktop bleibt er in der Leiste.
 const NAV_LINKS = [
   { id: 'conversation-link', href: '/', icon: CONVERSATION_ICON, titleKey: 'index.viewConversation', gated: false },
