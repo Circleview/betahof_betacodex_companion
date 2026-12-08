@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { renderMarkdown } from '../static/markdown.js';
-import { answerHtml, createRunGuard, formatCost, isSubmitShortcut, safeHref, safeImageSrc, splitAtImageMarker } from '../app/varianten/varianten-render.js';
+import { answerHtml, createRunGuard, formatCost, formatTotalCost, isSubmitShortcut, safeHref, safeImageSrc, splitAtImageMarker } from '../app/varianten/varianten-render.js';
 
 test('javascript:-Link wird kein <a>', () => {
   const html = answerHtml('Klick [hier](javascript:alert(1)) jetzt', renderMarkdown);
@@ -87,4 +87,13 @@ test('Cmd/Strg/Umschalt+Enter sendet, Enter allein und IME nicht', () => {
   assert.equal(isSubmitShortcut({ key: 'Enter' }), false);
   assert.equal(isSubmitShortcut({ key: 'Enter', metaKey: true, isComposing: true }), false);
   assert.equal(isSubmitShortcut({ key: 'a', metaKey: true }), false);
+});
+
+test('Gesamtsumme: unbekannte Kosten zählen nie als 0', () => {
+  assert.equal(formatTotalCost([0.1, 0.2], false, 'de'), '0,3000 €');
+  assert.equal(formatTotalCost([0.1, null], false, 'de'), '≥ 0,1000 €');
+  assert.equal(formatTotalCost([null, undefined], false, 'de'), 'unbekannt');
+  assert.equal(formatTotalCost([null], true, 'en'), 'unknown');
+  assert.equal(formatTotalCost([0.1, 0.2], true, 'en'), '≥ 0.3000 €');
+  assert.equal(formatTotalCost([], false, 'de'), '0,0000 €');
 });
