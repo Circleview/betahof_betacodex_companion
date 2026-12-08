@@ -28,6 +28,8 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setattr(ratelimit, "_request_log", {})
     monkeypatch.setattr(auth, "_consumed_jti", {})
     monkeypatch.setattr(auth, "_JTI_FILE", tmp_path / "jti.json")
+    # Ohne .env (CI) ist das Login-Cookie "secure" und geht über http://testserver nicht mit.
+    monkeypatch.setattr(main_module, "IS_DEV_ENVIRONMENT", True)
 
     def login(email, role):
         client = TestClient(main_module.app)
