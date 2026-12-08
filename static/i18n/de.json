@@ -84,6 +84,7 @@
   "auth.statusActive": "aktiv",
   "auth.roleQuellenPfleger": "Quellen-Pfleger:in",
   "auth.roleMcpNutzer": "MCP-Nutzung",
+  "auth.roleAntwortPruefer": "Antwort-Qualitätsprüfer:in",
   "auth.roleUserAdmin": "User-Admin",
   "auth.roleSystemAdmin": "System-Admin",
 
@@ -669,7 +670,7 @@
   "answerReview.kicker": "Echte Frage aus dem Log · neu für dich",
   "answerReview.intro": "Du siehst alle drei Antworten in zufälliger Reihenfolge. Aus welcher Variante sie stammen, bleibt verborgen. Jeder Rang geht nur einmal auf den Rangbalken (1 = beste mit Blick auf die Beta-Kodex-Theorie). Vergebene Ränge sind bei den anderen Antworten gesperrt. Ein zweiter Klick auf deinen Rang gibt ihn wieder frei. Eine vollkommen ungeeignete Antwort nimmst du mit dem Mülleimer neben den Balken aus dem Ranking. Mindestens eine Antwort bleibt im Ranking.",
   "answerReview.loading": "Lade Frage …",
-  "answerReview.noAccess": "Diese Seite ist nur für System-Admins zugänglich.",
+  "answerReview.noAccess": "Diese Seite ist nur mit der Rolle Antwort-Qualitätsprüfer:in oder als System-Admin zugänglich.",
   "answerReview.loadFailed": "Die Frage konnte nicht geladen werden. Bitte später erneut versuchen.",
   "answerReview.saveFailed": "Speichern fehlgeschlagen. Der gespeicherte Stand wird neu geladen.",
   "answerReview.emptyTitle": "Alles bewertet",

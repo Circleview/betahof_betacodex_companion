@@ -84,6 +84,7 @@
   "auth.statusActive": "active",
   "auth.roleQuellenPfleger": "Source manager",
   "auth.roleMcpNutzer": "MCP access",
+  "auth.roleAntwortPruefer": "Answer quality reviewer",
   "auth.roleUserAdmin": "User admin",
   "auth.roleSystemAdmin": "System admin",
 
@@ -669,7 +670,7 @@
   "answerReview.kicker": "Real question from the log · new to you",
   "answerReview.intro": "You see all three answers in random order. Which variant each one comes from stays hidden. Each rank can be used once on the rank bars (1 = best with regard to BetaCodex theory). Ranks already given are locked on the other answers. A second click on your rank frees it again. Use the trash can next to the bars to take a completely unsuitable answer out of the ranking. At least one answer stays in the ranking.",
   "answerReview.loading": "Loading question …",
-  "answerReview.noAccess": "This page is only available to system admins.",
+  "answerReview.noAccess": "This page is only available with the answer quality reviewer role or as a system admin.",
   "answerReview.loadFailed": "The question could not be loaded. Please try again later.",
   "answerReview.saveFailed": "Saving failed. The saved state is being reloaded.",
   "answerReview.emptyTitle": "All reviewed",
