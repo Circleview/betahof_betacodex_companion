@@ -362,10 +362,11 @@ Andere MCP-Clients brauchen die Adresse `https://companion.betahof.com/mcp`
 - Echtes, einladungsbasiertes Login-System (Magic Link, kein Passwort)
   mit abgestuften Rollen: anonymes Fragenstellen bleibt für alle offen,
   Quellenpflege ist `quellen_pfleger` vorbehalten, `mcp_nutzer` erlaubt den
-  MCP-Zugang zum Kreativ-Modus, `user_admin` verwaltet Einladungen,
-  `system_admin` darf alles. Ein Konto kann mehrere Rollen haben – sie
+  MCP-Zugang zum Kreativ-Modus, `antwort_pruefer` darf Antworten in der
+  Antwortbewertung bewerten (sonst nichts; seine Fragen landen nicht im
+  Fragen-Log), `user_admin` verwaltet Einladungen, `system_admin` darf alles. Ein Konto kann mehrere Rollen haben – sie
   werden auf der eigenen Seite „Nutzerverwaltung“ einzeln per Häkchen
-  vergeben und entzogen (Admin-Rollen nur durch System-Admins). Dort lassen
+  vergeben und entzogen (Admin-Rollen, auch `antwort_pruefer`, nur durch System-Admins). Dort lassen
   sich Personen mit mehreren Rollen einladen, Einladungen erneut senden und
   Konten entfernen.
 - Kostenübersicht (`costs.html`): System-Admins sehen die Kosten aller
@@ -379,7 +380,7 @@ Andere MCP-Clients brauchen die Adresse `https://companion.betahof.com/mcp`
 - Alle Fragen und Antworten im Konversationsmodus werden je Konversation
   über eine zufällige Kennung (ohne IP-Adresse oder Konto) separat
   protokolliert und helfen dabei, Lücken im Quellenbestand zu erkennen.
-- Antwortbewertung (`answer-review.html`, nur System-Admins, Schalter
+- Antwortbewertung (`answer-review.html`, nur Antwort-Qualitätsprüfer:innen und System-Admins, Schalter
   `ANSWER_VARIANTS_ENABLED`, Standard aus): Admins bewerten Antworten aus dem
   Fragen-Log blind (ohne Variantenname) per Rang und Mülleimer. Jede Antwort
   bekommt höchstens 2 Bewertungen; Zurückstellen sperrt sie 3 Tage für die
@@ -560,8 +561,8 @@ unter `data/chroma/`), Embeddings lokal über `sentence-transformers`
 API (`claude-haiku-4-5-20251001`) mit striktem quellenbasiertem
 System-Prompt und Chunk-Referenzen; `/api/ask` antwortet als
 NDJSON-Stream. Auth ist ein selbstgebautes Magic-Link-System
-(`app/auth.py`, `app/users.py`, `app/mail.py`) mit drei Rollen
-(`quellen_pfleger`, `user_admin`, `system_admin`) plus anonymem
+(`app/auth.py`, `app/users.py`, `app/mail.py`) mit fünf Rollen
+(`quellen_pfleger`, `mcp_nutzer`, `antwort_pruefer`, `user_admin`, `system_admin`) plus anonymem
 Lesezugriff; Sessions laufen über signierte Cookies. Schreibende Endpunkte
 sind gegen Bots über Rate-Limiting (`app/ratelimit.py`) und Cloudflare
 Turnstile (`app/captcha.py`) abgesichert, dazu eine pfadabhängige
