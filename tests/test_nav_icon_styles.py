@@ -23,7 +23,7 @@ def test_more_menu_follows_measured_fit_not_fixed_width():
     """Idee a31f86f0: Das Mehr-Menü greift, wenn die Leiste nicht in eine Zeile
     passt (gemessen in header.js), nicht ab fester Breite."""
     css = (ROOT / "static/style.css").read_text(encoding="utf-8")
-    hide = css.index(".nav-more-item {\n    display: none")
+    hide = css.index(".nav-more-item {\n  display: none")
     rule_start = css.rindex("}", 0, hide) + 1
     assert "@media" not in css[rule_start:hide], css[rule_start:hide]
     assert "site-header--nav-collapsed" in css[rule_start:hide]
