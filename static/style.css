@@ -6589,6 +6589,8 @@ details a {
   --review-bronze: #9a5b2a;
   --review-bronze-tint: #f2dfcf;
   --review-on-bronze: #fff;
+  /* Rangbalken haben in beiden Modi helle Flächen: Ziffern immer dunkel. */
+  --review-ink: #1c1c1c;
   max-width: 1240px;
   display: flex;
   flex-direction: column;
@@ -6691,7 +6693,7 @@ details a {
   font-size: 1rem;
   font-weight: 700;
   cursor: pointer;
-  color: var(--color-text);
+  color: var(--review-ink);
 }
 
 .review-rank--1 { height: 64px; border: 1.5px solid var(--review-gold); background: var(--review-gold-tint); }
