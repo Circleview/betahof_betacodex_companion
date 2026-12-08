@@ -1,0 +1,341 @@
+"""Idee bcf23cb8: Rollout der Antwort-Varianten B/C im Hintergrund ins Fragen-Log.
+Modellaufrufe sind ersetzt (_run_b/_run_c); kein Netz."""
+import threading
+import time
+from datetime import datetime, timezone
+from types import SimpleNamespace
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app import main as main_module  # zuerst: sonst zirkulärer Import über routes_ask
+from app import auth, jsonstore, llm, question_log, ratelimit, routes_varianten, usage, users
+from app import varianten_rollout as rollout
+
+HIST = [{"question": "Was ist Holakratie?", "answer": "Eine Organisationsform."}]
+NOW = datetime(2026, 3, 15, 12, 0, tzinfo=timezone.utc)
+
+
+@pytest.fixture
+def env(tmp_path, monkeypatch):
+    monkeypatch.setattr(question_log, "QUESTION_LOG_FILE", tmp_path / "question_log.json")
+    monkeypatch.setattr(usage, "USAGE_FILE", tmp_path / "usage_log.json")
+    monkeypatch.setattr(users, "USERS_FILE", tmp_path / "users.json")
+    monkeypatch.setattr(usage, "FX_FILE", tmp_path / "fx.json")
+    monkeypatch.setattr(usage, "_fetch_ecb_rate", lambda: (0.9, "2026-09-23"))
+    monkeypatch.setenv("ANSWER_VARIANTS_ENABLED", "true")
+    for name in ("VARIANTEN_EUR_TAG", "VARIANTEN_EUR_MONAT", "VARIANTEN_MAX_PARALLEL", "TURNSTILE_SECRET_KEY"):
+        monkeypatch.delenv(name, raising=False)
+    state = SimpleNamespace(
+        calls=[], gate=None, active=0, peak=0, raise_b=None, raise_c=None, c_offer=False, c_status="ok",
+        c_text="Text C", lock=threading.Lock(), b_clock=None,
+    )
+
+    def run_b(question, lang, email, history=(), web_pics=True):
+        with state.lock:
+            state.calls.append(("b", question, lang, email, list(history), web_pics))
+            state.active += 1
+            state.peak = max(state.peak, state.active)
+        try:
+            if state.gate:
+                state.gate.wait(10)
+            if state.raise_b:
+                raise state.raise_b
+            return routes_varianten._result("b", "claude-sonnet-5-5", routes_varianten._now(), answer="Text B", cost_eur=0.2)
+        finally:
+            with state.lock:
+                state.active -= 1
+
+    def run_c(question, lang, email, offen, history=(), web_pics=True):
+        with state.lock:
+            state.calls.append(("c", question, lang, email, list(history), web_pics, offen))
+        if state.raise_c:
+            raise state.raise_c
+        return routes_varianten._result(
+            "c", "claude-opus-5-5", routes_varianten._now(), answer=state.c_text, cost_eur=0.3,
+            offer=state.c_offer, status=state.c_status,
+        )
+
+    monkeypatch.setattr(routes_varianten, "_run_b", run_b)
+    monkeypatch.setattr(routes_varianten, "_run_c", run_c)
+    yield state
+    if state.gate:
+        state.gate.set()
+    rollout._wait_idle()
+
+
+def new_entry(text="Frage"):
+    return question_log.log_question(text)
+
+
+def entry(entry_id):
+    return question_log.get_entry(entry_id)
+
+
+def run(entry_id, history=HIST, question="Und wie weiter?", lang="de"):
+    rollout.start(entry_id, question, history, lang)
+    rollout._wait_idle()
+    return entry(entry_id)
+
+
+def wait_for(cond, timeout=10):
+    end = time.time() + timeout
+    while time.time() < end:
+        if cond():
+            return True
+        time.sleep(0.01)
+    return False
+
+
+# --- Schalter, Ergebnis, Verlauf ---
+
+def test_switch_off_means_no_run_and_no_meta(env, monkeypatch):
+    monkeypatch.setenv("ANSWER_VARIANTS_ENABLED", "")
+    e = run(new_entry())
+    assert env.calls == [] and "variant_meta" not in e and "variants" not in e
+
+
+def test_b_then_c_run_with_history_without_email_and_without_image_search(env):
+    run(new_entry())
+    (b, c) = env.calls
+    assert b == ("b", "Und wie weiter?", "de", None, HIST, False)
+    assert c == ("c", "Und wie weiter?", "de", None, HIST, False, False)  # offen=False: Themencheck
+
+
+def test_results_land_in_variants_and_meta(env):
+    e = run(new_entry())
+    assert e["variants"] == {"b": "Text B", "c": "Text C"}
+    for key, model, cost in (("b", "claude-sonnet-5-5", 0.2), ("c", "claude-opus-5-5", 0.3)):
+        m = e["variant_meta"][key]
+        assert m["status"] == "ok" and m["model"] == model and m["cost_eur"] == cost
+        assert isinstance(m["seconds"], (int, float)) and datetime.fromisoformat(m["started"]).tzinfo
+
+
+def test_b_raises_then_b_error_c_runs_a_unchanged(env):
+    env.raise_b = RuntimeError("boom")
+    entry_id = new_entry()
+    question_log.set_answer(entry_id, "Antwort A", variant_a=True)
+    e = run(entry_id)
+    assert e["variant_meta"]["b"]["status"] == "error" and "b" not in e["variants"]
+    assert e["variant_meta"]["c"]["status"] == "ok" and e["variants"]["c"] == "Text C"
+    assert e["variants"]["a"] == "Antwort A" and e["answer"] == "Antwort A"
+
+
+def test_a_written_after_b_and_c_still_gives_a_b_c(env):
+    entry_id = new_entry()
+    run(entry_id)
+    question_log.set_answer(entry_id, "Antwort A", variant_a=True)
+    e = entry(entry_id)
+    assert e["variants"] == {"b": "Text B", "c": "Text C", "a": "Antwort A"}
+    assert question_log._reviewable(e) is True
+
+
+# --- F2: Text nur bei Status ok ---
+
+def test_no_topic_c_has_status_no_topic_and_no_text(env):
+    env.c_offer = True
+    env.c_text = "Du kannst die Frage im allgemeinen KI-Chat stellen."
+    e = run(new_entry())
+    assert e["variant_meta"]["c"]["status"] == "no_topic" and "c" not in e["variants"]
+    assert e["variants"]["b"] == "Text B"
+
+
+def test_incomplete_status_keeps_meta_but_no_text(env):
+    env.c_status = "timeout"
+    e = run(new_entry())
+    assert e["variant_meta"]["c"]["status"] == "timeout" and "c" not in e["variants"]
+
+
+# --- F3: started erst beim echten Start, C vorher "waiting" ---
+
+def test_c_is_waiting_while_b_runs_and_started_is_set_at_real_start(env):
+    env.gate = threading.Event()
+    entry_id = new_entry()
+    rollout.start(entry_id, "Frage", [], "de")
+    assert wait_for(lambda: entry(entry_id).get("variant_meta", {}).get("b", {}).get("status") == "running")
+    meta = entry(entry_id)["variant_meta"]
+    assert meta["c"] == {"status": "waiting"} and meta["b"]["started"]
+    env.gate.set()
+    rollout._wait_idle()
+    c = entry(entry_id)["variant_meta"]["c"]
+    assert c["status"] == "ok" and c["started"] >= meta["b"]["started"]
+
+
+# --- Kostenbremse ---
+
+def _usage_entries(*items):
+    jsonstore.save(usage.USAGE_FILE, [
+        {"ts": ts, "channel": ch, "cost_eur": eur, "cost_usd": eur} for ts, ch, eur in items
+    ])
+
+
+def test_budget_day_limit_reached_is_blocked_just_below_is_ok(env):
+    _usage_entries(("2026-03-15T01:00:00+00:00", "varianten_b", 6.0), ("2026-03-15T02:00:00+00:00", "varianten_c", 3.99))
+    assert rollout._budget_ok(NOW) is True
+    _usage_entries(("2026-03-15T01:00:00+00:00", "varianten_b", 6.0), ("2026-03-15T02:00:00+00:00", "varianten_c", 4.0))
+    assert rollout._budget_ok(NOW) is False
+
+
+def test_budget_month_limit_reached_is_blocked_just_below_is_ok(env):
+    _usage_entries(("2026-03-02T01:00:00+00:00", "varianten_b", 100.0), ("2026-03-03T02:00:00+00:00", "varianten_c", 49.99))
+    assert rollout._budget_ok(NOW) is True
+    _usage_entries(("2026-03-02T01:00:00+00:00", "varianten_b", 100.0), ("2026-03-03T02:00:00+00:00", "varianten_c", 50.0))
+    assert rollout._budget_ok(NOW) is False
+
+
+def test_budget_ignores_other_channels_and_other_months(env):
+    _usage_entries(
+        ("2026-03-15T01:00:00+00:00", "ask", 500.0), ("2026-03-15T01:00:00+00:00", "creative", 500.0),
+        ("2026-02-15T01:00:00+00:00", "varianten_b", 500.0), ("2026-03-14T23:59:00+00:00", "varianten_b", 9.0),
+    )
+    assert rollout._budget_ok(NOW) is True  # Tag: nur 0 heute; Monat: 9 von 150
+
+
+def test_budget_limits_come_from_env(env, monkeypatch):
+    _usage_entries(("2026-03-15T01:00:00+00:00", "varianten_b", 0.5))
+    monkeypatch.setenv("VARIANTEN_EUR_TAG", "0.5")
+    assert rollout._budget_ok(NOW) is False
+    monkeypatch.setenv("VARIANTEN_EUR_TAG", "10")
+    monkeypatch.setenv("VARIANTEN_EUR_MONAT", "0.5")
+    assert rollout._budget_ok(NOW) is False
+
+
+def test_budget_reached_gives_skipped_budget_meta_and_no_model_call(env, monkeypatch):
+    monkeypatch.setenv("VARIANTEN_EUR_TAG", "0.01")
+    _usage_entries((datetime.now(timezone.utc).isoformat(), "varianten_c", 0.02))
+    e = run(new_entry())
+    assert env.calls == []
+    assert e["variant_meta"]["b"]["status"] == "skipped_budget" and e["variant_meta"]["c"]["status"] == "skipped_budget"
+    assert "variants" not in e
+
+
+# --- F1: nie werfen ---
+
+def test_broken_usage_file_never_raises_and_does_not_touch_the_answer(env):
+    usage.USAGE_FILE.write_text("{kaputt")
+    entry_id = new_entry()
+    question_log.set_answer(entry_id, "Antwort A", variant_a=True)
+    e = run(entry_id)
+    assert e["answer"] == "Antwort A" and env.calls == []
+
+
+def test_start_never_raises_even_if_queueing_fails(env, monkeypatch):
+    monkeypatch.setattr(rollout, "_enqueue", lambda job: (_ for _ in ()).throw(RuntimeError("x")))
+    rollout.start(new_entry(), "Frage", [], "de")  # darf nicht werfen
+
+
+# --- F4: Schlange und zwei Worker ---
+
+def test_two_run_in_parallel_third_waits_and_all_finish(env):
+    env.gate = threading.Event()
+    ids = [new_entry(f"F{i}") for i in range(3)]
+    for entry_id in ids:
+        rollout.start(entry_id, "Frage", [], "de")
+    assert wait_for(lambda: env.peak == 2)
+    time.sleep(0.2)
+    assert [c[0] for c in env.calls] == ["b", "b"]  # der dritte wartet, ist nicht übersprungen
+    assert "variant_meta" not in entry(ids[2])
+    env.gate.set()
+    rollout._wait_idle()
+    assert env.peak == 2
+    assert all(entry(i)["variant_meta"]["b"]["status"] == "ok" for i in ids)
+
+
+def test_full_queue_skips_with_skipped_busy_and_runs_the_rest_later(env):
+    env.gate = threading.Event()
+    first = [new_entry() for _ in range(2)]
+    for entry_id in first:
+        rollout.start(entry_id, "Frage", [], "de")
+    assert wait_for(lambda: env.peak == 2)
+    waiting = [new_entry() for _ in range(20)]
+    for entry_id in waiting:
+        rollout.start(entry_id, "Frage", [], "de")
+    overflow = new_entry()
+    rollout.start(overflow, "Frage", [], "de")
+    meta = entry(overflow)["variant_meta"]
+    assert meta["b"]["status"] == "skipped_busy" and meta["c"]["status"] == "skipped_busy"
+    env.gate.set()
+    rollout._wait_idle()
+    assert sum(1 for c in env.calls if c[0] == "b") == 22  # 2 laufende + 20 wartende; der 23. fiel weg
+    assert all(entry(i)["variant_meta"]["c"]["status"] == "ok" for i in first + waiting)
+
+
+def test_worker_survives_exceptions_and_takes_the_next_job(env):
+    env.raise_b = RuntimeError("b")
+    env.raise_c = RuntimeError("c")
+    a, b = new_entry(), new_entry()
+    rollout.start(a, "F1", [], "de")
+    rollout.start(b, "F2", [], "de")
+    rollout._wait_idle()
+    assert entry(b)["variant_meta"]["c"]["status"] == "error"
+    env.raise_b = env.raise_c = None
+    assert run(new_entry())["variant_meta"]["b"]["status"] == "ok"
+
+
+def test_queued_jobs_are_dropped_when_the_server_stops(env, monkeypatch):
+    monkeypatch.setattr(rollout, "_stopping", lambda: True)
+    e = run(new_entry())
+    assert env.calls == [] and "variant_meta" not in e
+
+
+# --- ask(): Anbindung ---
+
+def _fake_ask_context(question, history, x_lang, top_k=5, usage_email=None, max_per_source=None, rewrite_channel="ask"):
+    return [{"title": "Q", "author": "A", "date": "2020", "text": "Text eins.", "source_key": "s1"}], [], [], [0.0]
+
+
+@pytest.fixture
+def web(env, tmp_path, monkeypatch):
+    monkeypatch.setattr(main_module, "IS_DEV_ENVIRONMENT", False)
+    monkeypatch.setattr(main_module, "_ask_context", _fake_ask_context)
+    monkeypatch.setattr(main_module, "_load_sources", lambda: {})
+    monkeypatch.setattr(main_module, "_compute_occurrence_highlights", lambda a, docs, q: [[] for _ in docs])
+    monkeypatch.setattr(main_module, "_best_local_sentence", lambda *a: "")
+    monkeypatch.setattr(ratelimit, "_request_log", {})
+    monkeypatch.setattr(auth, "_consumed_jti", {})
+    monkeypatch.setattr(auth, "_JTI_FILE", tmp_path / "jti.json")
+    monkeypatch.setattr(
+        llm, "stream_answer_question",
+        lambda question, chunks, lang="de", author_bios=None, history=None, **kw: iter(["Antwort A."]),
+    )
+    return TestClient(main_module.app, base_url="https://testserver")
+
+
+def ask(web, history=(), **extra):
+    r = web.post("/api/ask", json={"question": "Und wie weiter?", "is_first_message": not history, "history": list(history), **extra})
+    assert r.status_code == 200
+    rollout._wait_idle()
+    return question_log.list_entries()
+
+
+def test_ask_stores_a_b_c_and_gives_history_to_b_and_c(web, env):
+    entries = ask(web, HIST)
+    assert len(entries) == 1
+    assert entries[0]["variants"] == {"a": "Antwort A.", "b": "Text B", "c": "Text C"}
+    assert entries[0]["answer"] == "Antwort A."
+    assert [c[4] for c in env.calls] == [HIST, HIST]
+
+
+def test_ask_with_switch_off_has_no_variants_and_no_calls(web, env, monkeypatch):
+    monkeypatch.setenv("ANSWER_VARIANTS_ENABLED", "")
+    entries = ask(web)
+    assert env.calls == [] and "variants" not in entries[0] and "variant_meta" not in entries[0]
+
+
+def test_ask_in_dev_environment_starts_no_run(web, env, monkeypatch):
+    monkeypatch.setattr(main_module, "IS_DEV_ENVIRONMENT", True)
+    assert ask(web) == [] and env.calls == []
+
+
+def test_ask_by_system_admin_starts_no_run(web, env):
+    users.invite_user("admin@test.local", users.SYSTEM_ADMIN, invited_by="test")
+    token = auth.create_magic_link_token("admin@test.local", auth.LOGIN_LINK_MAX_AGE_SECONDS)
+    web.get(f"/api/auth/verify?token={token}", follow_redirects=False)
+    assert ask(web) == [] and env.calls == []
+
+
+def test_ask_answers_normally_when_the_rollout_breaks(web, env, monkeypatch):
+    monkeypatch.setattr(rollout, "_enqueue", lambda job: (_ for _ in ()).throw(RuntimeError("x")))
+    usage.USAGE_FILE.write_text("{kaputt")
+    entries = ask(web)
+    assert entries[0]["answer"] == "Antwort A." and entries[0]["variants"] == {"a": "Antwort A."}
