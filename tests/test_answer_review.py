@@ -384,7 +384,8 @@ def test_switch_off_during_review_gives_409(http, monkeypatch):
     assert http.put(f"/api/answer-review/{entry_id}", json={"ranks": {"1": 1}, "bad": []}).status_code == 409
 
 
-def test_admin_question_log_routes_hide_variants_and_reviews(http):
+def test_admin_question_log_routes_hide_reviews(http):
+    # Idee bcf23cb8: Variantentexte zeigt das Fragen-Log jetzt (Plan §9); Bewertungen nie.
     admin(http)
     entry_id = seed()
     nxt("a@x")
@@ -393,7 +394,7 @@ def test_admin_question_log_routes_hide_variants_and_reviews(http):
         [http.get(f"/api/question-log/{entry_id}").json()],
     ):
         dumped = json.dumps(body)
-        assert "variants" not in dumped and "reviews" not in dumped and "Antwort AAA" not in dumped
+        assert "reviews" not in dumped and "a@x" not in dumped
 
 
 def test_three_reviewers_in_parallel_get_distinct_limits():

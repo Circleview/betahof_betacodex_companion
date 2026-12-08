@@ -282,6 +282,15 @@
         "Höchstens 2 Bewertungen je Antwort; Zurückstellen 3 Tage, höchstens 2-mal; Reservierung 7 Tage",
         "Blindheit nicht vollständig: Admins sehen im Fragen-Log die ausgespielte Antwort"
       ]
+    },
+    {
+      "dot": "violet",
+      "title": "Varianten-Rollout im Hintergrund (ANSWER_VARIANTS_ENABLED)",
+      "items": [
+        "Nach der gespeicherten Chat-Antwort reiht varianten_rollout.start B und C ein (nie Dev oder System-Admin); Schlange höchstens 20, 2 Worker, danach B dann C mit Verlauf ins Fragen-Log (variants, variant_meta)",
+        "Kostenbremse über usage-Kanäle varianten_b/varianten_c: VARIANTEN_EUR_TAG 10, VARIANTEN_EUR_MONAT 150; sonst Status übersprungen",
+        "Fragen-Log und Verbrauchsprotokoll mit Prozess-Sperre (flock auf *.lock)"
+      ]
     }
   ]
 }

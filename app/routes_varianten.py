@@ -213,7 +213,19 @@ def _titles(content) -> dict[str, str]:
     return out
 
 
-def _call_claude(model: str, system: str, user: str, channel: str, email: str | None, lang: str):
+def _history_messages(history) -> list[dict]:
+    """Idee bcf23cb8: die letzten Turns (wie die Umformulierung im Chat) als
+    abwechselnde user/assistant-Nachrichten; Turns ohne Frage oder Antwort
+    entfallen (die API lehnt leere Nachrichten ab)."""
+    messages = []
+    for turn in list(history or [])[-main.ASK_REWRITE_HISTORY_TURNS:]:
+        question, answer = (turn.get("question") or "").strip(), (turn.get("answer") or "").strip()
+        if question and answer:
+            messages += [{"role": "user", "content": question}, {"role": "assistant", "content": answer}]
+    return messages
+
+
+def _call_claude(model: str, system: str, user: str, channel: str, email: str | None, lang: str, history=()):
     """Ein Aufruf mit Frist. Liefert (Nachricht, Verbrauch, Status). Rohe
     Stream-Ereignisse statt text_stream, damit die Frist auch bei Suchpausen
     greift; with_options begrenzt zusätzlich ein völlig stilles Netz."""
@@ -222,7 +234,7 @@ def _call_claude(model: str, system: str, user: str, channel: str, email: str | 
     try:
         with client.messages.stream(
             model=model, max_tokens=MAX_TOKENS, system=system,
-            messages=[{"role": "user", "content": f"{user}\n\n{_LANG_RULE[lang]}"}],
+            messages=[*_history_messages(history), {"role": "user", "content": f"{user}\n\n{_LANG_RULE[lang]}"}],
             tools=[web_search_tool.build_tool(MAX_SEARCHES)], tool_choice={"type": "auto"},
             output_config={"effort": "medium"},
         ) as stream:
@@ -255,7 +267,8 @@ def _call_claude(model: str, system: str, user: str, channel: str, email: str | 
     return message, usage_dict, "timeout" if timed_out else getattr(message, "stop_reason", None)
 
 
-def _finish_claude(variant, model, started, message, usage_dict, stop, offer_allowed=False, lang="de", sources=None):
+def _finish_claude(variant, model, started, message, usage_dict, stop, offer_allowed=False, lang="de", sources=None,
+                   web_pics=True):
     """Antwort bereinigen (nur echte Links, gültige Bild-Marker) und Bilder suchen."""
     if message is None:
         return _result(variant, model, started, status="timeout")
@@ -273,7 +286,7 @@ def _finish_claude(variant, model, started, message, usage_dict, stop, offer_all
     titles = _titles(message.content)
     web_images_out = [
         {"src": web_images.proxy_path(img), "page": page, "domain": urlsplit(page).hostname or ""}
-        for page, img in web_images.og_images(cited).items()
+        for page, img in (web_images.og_images(cited).items() if web_pics else [])
     ]
     return _result(
         variant, model, started, status=status, answer=text, offer=offer, sources=sources or [],
@@ -286,11 +299,13 @@ def _read_skill(path: Path) -> str:
     return path.read_text(encoding="utf-8").strip()
 
 
-def _run_b(question: str, lang: str, email: str | None) -> dict:
+def _run_b(question: str, lang: str, email: str | None, history=(), web_pics: bool = True) -> dict:
     started = _now()
     try:
         system = f"{_read_skill(SKILL_B_FILE)}\n\n{_read_skill(TONALITAET_FILE)}"  # fehlt eine Datei: kein Modellaufruf
-        chunks, refs, bios, _emb = main._ask_context(question, [], lang, usage_email=email)
+        chunks, refs, bios, _emb = main._ask_context(
+            question, list(history), lang, usage_email=email, rewrite_channel="varianten_b"
+        )
         sources_by_id = main._load_sources()
         offered = _limit_restricted_images(refs, sources_by_id)
         with_images = _with_images(refs, offered)
@@ -304,19 +319,19 @@ def _run_b(question: str, lang: str, email: str | None) -> dict:
             f"{llm._LANGUAGE_REMINDERS[lang]}"
             + (f"\n{llm._IMAGE_REMINDERS[lang]}" if any(c.get("images") for c in llm_chunks) else "")
         )
-        message, usage_dict, stop = _call_claude(MODEL_B, system, user, "varianten_b", email, lang)
+        message, usage_dict, stop = _call_claude(MODEL_B, system, user, "varianten_b", email, lang, history)
         sources = [_slim(r) for r in _redact_restricted_refs(with_images, sources_by_id, True)]
-        return _finish_claude("b", MODEL_B, started, message, usage_dict, stop, lang=lang, sources=sources)
+        return _finish_claude("b", MODEL_B, started, message, usage_dict, stop, lang=lang, sources=sources, web_pics=web_pics)
     except Exception as exc:
         return _failure("b", MODEL_B, started, exc)
 
 
-def _run_c(question: str, lang: str, email: str | None, offen: bool) -> dict:
+def _run_c(question: str, lang: str, email: str | None, offen: bool, history=(), web_pics: bool = True) -> dict:
     started = _now()
     try:
         system = _C_BASE[lang] + ("" if offen else f"\n\n{_C_THEMA}")
-        message, usage_dict, stop = _call_claude(MODEL_C, system, f"Frage: {question}", "varianten_c", email, lang)
-        return _finish_claude("c", MODEL_C, started, message, usage_dict, stop, offer_allowed=not offen, lang=lang)
+        message, usage_dict, stop = _call_claude(MODEL_C, system, f"Frage: {question}", "varianten_c", email, lang, history)
+        return _finish_claude("c", MODEL_C, started, message, usage_dict, stop, offer_allowed=not offen, lang=lang, web_pics=web_pics)
     except Exception as exc:
         return _failure("c", MODEL_C, started, exc)
 

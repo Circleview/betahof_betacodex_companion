@@ -18,6 +18,7 @@ from app import (
     summarization,
     terms,
     users,
+    varianten_rollout,
     vectorstore,
 )
 from app.models import (
@@ -371,9 +372,15 @@ def get_question_log(
     # nur, dass es eine gibt), jede Antwort wird erst beim Aufklappen über
     # GET /api/question-log/{id} nachgeladen (gleiche Idee wie
     # include_text=false bei /api/sources).
+    # Idee bcf23cb8: Variantentexte hängen wie "answer" an include_answers;
+    # variant_meta (Status, Modell, Kosten) bleibt in der Liste.
     return [
         {
-            **{k: v for k, v in entry.items() if include_answers or k != "answer"},
+            **{
+                k: v
+                for k, v in varianten_rollout.with_effective_status(entry).items()
+                if include_answers or k not in ("answer", "variants")
+            },
             "has_answer": bool(entry.get("answer")),
             "conversation_id": entry.get("conversation_id"),
         }
@@ -388,7 +395,7 @@ def get_question_log_entry(
     entry = question_log.get_entry(entry_id)
     if entry is None:
         raise HTTPException(404, i18n.get_message("question_log_entry_not_found", x_lang))
-    return {**entry, "has_answer": bool(entry.get("answer"))}
+    return {**varianten_rollout.with_effective_status(entry), "has_answer": bool(entry.get("answer"))}
 
 
 # Nutzerwunsch (Livegang-Vorbereitung, 2026-09-10): löscht einen einzelnen

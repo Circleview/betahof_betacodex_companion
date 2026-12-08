@@ -558,3 +558,83 @@ def test_answers_grow_without_scroll_box_and_skills_are_links_only():
 def test_page_has_footer_like_question_log():
     html = (_VR / "varianten.html").read_text(encoding="utf-8")
     assert 'id="site-footer"' in html and "/init-footer.js" in html
+
+
+# --- Idee bcf23cb8: Verlauf in B und C, keine Bildsuche im Rollout ---
+
+HIST = [{"question": "Was ist Holakratie?", "answer": "Eine Organisationsform."}]
+
+
+def _roles(call):
+    return [m["role"] for m in call["messages"]]
+
+
+def test_b_gets_history_as_alternating_messages_and_rewrite_uses_it(env):
+    env.claude.next_stream = FakeStream(_msg("Antwort."))
+    result = routes_varianten._run_b("Und wie funktioniert sie?", "de", None, history=HIST)
+    assert result["status"] == "ok"
+    msgs = env.claude.calls[0]["messages"]
+    assert _roles(env.claude.calls[0]) == ["user", "assistant", "user"]
+    assert msgs[0]["content"] == "Was ist Holakratie?" and msgs[1]["content"] == "Eine Organisationsform."
+    assert "Und wie funktioniert sie?" in msgs[2]["content"]
+    assert env.ctx["calls"][0]["history"] == HIST
+
+
+def test_b_rewrite_cost_counts_on_channel_varianten_b(env):
+    seen = {}
+    orig = main_module._ask_context
+
+    def spy(question, history, x_lang, **kw):
+        seen.update(kw)
+        return orig(question, history, x_lang, **kw)
+
+    env.monkeypatch.setattr(main_module, "_ask_context", spy)
+    env.claude.next_stream = FakeStream(_msg("x"))
+    routes_varianten._run_b("Frage", "de", None, history=HIST)
+    assert seen["rewrite_channel"] == "varianten_b"
+
+
+def test_c_gets_history_as_alternating_messages(env):
+    env.claude.next_stream = FakeStream(_msg("Antwort."))
+    routes_varianten._run_c("Und wie funktioniert sie?", "de", None, offen=False, history=HIST)
+    call = env.claude.calls[0]
+    assert _roles(call) == ["user", "assistant", "user"]
+    assert call["messages"][1]["content"] == "Eine Organisationsform."
+    assert "Und wie funktioniert sie?" in call["messages"][2]["content"]
+
+
+def test_history_is_limited_to_last_three_turns(env):
+    env.claude.next_stream = FakeStream(_msg("x"))
+    hist = [{"question": f"F{i}", "answer": f"A{i}"} for i in range(50)]
+    routes_varianten._run_c("Neu", "de", None, offen=False, history=hist)
+    msgs = env.claude.calls[0]["messages"]
+    assert len(msgs) == 7 and msgs[0]["content"] == "F47" and msgs[-2]["content"] == "A49"
+
+
+def test_history_turn_with_empty_answer_is_skipped_and_roles_stay_valid(env):
+    env.claude.next_stream = FakeStream(_msg("x"))
+    hist = [{"question": "F1", "answer": ""}, {"question": "F2", "answer": "A2"}, {"question": "F3", "answer": "  "}]
+    routes_varianten._run_c("Neu", "de", None, offen=False, history=hist)
+    call = env.claude.calls[0]
+    assert _roles(call) == ["user", "assistant", "user"] and call["messages"][0]["content"] == "F2"
+
+
+def test_admin_test_area_without_history_keeps_single_user_message(env):
+    env.claude.next_stream = FakeStream(_msg("x"))
+    post(env, "c")
+    assert _roles(env.claude.calls[0]) == ["user"]
+    assert env.ctx["calls"] == []  # C ruft keine Suche; B-Verhalten: Verlauf leer
+    env.claude.next_stream = FakeStream(_msg("x"))
+    post(env, "b")
+    assert env.ctx["calls"][0]["history"] == [] and _roles(env.claude.calls[1]) == ["user"]
+
+
+def test_rollout_mode_makes_no_image_search(env):
+    called = []
+    env.monkeypatch.setattr(web_images, "og_images", lambda urls, **kw: called.append(urls) or {})
+    env.claude.next_stream = FakeStream(_msg("Antwort."))
+    result = routes_varianten._run_b("Frage", "de", None, web_pics=False)
+    assert result["status"] == "ok" and called == [] and result["web_images"] == []
+    env.claude.next_stream = FakeStream(_msg("Antwort."))
+    routes_varianten._run_c("Frage", "de", None, offen=False, web_pics=False)
+    assert called == []

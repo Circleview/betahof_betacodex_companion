@@ -64,7 +64,7 @@ FX_TIMEOUT_SECONDS = 3
 FX_RETRY_AFTER = timedelta(hours=1)
 FALLBACK_USD_TO_EUR = 0.86
 
-_lock = threading.Lock()
+_lock = jsonstore.ProcessLock(lambda: USAGE_FILE)
 _fx_lock = threading.Lock()
 
 

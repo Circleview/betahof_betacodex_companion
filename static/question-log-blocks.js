@@ -51,3 +51,25 @@ export function buildBlocks(entries, activeTypes, activeCid) {
 
 // Paging zählt Blöcke, nie Einträge: kein Block wird zerschnitten.
 export const pageBlocks = (blocks, visibleCount) => blocks.slice(0, visibleCount);
+
+// Idee bcf23cb8: Zeilen für B und C unter der Chat-Antwort (A). Reine Daten;
+// Text, Status und Modell setzt question-log.js per textContent ein.
+export function variantRows(entry) {
+  const texts = entry.variants || {};
+  const meta = entry.variant_meta || {};
+  return ['b', 'c']
+    .filter((key) => texts[key] || meta[key])
+    .map((key) => ({
+      key,
+      text: texts[key] || '',
+      status: (meta[key] && meta[key].status) || 'ok',
+      model: (meta[key] && meta[key].model) || '',
+      costEur: meta[key] && meta[key].cost_eur != null ? meta[key].cost_eur : null,
+    }));
+}
+
+// Aufklappbar, wenn es eine Antwort gibt oder nur Varianten-Meta (z. B. Chat-Antwort fehlt).
+export const hasDetails = (entry) => Boolean(entry.has_answer || Object.keys(entry.variant_meta || {}).length);
+
+// Solange B oder C läuft oder wartet, wird die Antwort nicht zwischengespeichert.
+export const rowsSettled = (rows) => rows.every((r) => r.status !== 'running' && r.status !== 'waiting');

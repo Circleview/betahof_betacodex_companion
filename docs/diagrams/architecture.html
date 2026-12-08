@@ -5476,6 +5476,18 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           <li>Blindheit nicht vollständig: Admins sehen im Fragen-Log die ausgespielte Antwort</li>
         </ul>
       </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-dot violet"></div>
+          <h3>Varianten-Rollout im Hintergrund (ANSWER_VARIANTS_ENABLED)</h3>
+        </div>
+        <ul>
+          <li>Nach der gespeicherten Chat-Antwort reiht varianten_rollout.start B und C ein (nie Dev oder System-Admin); Schlange höchstens 20, 2 Worker, danach B dann C mit Verlauf ins Fragen-Log (variants, variant_meta)</li>
+          <li>Kostenbremse über usage-Kanäle varianten_b/varianten_c: VARIANTEN_EUR_TAG 10, VARIANTEN_EUR_MONAT 150; sonst Status übersprungen</li>
+          <li>Fragen-Log und Verbrauchsprotokoll mit Prozess-Sperre (flock auf *.lock)</li>
+        </ul>
+      </div>
     </div>
     <nav class="node-outline no-print" id="node-outline" hidden aria-labelledby="node-outline-title">
       <div class="node-outline-head">

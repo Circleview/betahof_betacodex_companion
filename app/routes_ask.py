@@ -21,6 +21,7 @@ from app import (
     tts,
     usage,
     users,
+    varianten_rollout,
     vectorstore,
     web_index,
 )
@@ -231,7 +232,13 @@ def _ask_event_stream(
     # sie noch nicht kennen (lief bewusst VOR der Suche, siehe dortiger
     # Kommentar), wird hier nachgetragen.
     if log_id:
-        question_log.set_answer(log_id, log_answer)
+        # Idee bcf23cb8: A und "waiting" für B/C in einem Schreibvorgang; B/C erst NACH der
+        # Chat-Antwort einreihen (nie Dev/Systemadmin: dort ist log_id None). start() wirft nie.
+        variants_on = main.answer_variants_enabled()
+        question_log.set_answer(
+            log_id, log_answer, variant_a=variants_on, meta=varianten_rollout.waiting_meta() if variants_on else None
+        )
+        varianten_rollout.start(log_id, question_text, history, lang)
 
     # Backlog (2026-07-31, ergaenzt 2026-08-03): der fertige Antworttext
     # steht hier bereits fest - die folgende Highlight-Berechnung (lokales

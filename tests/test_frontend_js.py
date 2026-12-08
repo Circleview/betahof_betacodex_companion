@@ -4007,7 +4007,7 @@ def test_question_log_answer_is_wrapped_in_collapsible_details():
     # eingeklappt, damit das Log auf einen Blick überschaubar bleibt - ein
     # Klick auf "Antwort anzeigen" öffnet sie.
     js_source = (STATIC_DIR / "question-log.js").read_text()
-    match = re.search(r"if \(entry\.has_answer\) \{.*?\n  \}", js_source, re.S)
+    match = re.search(r"if \(hasDetails\(entry\)\) \{.*?\n  \}", js_source, re.S)
     assert match, "Der Antwort-Block in buildEntryElement wurde nicht gefunden."
     block = match.group(0)
     assert "document.createElement('details')" in block
@@ -4344,12 +4344,12 @@ def test_question_log_links_creative_entries_to_creative_mode_with_badge():
 def test_question_log_loads_lean_list_and_fetches_answer_only_when_opened():
     js_source = (STATIC_DIR / "question-log.js").read_text()
     assert "/api/question-log?include_answers=false" in js_source
-    match = re.search(r"async function loadAnswer\(entry, answerEl\) \{.*?\n\}", js_source, re.S)
+    match = re.search(r"async function loadAnswer\(entry, answerEl, variantsEl\) \{.*?\n\}", js_source, re.S)
     assert match, "loadAnswer wurde in question-log.js nicht gefunden."
     block = match.group(0)
     assert "answerCache.has(entry.id)" in block  # schon geladen: kein zweiter Request
     assert "/api/question-log/${entry.id}" in block
-    assert "if (details.open) loadAnswer(entry, answer)" in js_source
+    assert "if (details.open) loadAnswer(entry, answer, variantsEl)" in js_source
 
 
 def test_question_log_filter_runs_over_all_entries_and_paging_only_limits_rendering():

@@ -189,11 +189,15 @@ DATA_DIR.mkdir(exist_ok=True)
 @contextlib.asynccontextmanager
 async def lifespan(app: FastAPI):
     _start_background_workers()
+    from app import varianten_rollout  # lazy: das Modul importiert app.main
+
+    varianten_rollout.STOP.clear()
     # MCP-Endpunkt (app/mcp_server.py): der Sitzungs-Manager des SDK muss
     # im Lebenszyklus der App laufen, eingehängte Unter-Apps bekommen
     # keinen eigenen Lifespan.
     async with mcp_server.session_manager.run():
         yield
+    varianten_rollout.STOP.set()  # Idee bcf23cb8: Rollout nimmt keine wartende Frage mehr an
     _wait_for_background_jobs_on_shutdown()
 
 
@@ -567,9 +571,15 @@ def get_embed_page():
 # liefert nur die aktive aus (ohne JavaScript, auch für Crawler gleich).
 def _privacy_page(filename: str) -> HTMLResponse:
     html = (STATIC_DIR / filename).read_text(encoding="utf-8")
-    drop, keep = ("off", "on") if os.environ.get("ANSWER_RATING_ENABLED", "") == "true" else ("on", "off")
-    html = re.sub(rf"<!-- answer-rating:{drop} -->.*?<!-- /answer-rating:{drop} -->", "", html, flags=re.S)
-    html = re.sub(rf"<!-- /?answer-rating:{keep} -->", "", html)
+    # Idee bcf23cb8: der Absatz zu den Hintergrund-Varianten hängt an ANSWER_VARIANTS_ENABLED
+    # (Marker answer-variants:on), unabhängig von der Bewertung.
+    for name, enabled in (
+        ("answer-rating", os.environ.get("ANSWER_RATING_ENABLED", "") == "true"),
+        ("answer-variants", answer_variants_enabled()),
+    ):
+        drop, keep = ("off", "on") if enabled else ("on", "off")
+        html = re.sub(rf"<!-- {name}:{drop} -->.*?<!-- /{name}:{drop} -->", "", html, flags=re.S)
+        html = re.sub(rf"<!-- /?{name}:{keep} -->", "", html)
     return HTMLResponse(html, headers={"Cache-Control": "no-cache"})
 
 

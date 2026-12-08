@@ -190,3 +190,26 @@ def test_monthly_history_includes_empty_months_and_filters_by_email():
 def test_cost_usd_known_for_5_5_models(model, usd):
     entry = _usage(model=model, input_tokens=1_000_000, output_tokens=1_000_000)
     assert usage.cost_usd(entry) == pytest.approx(usd)
+
+
+def _record_many(path, count):
+    from pathlib import Path
+
+    from app import usage as u
+
+    u.USAGE_FILE = Path(path)
+    u.current_fx = lambda: {"rate": 0.9, "date": "2026-09-23", "source": "test"}
+    for _ in range(count):
+        u.record(_usage(), channel="varianten_b", web_search=False)
+
+
+def test_two_processes_recording_lose_no_entry(tmp_path):
+    import multiprocessing
+
+    path = str(tmp_path / "usage_log.json")
+    ctx = multiprocessing.get_context("fork")
+    procs = [ctx.Process(target=_record_many, args=(path, 50)) for _ in range(2)]
+    [p.start() for p in procs]
+    [p.join(120) for p in procs]
+    assert all(p.exitcode == 0 for p in procs)
+    assert len(jsonstore.load(tmp_path / "usage_log.json", [])) == 100

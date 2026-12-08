@@ -36,7 +36,6 @@ filterbar darstellen lässt. Ausschlüsse (System-Admin, Dev/Stabil) prüft
 einheitlich app/main.py: _should_log_question_event()."""
 import logging
 import random
-import threading
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -50,7 +49,7 @@ QUESTION_LOG_FILE = BASE_DIR / "data" / "question_log.json"
 logger = logging.getLogger(__name__)
 
 # Eigener Lock, nach demselben Muster wie in app/audit.py.
-_question_log_lock = threading.Lock()
+_question_log_lock = jsonstore.ProcessLock(lambda: QUESTION_LOG_FILE)
 
 
 def _load() -> list[dict]:
@@ -118,7 +117,12 @@ def log_question(
     return _append(entry)
 
 
-def set_answer(entry_id: str, answer: str) -> None:
+def _clip_variant(text: str) -> str:
+    text = llm.strip_image_markers(text or "")
+    return text if len(text) <= VARIANT_MAX_CHARS else text[: VARIANT_MAX_CHARS - 1] + "…"
+
+
+def set_answer(entry_id: str, answer: str, variant_a: bool = False, meta: dict[str, dict] | None = None) -> None:
     """Nutzerwunsch (Livegang-Vorbereitung, 2026-09-10): ergänzt einen
     first_question-Eintrag nachträglich um die Antwort. log_question() läuft
     bewusst schon VOR der eigentlichen RAG-Suche/Antwort-Erzeugung (siehe
@@ -134,6 +138,10 @@ def set_answer(entry_id: str, answer: str) -> None:
         for entry in entries:
             if entry.get("id") == entry_id:
                 entry["answer"] = answer
+                if variant_a:  # Idee bcf23cb8: A = die ausgespielte Antwort, im selben Schreibvorgang
+                    entry.setdefault("variants", {})["a"] = _clip_variant(answer)
+                if meta:
+                    entry.setdefault("variant_meta", {}).update(meta)
                 _try_save(entries)
                 return
 
@@ -340,19 +348,21 @@ MAX_SKIPS = 2
 _SLOTS = (1, 2, 3)
 
 
-def set_variants(entry_id: str, variants: dict[str, str]) -> bool:
-    """Legt die drei Varianten am Eintrag ab (gekürzt wie "answer")."""
-    clean = {}
-    for key in "abc":
-        text = llm.strip_image_markers(variants.get(key) or "")
-        clean[key] = text if len(text) <= VARIANT_MAX_CHARS else text[: VARIANT_MAX_CHARS - 1] + "…"
+def set_variants(entry_id: str, variants: dict[str, str], meta: dict[str, dict] | None = None) -> bool:
+    """Ergänzt die übergebenen Varianten (gekürzt wie "answer") und optional
+    je Schlüssel variant_meta (status, model, cost_eur, seconds, started) in
+    einem Schreibvorgang; nicht übergebene Schlüssel bleiben unverändert."""
+    clean = {key: _clip_variant(text) for key, text in variants.items()}
     with _question_log_lock:
         entries = _writable()
         if entries is None:
             return False
         for entry in entries:
             if entry.get("id") == entry_id:
-                entry["variants"] = clean
+                if clean:
+                    entry.setdefault("variants", {}).update(clean)
+                if meta:
+                    entry.setdefault("variant_meta", {}).update(meta)
                 return _try_save(entries)
         return False
 

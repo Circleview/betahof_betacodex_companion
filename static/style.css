@@ -3063,6 +3063,18 @@ button.send-button {
   overflow-wrap: anywhere;
 }
 
+.question-log-variant {
+  margin-top: 0.7rem;
+}
+
+.question-log-variant-head {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
 .question-log-type-badge {
   display: inline-block;
   margin-left: 0.6rem;

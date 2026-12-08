@@ -386,3 +386,95 @@ def test_log_question_writes_variant_only_when_given(tmp_path, monkeypatch):
     by_text = {e["text"]: e for e in question_log.list_entries()}
     assert "variant" not in by_text["Ohne"]
     assert by_text["Mit"]["variant"] == "A"
+
+
+# --- Idee bcf23cb8: mehrere Prozesse schreiben dieselbe Datei ---
+
+def _append_many(path, count):
+    from app import question_log as ql
+
+    ql.QUESTION_LOG_FILE = __import__("pathlib").Path(path)
+    for i in range(count):
+        ql.log_question(f"Frage {i}")
+
+
+def test_two_processes_appending_lose_no_entry(tmp_path):
+    import multiprocessing
+
+    path = str(tmp_path / "question_log.json")
+    ctx = multiprocessing.get_context("fork")
+    procs = [ctx.Process(target=_append_many, args=(path, 50)) for _ in range(2)]
+    [p.start() for p in procs]
+    [p.join(120) for p in procs]
+    assert all(p.exitcode == 0 for p in procs)
+    entries = json.loads((tmp_path / "question_log.json").read_text())
+    assert len(entries) == 100
+
+
+# --- Idee bcf23cb8: Varianten ergänzen statt ersetzen, Meta, A beim Antworten ---
+
+def test_set_variants_adds_only_given_keys_and_keeps_others(tmp_path, monkeypatch):
+    _isolate(tmp_path, monkeypatch)
+    entry_id = question_log.log_question("Frage")
+
+    question_log.set_variants(entry_id, {"b": "Antwort B"})
+    question_log.set_variants(entry_id, {"c": "Antwort C"})
+
+    assert question_log.get_entry(entry_id)["variants"] == {"b": "Antwort B", "c": "Antwort C"}
+
+
+def test_set_variants_stores_meta_per_key_with_text_in_one_write(tmp_path, monkeypatch):
+    _isolate(tmp_path, monkeypatch)
+    entry_id = question_log.log_question("Frage")
+    meta = {"status": "ok", "model": "m", "cost_eur": 0.12, "seconds": 3.4, "started": "2026-12-08T10:00:00+00:00"}
+
+    question_log.set_variants(entry_id, {"b": "Text"}, meta={"b": meta, "c": {"status": "waiting"}})
+
+    entry = question_log.get_entry(entry_id)
+    assert entry["variants"] == {"b": "Text"}
+    assert entry["variant_meta"] == {"b": meta, "c": {"status": "waiting"}}
+
+
+def test_set_variants_meta_only_creates_no_variants_key(tmp_path, monkeypatch):
+    _isolate(tmp_path, monkeypatch)
+    entry_id = question_log.log_question("Frage")
+
+    question_log.set_variants(entry_id, {}, meta={"b": {"status": "running"}})
+
+    entry = question_log.get_entry(entry_id)
+    assert "variants" not in entry and entry["variant_meta"]["b"]["status"] == "running"
+
+
+def test_set_answer_with_variant_a_writes_answer_and_a_together(tmp_path, monkeypatch):
+    _isolate(tmp_path, monkeypatch)
+    entry_id = question_log.log_question("Frage")
+    question_log.set_variants(entry_id, {"b": "B"})
+
+    question_log.set_answer(entry_id, "Antwort A", variant_a=True)
+
+    entry = question_log.get_entry(entry_id)
+    assert entry["answer"] == "Antwort A" and entry["variants"] == {"a": "Antwort A", "b": "B"}
+
+
+def test_set_answer_without_variant_a_leaves_variants_alone(tmp_path, monkeypatch):
+    _isolate(tmp_path, monkeypatch)
+    entry_id = question_log.log_question("Frage")
+
+    question_log.set_answer(entry_id, "Antwort A")
+
+    assert "variants" not in question_log.get_entry(entry_id)
+
+
+def test_process_lock_fallback_is_warned_once(tmp_path, caplog):
+    import logging
+
+    from app import jsonstore
+
+    (tmp_path / "blocker").write_text("x")  # Verzeichnis nicht anlegbar -> Sperrdatei nicht nutzbar
+    lock = jsonstore.ProcessLock(lambda: tmp_path / "blocker" / "data.json")
+    jsonstore.ProcessLock._warned = False
+    with caplog.at_level(logging.WARNING, logger="app.jsonstore"):
+        for _ in range(3):
+            with lock:
+                pass
+    assert len([r for r in caplog.records if "Sperrdatei" in r.getMessage()]) == 1

@@ -386,6 +386,35 @@ Andere MCP-Clients brauchen die Adresse `https://companion.betahof.com/mcp`
   `/api/answer-review/*`. Hinweis: Admins sehen im Fragen-Log die ausgespielte
   Antwort, daher ist die Blindheit nicht vollständig. Das Mehr-Menü der
   Navigation greift jetzt schon unter 960 px.
+- Antwort-Varianten im Hintergrund (Idee bcf23cb8, gleicher Schalter
+  `ANSWER_VARIANTS_ENABLED`): Zu jeder geloggten Frage (erste und Folgefragen)
+  erzeugt ein Hintergrundlauf nach der gespeicherten Chat-Antwort (A) auch B (Sonnet 5.5 mit
+  Skill) und C (Opus 5.5 frei, mit Themencheck) und legt sie im Fragen-Log ab
+  (`variants`, `variant_meta` mit Status, Modell, Kosten). B und C bekommen die
+  letzten 3 Gesprächsrunden, keine Bildsuche, keine E-Mail im Verbrauch.
+  Dev und System-Admins erzeugen nichts. Die Läufe stehen in einer Schlange
+  (höchstens 20 wartende Fragen, `VARIANTEN_MAX_PARALLEL` = 2 gleichzeitige;
+  voll = „übersprungen (ausgelastet)“). Kostenbremse über die Kanäle
+  `varianten_b`/`varianten_c` (Testläufe der Seite `/varianten` zählen mit):
+  `VARIANTEN_EUR_TAG` (10) und `VARIANTEN_EUR_MONAT` (150) in EUR, UTC;
+  erreicht = „übersprungen (Kosten)“. Laufende Läufe zählen nicht mit
+  (Überschreitung höchstens etwa 2 × 0,30 €). Der Rollout wirft nie: Fehler
+  stehen nur im Log, der Chat antwortet normal. Ein Neustart wartet auf
+  laufende Läufe; nach hartem Abbruch zeigt die API „running“ älter als
+  Frist + 2 Minuten als „aborted“. Das Fragen-Log zeigt B und C unter der
+  Antwort. Bekanntes Risiko: Das Log zeigt das Modell zu B und C, dieselben
+  Admins bewerten in der Antwortbewertung blind; ein erfundener Verlauf in
+  der Anfrage kann B/C-Texte färben (durch die Begrenzung auf 3 Runden
+  gemindert). Fragen-Log und Verbrauchsprotokoll sind jetzt auch über
+  mehrere Prozesse hinweg gesperrt (`flock` auf `*.lock` neben der Datei).
+  Betrieb: Der Rollout startet erst nach der gespeicherten Chat-Antwort (bei
+  einem Fehler davor läuft nichts) und braucht je Frage höchstens 4
+  Schreibvorgänge am Fragen-Log. B zeigt „wartet“, bis sein Ergebnis steht.
+  Beim Deploy wartet der Stop der alten Farbe bis zu etwa 6 Minuten auf
+  laufende B/C-Läufe; wartende Fragen stehen danach als „abgebrochen“ im Log.
+  Bekanntes Risiko: Gäste können das Tagesbudget mit vielen Fragen leeren
+  (Ratenlimit des Chats, 10 je 60 s je IP); dann stehen B/C bis zum nächsten
+  UTC-Tag auf „übersprungen (Kosten)“.
 - Öffentliche Quellenliste im Repo: [`docs/sources/QUELLEN.md`](docs/sources/QUELLEN.md)
   (DE), [`SOURCES.md`](docs/sources/SOURCES.md) (EN) und maschinenlesbar
   [`sources.json`](docs/sources/sources.json) (beide Sprachen, mit
@@ -724,6 +753,7 @@ Commit-/Tag-Nachrichten in Git.
 
 | Version | Wesentliche Änderungen |
 |---|---|
+| v0.106.0 | **Rollout der Antwort-Varianten** (Idee bcf23cb8): Bei jeder echten Chatfrage (auch Folgefragen) entstehen nach der gespeicherten A-Antwort im Hintergrund die Varianten B (Sonnet im Skill-Rahmen) und C (Opus frei, mit Themencheck) und landen im Fragen-Log; Nutzer:innen sehen weiter nur A. B/C bekommen die letzten 3 Gesprächsrunden. Kostenbremse 10 €/Tag, 150 €/Monat (`VARIANTEN_EUR_TAG`/`_MONAT`), 2 Läufe parallel, Schlange 20. Fragen-Log zeigt B/C mit Modell, Kosten und Status (läuft, wartet, abgebrochen, übersprungen). Fragen-Log und Verbrauchslog sperren jetzt auch über Prozesse (Blue/Green). Ausgeliefert hinter `ANSWER_VARIANTS_ENABLED` (aus). Datenschutzerklärung DE/EN ergänzt (nur bei aktivem Schalter). 2556 Tests. |
 | v0.105.0 | **Antwortbewertung für System-Admins** (Idee 6c29251b): Neue Seite `/answer-review.html` (nur Rolle system_admin). Prüfer:innen sehen eine echte Log-Frage mit allen drei Antwort-Varianten blind und zufällig als „Antwort 1/2/3“, vergeben Gold/Silber/Bronze (Rangbalken, jeder Rang einmal) oder legen eine Antwort in den Mülleimer (vollkommen ungeeignet, mindestens eine bleibt im Ranking). Jede Eingabe speichert sofort am Fragen-Log-Eintrag je Prüfer:in, Variante nur serverseitig. Höchstens zwei Bewertungen je Frage, unbewertete zuerst; „Frage zurückstellen“ (nach 3 Tagen wieder, beim zweiten Mal nie mehr für diese Person); liegengelassene Reservierung frei nach 7 Tagen. Ausgeliefert hinter `ANSWER_VARIANTS_ENABLED` (aus = graue Seite). Datenschutzerklärung DE/EN ergänzt. **Fix:** Mehr-Menü der Kopfzeile schon unter 960 px – der Header sprang beim Scrollen zwischen ein und zwei Zeilen (Flackern). 2503 Tests. |
 | v0.104.0 | **KI-Varianten-Test für System-Admins** (Idee dce2e57f): Neue Seite `/varianten` (nur Rolle system_admin, alle Routen serverseitig geschützt). Eine Testfrage liefert drei Antworten nebeneinander: A = heutiger Chat (Haiku, kuratierte Quellen), B = Sonnet 5.5 mit Skill „Beta-Kodex offen“ + Tonalitäts-Skill, kuratierten Quellen und Websuche, C = Opus 5.5 frei mit Websuche und Themen-Check („Allgemeinen KI-Chat nutzen“). Je Spalte Modell, Dauer, Tokens, Kosten, Status; Titel per Haiku; Web-Quellen nur aus echten Suchtreffern; Web-Bilder per og:image über signierten Bild-Proxy (SSRF-Schutz, Neukodierung). Testläufe gehen nicht ins Fragen-Log, Kosten in die Kostenübersicht (Preise Sonnet/Opus 5.5 ergänzt). Mobil zeigt die Kopfzeile nur Konversation, Kreativ, Quellen und „Mehr“ (Dropdown mit Erkunden, Fragen-Log, Änderungs-Log, KI-Varianten-Test). Chat-Eingabe-Autosize als gemeinsames Modul. **Fix:** Embedding-`encode` serialisiert – parallele Anfragen ließen den Tokenizer abstürzen („Already borrowed“, Segfault). Tonalität in A gemessen und bewusst nicht übernommen (keine Wirkung). 2454 Tests. |
 | v0.103.1 | **Datenschutzerklärung zur Antwort-Bewertung** (Idee 918e687b): DE/EN nennen Bewertung 1–5 und Antwort-Variante im Fragen-Log (ohne IP/Konto, Art. 6 Abs. 1 lit. f, Löschung nach zwei Jahren). Der Absatz erscheint nur bei `ANSWER_RATING_ENABLED=true`; der Server liefert die aktive Fassung aus, ohne JavaScript. 2353 Tests. |
