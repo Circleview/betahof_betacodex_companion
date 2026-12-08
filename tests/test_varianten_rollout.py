@@ -296,7 +296,7 @@ def web(env, tmp_path, monkeypatch):
     monkeypatch.setattr(auth, "_JTI_FILE", tmp_path / "jti.json")
     monkeypatch.setattr(
         llm, "stream_answer_question",
-        lambda question, chunks, lang="de", author_bios=None, history=None, **kw: iter(["Antwort A."]),
+        lambda question, chunks, lang="de", author_bios=None, history=None, **kw: iter(["Das ist die Chat-Antwort."]),
     )
     return TestClient(main_module.app, base_url="https://testserver")
 
@@ -311,8 +311,8 @@ def ask(web, history=(), **extra):
 def test_ask_stores_a_b_c_and_gives_history_to_b_and_c(web, env):
     entries = ask(web, HIST)
     assert len(entries) == 1
-    assert entries[0]["variants"] == {"a": "Antwort A.", "b": "Text B", "c": "Text C"}
-    assert entries[0]["answer"] == "Antwort A."
+    assert entries[0]["variants"] == {"a": "Das ist die Chat-Antwort.", "b": "Text B", "c": "Text C"}
+    assert entries[0]["answer"] == "Das ist die Chat-Antwort."
     assert [c[4] for c in env.calls] == [HIST, HIST]
 
 
@@ -338,4 +338,4 @@ def test_ask_answers_normally_when_the_rollout_breaks(web, env, monkeypatch):
     monkeypatch.setattr(rollout, "_enqueue", lambda job: (_ for _ in ()).throw(RuntimeError("x")))
     usage.USAGE_FILE.write_text("{kaputt")
     entries = ask(web)
-    assert entries[0]["answer"] == "Antwort A." and entries[0]["variants"] == {"a": "Antwort A."}
+    assert entries[0]["answer"] == "Das ist die Chat-Antwort." and entries[0]["variants"] == {"a": "Das ist die Chat-Antwort."}
