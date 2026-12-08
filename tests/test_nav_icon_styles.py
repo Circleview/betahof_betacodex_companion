@@ -20,15 +20,15 @@ def test_every_nav_link_has_circle_style():
 
 
 def test_more_menu_kicks_in_before_header_wraps():
-    """Idee 6c29251b: Mit allen Admin-Symbolen passt der Header erst ab 940 px
-    in eine Zeile (gemessen 2026-12-08). Darunter wechselte er beim Scrollen
+    """Idee 9d6a8257: Mit allen neun Admin-Symbolen passt der Header erst ab 990 px
+    in eine Zeile (gemessen 2026-12-08 per Playwright, 985 px = zwei Zeilen, 990 px = eine). Darunter wechselte er beim Scrollen
     zwischen ein und zwei Zeilen (kompakter Header ohne Markenname) - das
     Flackern. Das Mehr-Menü muss deshalb schon unterhalb dieser Breite greifen."""
     css = (ROOT / "static/style.css").read_text(encoding="utf-8")
     hide = css.index(".nav-more-item {\n    display: none !important;")
     media = css.rindex("@media", 0, hide)
     width = int(re.search(r"max-width:\s*(\d+)px", css[media:hide]).group(1))
-    assert width >= 940, width
+    assert width >= 990, width
 
 
 def test_more_menu_cancels_popover_centering():
