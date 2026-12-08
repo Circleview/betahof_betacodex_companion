@@ -52,12 +52,14 @@ export function buildBlocks(entries, activeTypes, activeCid) {
 // Paging zählt Blöcke, nie Einträge: kein Block wird zerschnitten.
 export const pageBlocks = (blocks, visibleCount) => blocks.slice(0, visibleCount);
 
-// Idee bcf23cb8: Zeilen für B und C unter der Chat-Antwort (A). Reine Daten;
+// Idee bcf23cb8/6293338a: Zeilen für alle Varianten außer der ausgespielten (entry.variant, fehlend = A). Reine Daten;
 // Text, Status und Modell setzt question-log.js per textContent ein.
 export function variantRows(entry) {
   const texts = entry.variants || {};
   const meta = entry.variant_meta || {};
-  return ['b', 'c']
+  const served = (entry.variant || 'A').toLowerCase();
+  return ['a', 'b', 'c']
+    .filter((key) => key !== served)
     .filter((key) => texts[key] || meta[key])
     .map((key) => ({
       key,

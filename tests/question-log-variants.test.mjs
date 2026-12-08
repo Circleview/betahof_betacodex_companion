@@ -34,6 +34,14 @@ test('Text ohne Meta zählt als ok; nur C vorhanden: nur C', () => {
   assert.deepEqual(rows, [{ key: 'c', text: 'nur C', status: 'ok', model: '', costEur: null }]);
 });
 
+test('ausgespielte Variante erscheint nie als Zeile; fehlend = A', () => {
+  const variants = { a: 'A-Text', b: 'B-Text', c: 'C-Text' };
+  assert.deepEqual(variantRows({ variants, variant: 'B' }).map((r) => r.key), ['a', 'c']);
+  assert.deepEqual(variantRows({ variants, variant: 'C' }).map((r) => r.key), ['a', 'b']);
+  assert.deepEqual(variantRows({ variants }).map((r) => r.key), ['b', 'c']);
+  assert.deepEqual(variantRows({ variants, variant: 'A' }).map((r) => r.key), ['b', 'c']);
+});
+
 test('Aufklappbar mit Antwort oder nur mit Varianten-Meta (ohne A)', () => {
   assert.equal(hasDetails({ has_answer: true }), true);
   assert.equal(hasDetails({ has_answer: false, variant_meta: { b: { status: 'skipped_budget' } } }), true);

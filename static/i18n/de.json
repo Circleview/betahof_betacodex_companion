@@ -672,6 +672,8 @@
   "index.rating.optionAria": "{n} von 5: {label}",
   "questionLog.filter.rating": "Bewertung",
   "questionLog.ratingTitle": "Bewertung der Antwort (1 bis 5) und Antwortvariante",
+  "questionLog.served": "Ausgespielt: {letter}",
+  "questionLog.servedTitle": "Antwortvariante, die der Nutzer im Chat gesehen hat",
   "questionLog.variantStatus.ok": "ok",
   "questionLog.variantStatus.running": "läuft",
   "questionLog.variantStatus.waiting": "wartet",
