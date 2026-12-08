@@ -248,7 +248,7 @@ def _ask_event_stream(
                 logging.getLogger("app.main").exception("Kosten von A nicht berechnet")
                 a = {"status": "ok", "model": llm.MODEL_NAME, "cost_eur": None}
             meta = {**varianten_rollout.waiting_meta(), "a": a}
-        question_log.set_answer(log_id, log_answer, variant_a=variants_on, meta=meta)
+        question_log.set_answer(log_id, log_answer, served=("a" if variants_on else None), meta=meta)
         varianten_rollout.start(log_id, question_text, history, lang)
 
     # Backlog (2026-07-31, ergaenzt 2026-08-03): der fertige Antworttext

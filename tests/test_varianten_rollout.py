@@ -49,7 +49,7 @@ def env(tmp_path, monkeypatch):
     def run_a(question, lang, email, history=()):
         with state.lock:
             state.calls.append(("a", question, lang, email, list(history)))
-        return routes_varianten._result("a", "claude-haiku-4-5", routes_varianten._now(), answer="Text A", cost_eur=0.01)
+        return routes_varianten._result("a", llm.MODEL_NAME, routes_varianten._now(), answer="Text A", cost_eur=0.01)
 
     def run_c(question, lang, email, offen, history=(), web_pics=True):
         with state.lock:
@@ -632,7 +632,7 @@ def test_todo_ac_runs_a_with_history_and_no_email_then_c_and_never_b(env):
     assert env.calls[0] == ("a", "Und wie weiter?", "de", None, HIST)
     assert [c[0] for c in env.calls] == ["a", "c"]
     assert e["variants"] == {"a": "Text A", "c": "Text C"}
-    assert e["variant_meta"]["a"]["status"] == "ok" and e["variant_meta"]["a"]["model"] == "claude-haiku-4-5"
+    assert e["variant_meta"]["a"]["status"] == "ok" and e["variant_meta"]["a"]["model"] == llm.MODEL_NAME
     assert "b" not in e["variant_meta"]
 
 

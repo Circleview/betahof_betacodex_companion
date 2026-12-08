@@ -14,21 +14,25 @@ Herunterfahren keine neue Frage mehr an.
 
 Kostenbremse: VARIANTEN_EUR_TAG / VARIANTEN_EUR_MONAT (Standard 10 / 150 EUR)
 über die usage-Einträge der Kanäle varianten_b/varianten_c (UTC)."""
+import hashlib
+import hmac
 import logging
 import os
 import queue
+import random
 import threading
 from datetime import datetime, timezone
 
-from app import main, question_log
+from app import auth, main, question_log
 from app import usage as usage_log
+from app.retrieval import _valid_conversation_id
 
 logger = logging.getLogger("app.main")
 
 QUEUE_MAX = 20
 DEFAULT_EUR_DAY = 10.0
 DEFAULT_EUR_MONTH = 150.0
-CHANNELS = ("varianten_b", "varianten_c")
+CHANNELS = ("varianten_a", "varianten_b", "varianten_c")
 
 _queue: queue.Queue = queue.Queue(maxsize=QUEUE_MAX)
 _lock = threading.Lock()
@@ -66,16 +70,26 @@ def _budget_ok(now: datetime | None = None) -> bool:
     )
 
 
-def waiting_meta() -> dict:
-    """Meta für set_answer: B und C warten (queued = Zeitpunkt des Einreihens)."""
+def pick(conversation_id: str | None) -> str:
+    """Idee 6293338a: ausgespielte Variante (a/b/c) je Konversation. Gleiche Kennung = gleicher
+    Buchstabe (HMAC mit dem Server-Geheimnis, nicht vorhersagbar); ohne gültige Kennung Zufall."""
+    cid = _valid_conversation_id(conversation_id)
+    if not cid:
+        return random.choice("abc")
+    digest = hmac.new(auth._get_secret().encode(), b"variante:" + cid.encode(), hashlib.sha256).digest()
+    return "abc"[int.from_bytes(digest, "big") % 3]
+
+
+def waiting_meta(keys: str = "bc") -> dict:
+    """Meta für set_answer: die Varianten in keys warten (queued = Zeitpunkt des Einreihens)."""
     queued = datetime.now(timezone.utc).isoformat()
-    return {k: {"status": "waiting", "queued": queued} for k in "bc"}
+    return {k: {"status": "waiting", "queued": queued} for k in keys}
 
 
-def _mark(log_id: str, status: str) -> None:
+def _mark(log_id: str, status: str, keys: str = "bc") -> None:
     try:
         old = (question_log.get_entry(log_id) or {}).get("variant_meta") or {}
-        question_log.set_variants(log_id, {}, meta={k: {**old.get(k, {}), "status": status} for k in "bc"})
+        question_log.set_variants(log_id, {}, meta={k: {**old.get(k, {}), "status": status} for k in keys})
     except Exception:
         logger.exception("Varianten-Status %s nicht geschrieben", status)
 
@@ -105,14 +119,14 @@ def _work() -> None:
             if job is None:
                 _workers.remove(threading.current_thread())
         for lost in dropped:
-            _mark(lost[0], "aborted")  # Neustart: wartende Fragen nicht mehr bearbeitet
+            _mark(lost[0], "aborted", lost[4])  # Neustart: wartende Fragen nicht mehr bearbeitet
         if job is None:
             return
         try:
             _process(*job)
         except Exception:
             logger.exception("Varianten-Rollout fehlgeschlagen")
-            _mark(job[0], "error")
+            _mark(job[0], "error", job[4])
 
 
 def _meta(status: str, model: str, started: str | None = None, result: dict | None = None) -> dict:
@@ -142,19 +156,22 @@ def a_meta(usage: dict | None, seconds: float) -> dict:
             "seconds": round(seconds), "incomplete": bool(cost.get("incomplete"))}
 
 
-def _process(log_id: str, question: str, history: list[dict], lang: str) -> None:
+def _process(log_id: str, question: str, history: list[dict], lang: str, todo: str = "bc") -> None:
+    from app import llm
     from app import routes_varianten as rv  # lazy: routes_ask importiert dieses Modul
 
     lang = rv._lang(lang)
     if not _budget_ok():
-        question_log.set_variants(log_id, {}, meta={k: {"status": "skipped_budget"} for k in "bc"})
+        question_log.set_variants(log_id, {}, meta={k: {"status": "skipped_budget"} for k in todo})
         return
     runs = {
+        "a": (llm.MODEL_NAME, lambda: rv._run_a(question, lang, None, history)),
         "b": (rv.MODEL_B, lambda: rv._run_b(question, lang, None, history, web_pics=False)),
         "c": (rv.MODEL_C, lambda: rv._run_c(question, lang, None, False, history, web_pics=False)),
     }
+    runs = {k: v for k, v in runs.items() if k in todo}
     started = datetime.now(timezone.utc).isoformat()
-    for key, (model, run) in runs.items():
+    for index, (key, (model, run)) in enumerate(runs.items()):
         try:
             result = run()
         except Exception:
@@ -164,25 +181,26 @@ def _process(log_id: str, question: str, history: list[dict], lang: str) -> None
         status = "no_topic" if result.get("offer") else result.get("status", "error")
         text = {key: result["answer"]} if status == "ok" else {}
         meta = {key: _meta(status, model, started, result)}
-        if key == "b":  # C beginnt gleich: im selben Schreibvorgang als "running" markieren
+        following = list(runs)[index + 1 :]
+        if following:  # die nächste beginnt gleich: im selben Schreibvorgang als "running" markieren
             started = datetime.now(timezone.utc).isoformat()
-            meta["c"] = _meta("running", rv.MODEL_C, started)
+            meta[following[0]] = _meta("running", runs[following[0]][0], started)
         if not question_log.set_variants(log_id, text, meta=meta):
             return  # Eintrag gelöscht oder Log nicht schreibbar: kein weiterer Modellaufruf
 
 
-def start(log_id: str, question: str, history: list[dict], lang: str) -> None:
-    """Reiht die Frage ein. Wirft nie."""
+def start(log_id: str, question: str, history: list[dict], lang: str, todo: str = "bc") -> None:
+    """Reiht die Frage ein; todo = Varianten, die noch fehlen (nicht die ausgespielte). Wirft nie."""
     try:
-        if not main.answer_variants_enabled():
+        if not main.answer_variants_enabled() or not todo:
             return
         try:
-            _enqueue((log_id, question, list(history), lang))
+            _enqueue((log_id, question, list(history), lang, todo))
         except queue.Full:
-            _mark(log_id, "skipped_busy")
+            _mark(log_id, "skipped_busy", todo)
     except Exception:
         logger.exception("Varianten-Rollout nicht gestartet")
-        _mark(log_id, "error")
+        _mark(log_id, "error", todo)
 
 
 ABORT_GRACE_SECONDS = 120
