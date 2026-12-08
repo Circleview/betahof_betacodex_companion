@@ -12,7 +12,8 @@ SYSTEM_ADMIN = "system_admin"
 # 2026-09-24: Zugriff auf den Kreativ-Modus per MCP (app/mcp_keys.py) -
 # an dieser Rolle hängen die persönlichen MCP-Schlüssel.
 MCP_NUTZER = "mcp_nutzer"
-ALL_ROLES = [QUELLEN_PFLEGER, MCP_NUTZER, USER_ADMIN, SYSTEM_ADMIN]
+ANTWORT_PRUEFER = "antwort_pruefer"
+ALL_ROLES = [QUELLEN_PFLEGER, MCP_NUTZER, ANTWORT_PRUEFER, USER_ADMIN, SYSTEM_ADMIN]
 # Rollen, die nur System-Admins vergeben oder entziehen dürfen.
 ADMIN_ROLES = (USER_ADMIN, SYSTEM_ADMIN)
 

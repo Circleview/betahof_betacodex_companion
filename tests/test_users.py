@@ -161,3 +161,21 @@ def test_set_roles_replaces_roles_in_canonical_order(tmp_path, monkeypatch):
 def test_set_roles_returns_none_for_unknown_user(tmp_path, monkeypatch):
     _isolate(tmp_path, monkeypatch)
     assert users.set_roles("nobody@test.local", [users.MCP_NUTZER]) is None
+
+
+def test_set_roles_sorts_antwort_pruefer_after_mcp_nutzer(tmp_path, monkeypatch):
+    _isolate(tmp_path, monkeypatch)
+    users.invite_user("a@test.local", users.QUELLEN_PFLEGER, invited_by="root")
+
+    entry = users.set_roles("a@test.local", [users.USER_ADMIN, users.ANTWORT_PRUEFER, users.MCP_NUTZER])
+
+    assert entry["roles"] == [users.MCP_NUTZER, users.ANTWORT_PRUEFER, users.USER_ADMIN]
+
+
+def test_antwort_pruefer_has_no_other_role(tmp_path, monkeypatch):
+    _isolate(tmp_path, monkeypatch)
+    users.invite_user("p@test.local", users.ANTWORT_PRUEFER, invited_by="root")
+
+    assert users.has_role("p@test.local", users.ANTWORT_PRUEFER) is True
+    assert users.has_role("p@test.local", users.QUELLEN_PFLEGER) is False
+    assert users.has_role("p@test.local", users.USER_ADMIN) is False

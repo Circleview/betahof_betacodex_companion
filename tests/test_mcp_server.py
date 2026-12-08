@@ -448,3 +448,12 @@ def test_ask_question_ends_with_ai_marker(mcp_client, fake_ask):
 )
 def test_strip_ai_marker_removes_only_a_trailing_marker_line(document, expected):
     assert mcp_server._strip_ai_marker(document) == expected
+
+
+def test_antwort_pruefer_mcp_use_is_not_logged(mcp_client, fake_ask):
+    users.set_roles(OWNER, [users.MCP_NUTZER, users.ANTWORT_PRUEFER])
+    _, secret = mcp_keys.create_key(OWNER, "Laptop")
+
+    _call(mcp_client, secret, "ask_question", {"question": "Wie funktioniert Beta?"})
+
+    assert question_log.list_entries() == []
