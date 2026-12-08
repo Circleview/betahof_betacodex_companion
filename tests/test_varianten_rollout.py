@@ -2,7 +2,7 @@
 Modellaufrufe sind ersetzt (_run_b/_run_c); kein Netz."""
 import threading
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
 import pytest
@@ -339,3 +339,59 @@ def test_ask_answers_normally_when_the_rollout_breaks(web, env, monkeypatch):
     usage.USAGE_FILE.write_text("{kaputt")
     entries = ask(web)
     assert entries[0]["answer"] == "Das ist die Chat-Antwort." and entries[0]["variants"] == {"a": "Das ist die Chat-Antwort."}
+
+
+# --- API: Fragen-Log liefert Varianten, "running" nach hartem Abbruch wird "aborted" ---
+
+def _admin(web):
+    users.invite_user("admin@test.local", users.SYSTEM_ADMIN, invited_by="test")
+    token = auth.create_magic_link_token("admin@test.local", auth.LOGIN_LINK_MAX_AGE_SECONDS)
+    web.get(f"/api/auth/verify?token={token}", follow_redirects=False)
+
+
+def _ago(seconds):
+    return (datetime.now(timezone.utc) - timedelta(seconds=seconds)).isoformat()
+
+
+def _seed_meta(meta, text="Frage"):
+    entry_id = new_entry(text)
+    question_log.set_variants(entry_id, {"b": "Text B"}, meta=meta)
+    return entry_id
+
+
+def _meta_of(web, entry_id):
+    rows = {e["id"]: e for e in web.get("/api/question-log?include_answers=false").json()}
+    return rows[entry_id]["variant_meta"]
+
+
+def test_list_without_answers_drops_variant_texts_but_keeps_meta(web):
+    _admin(web)
+    entry_id = _seed_meta({"b": {"status": "ok", "model": "m", "cost_eur": 0.1, "seconds": 1.0, "started": _ago(5)}})
+    row = next(e for e in web.get("/api/question-log?include_answers=false").json() if e["id"] == entry_id)
+    assert row["variants"] is None and row["variant_meta"]["b"]["status"] == "ok"
+    row = next(e for e in web.get("/api/question-log").json() if e["id"] == entry_id)
+    assert row["variants"] == {"b": "Text B"}
+
+
+def test_single_entry_returns_variants_and_meta(web):
+    _admin(web)
+    entry_id = _seed_meta({"b": {"status": "ok"}})
+    body = web.get(f"/api/question-log/{entry_id}").json()
+    assert body["variants"] == {"b": "Text B"} and body["variant_meta"]["b"]["status"] == "ok"
+
+
+def test_running_older_than_deadline_plus_two_minutes_is_aborted_younger_is_running(web):
+    _admin(web)
+    old = _seed_meta({"b": {"status": "running", "started": _ago(180 + 121)}, "c": {"status": "waiting"}}, "alt")
+    new = _seed_meta({"b": {"status": "running", "started": _ago(180 + 60)}}, "jung")
+    assert _meta_of(web, old)["b"]["status"] == "aborted"
+    assert _meta_of(web, new)["b"]["status"] == "running"
+    assert question_log.get_entry(old)["variant_meta"]["b"]["status"] == "running"  # Log selbst bleibt unverändert
+
+
+def test_c_after_a_long_b_is_not_aborted_but_c_waiting_for_dead_b_is(web):
+    _admin(web)
+    slow_b = _seed_meta({"b": {"status": "ok", "started": _ago(400)}, "c": {"status": "running", "started": _ago(60)}})
+    dead_b = _seed_meta({"b": {"status": "running", "started": _ago(700)}, "c": {"status": "waiting"}})
+    assert _meta_of(web, slow_b)["c"]["status"] == "running"
+    assert _meta_of(web, dead_b)["c"]["status"] == "aborted"
