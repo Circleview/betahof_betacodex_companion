@@ -401,7 +401,11 @@ Andere MCP-Clients brauchen die Adresse `https://companion.betahof.com/mcp`
   `VARIANTEN_EUR_TAG` (10) und `VARIANTEN_EUR_MONAT` (150) in EUR, UTC;
   erreicht = „übersprungen (Kosten)“. Laufende Läufe zählen nicht mit
   (Überschreitung höchstens etwa 2 × 0,30 €). Der Rollout wirft nie: Fehler
-  stehen nur im Log, der Chat antwortet normal. Ein Neustart wartet auf
+  stehen nur im Log, der Chat antwortet normal. Kosten je Variante (Idee c17c5b0f): `variant_meta`
+  hat für A, B und C Modell, Kosten USD/EUR mit Kurs, Tokens, Suchen, Sekunden, unvollständig
+  (unbekannt = `null`, nie 0; A nur der Antwort-Aufruf ohne Umformulierung). System-Admins sehen
+  in der Kostenübersicht die Tabelle „Antwort-Varianten“ (Kosten × blinde Bewertung, Kosten je
+  Sieg) und den CSV-Export `/api/costs/variants.csv` (gerundet, ohne Texte, Mails, IDs, Tokens). Ein Neustart wartet auf
   laufende Läufe; nach hartem Abbruch zeigt die API „running“ älter als
   Frist + 2 Minuten als „aborted“. Das Fragen-Log zeigt B und C unter der
   Antwort. Bekanntes Risiko: Das Log zeigt das Modell zu B und C, dieselben
