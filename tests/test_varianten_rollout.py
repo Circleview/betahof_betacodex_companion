@@ -46,6 +46,11 @@ def env(tmp_path, monkeypatch):
             with state.lock:
                 state.active -= 1
 
+    def run_a(question, lang, email, history=()):
+        with state.lock:
+            state.calls.append(("a", question, lang, email, list(history)))
+        return routes_varianten._result("a", "claude-haiku-4-5", routes_varianten._now(), answer="Text A", cost_eur=0.01)
+
     def run_c(question, lang, email, offen, history=(), web_pics=True):
         with state.lock:
             state.calls.append(("c", question, lang, email, list(history), web_pics, offen))
@@ -60,6 +65,7 @@ def env(tmp_path, monkeypatch):
 
     monkeypatch.setattr(routes_varianten, "_run_b", run_b)
     monkeypatch.setattr(routes_varianten, "_run_c", run_c)
+    monkeypatch.setattr(routes_varianten, "_run_a", run_a)
     rollout.STOP.clear()
     yield state
     if state.gate:
@@ -90,8 +96,8 @@ def entry(entry_id):
     return question_log.get_entry(entry_id)
 
 
-def run(entry_id, history=HIST, question="Und wie weiter?", lang="de"):
-    rollout.start(entry_id, question, history, lang)
+def run(entry_id, history=HIST, question="Und wie weiter?", lang="de", todo="bc"):
+    rollout.start(entry_id, question, history, lang, todo)
     idle()
     return entry(entry_id)
 
@@ -132,7 +138,7 @@ def test_results_land_in_variants_and_meta(env):
 def test_b_raises_then_b_error_c_runs_a_unchanged(env):
     env.raise_b = RuntimeError("boom")
     entry_id = new_entry()
-    question_log.set_answer(entry_id, "Antwort A", variant_a=True)
+    question_log.set_answer(entry_id, "Antwort A", served="a")
     e = run(entry_id)
     assert e["variant_meta"]["b"]["status"] == "error" and "b" not in e["variants"]
     assert e["variant_meta"]["c"]["status"] == "ok" and e["variants"]["c"] == "Text C"
@@ -142,7 +148,7 @@ def test_b_raises_then_b_error_c_runs_a_unchanged(env):
 def test_a_written_after_b_and_c_still_gives_a_b_c(env):
     entry_id = new_entry()
     run(entry_id)
-    question_log.set_answer(entry_id, "Antwort A", variant_a=True)
+    question_log.set_answer(entry_id, "Antwort A", served="a")
     e = entry(entry_id)
     assert e["variants"] == {"b": "Text B", "c": "Text C", "a": "Antwort A"}
     assert question_log._reviewable(e) is True
@@ -231,7 +237,7 @@ def test_budget_reached_gives_skipped_budget_meta_and_no_model_call(env, monkeyp
 def test_broken_usage_file_never_raises_and_does_not_touch_the_answer(env):
     usage.USAGE_FILE.write_text("{kaputt")
     entry_id = new_entry()
-    question_log.set_answer(entry_id, "Antwort A", variant_a=True)
+    question_log.set_answer(entry_id, "Antwort A", served="a")
     e = run(entry_id)
     assert e["answer"] == "Antwort A" and env.calls == []
     assert e["variant_meta"]["b"]["status"] == "error" and e["variant_meta"]["c"]["status"] == "error"
@@ -612,3 +618,39 @@ def test_mark_keeps_the_cost_fields_already_stored(env):
     rollout._mark(entry_id, "error")
     b = entry(entry_id)["variant_meta"]["b"]
     assert b["status"] == "error" and b["cost_eur"] == 0.2 and b["input_tokens"] == 5
+
+
+# --- Idee 6293338a: Hintergrund nur für die nicht ausgespielten Varianten ---
+
+def test_waiting_meta_covers_only_the_given_keys():
+    meta = rollout.waiting_meta("ac")
+    assert set(meta) == {"a", "c"} and all(m["status"] == "waiting" for m in meta.values())
+
+
+def test_todo_ac_runs_a_with_history_and_no_email_then_c_and_never_b(env):
+    e = run(new_entry(), todo="ac")
+    assert env.calls[0] == ("a", "Und wie weiter?", "de", None, HIST)
+    assert [c[0] for c in env.calls] == ["a", "c"]
+    assert e["variants"] == {"a": "Text A", "c": "Text C"}
+    assert e["variant_meta"]["a"]["status"] == "ok" and e["variant_meta"]["a"]["model"] == "claude-haiku-4-5"
+    assert "b" not in e["variant_meta"]
+
+
+def test_todo_c_only_runs_c_and_marks_nothing_else(env):
+    e = run(new_entry(), todo="c")
+    assert [c[0] for c in env.calls] == ["c"] and set(e["variant_meta"]) == {"c"}
+
+
+def test_a_raising_in_the_background_marks_a_error_and_c_still_runs(env, monkeypatch):
+    def boom(*a, **kw):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(routes_varianten, "_run_a", boom)
+    e = run(new_entry(), todo="ac")
+    assert e["variant_meta"]["a"]["status"] == "error" and e["variants"] == {"c": "Text C"}
+
+
+def test_budget_counts_the_channel_varianten_a(env, monkeypatch):
+    monkeypatch.setenv("VARIANTEN_EUR_TAG", "0.5")
+    _usage_entries(("2026-03-15T01:00:00+00:00", "varianten_a", 0.5))
+    assert rollout._budget_ok(NOW) is False
