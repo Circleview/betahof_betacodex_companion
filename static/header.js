@@ -1,6 +1,6 @@
 import { initI18n, t } from '/i18n.js';
 import { initAuth, hasRole, onAuthChange } from '/auth.js';
-import { initMoreMenu, moreMenuState } from '/nav-more.js';
+import { initMoreMenu, moreMenuState, navFitsInOneRow } from '/nav-more.js';
 
 // Gemeinsame Navigation (Backlog 2026-07-30): früher auf jeder Seite als
 // vier identische <a>-Blöcke von Hand kopiert - ein vergessenes Update an
@@ -143,8 +143,8 @@ const MORE_ICON =
 // einen defekten Link hat (siehe updateBrokenLinksBadge unten), damit das
 // von JEDER Seite aus auffällt, nicht erst nach dem Öffnen der
 // Quellenübersicht.
-// more: Idee dce2e57f - unter 1020 px Breite wandert der Eintrag aus der
-// Leiste in das "Mehr"-Menü (siehe nav-more.js); am Desktop bleibt er in der Leiste.
+// more: Idee dce2e57f - wandert der Eintrag, sobald die Leiste nicht in
+// eine Zeile passt (syncNavCollapse), aus der Leiste in das "Mehr"-Menü (siehe nav-more.js); am Desktop bleibt er in der Leiste.
 const NAV_LINKS = [
   { id: 'conversation-link', href: '/', icon: CONVERSATION_ICON, titleKey: 'index.viewConversation', gated: false },
   { id: 'creative-link', href: '/creative.html', icon: CREATIVE_ICON, titleKey: 'index.viewCreative', gated: false },
@@ -224,6 +224,7 @@ function applyNavTexts() {
   syncMoreMenu();
   const brandName = document.querySelector('#brand-link .brand-name');
   if (brandName) brandName.textContent = t('index.brandName');
+  syncNavCollapse();
 }
 
 // Idee dce2e57f: Einträge des Mehr-Menüs neu aufbauen (Rolle und Sprache
@@ -247,6 +248,29 @@ function syncMoreMenu() {
     }),
   );
   if (!showButton) menu.hidden = true;
+  syncNavCollapse();
+}
+
+// Idee a31f86f0: Mehr-Menü statt Symbolleiste, sobald Marke + Symbole nicht in
+// eine Zeile passen. Klasse erst entfernen, dann synchron messen (kein Paint
+// dazwischen, kein Flackern). Die Marke zählt immer mit vollem Namen.
+function syncNavCollapse() {
+  const header = document.getElementById('site-header');
+  const nav = header?.querySelector('.header-actions');
+  const brand = header?.querySelector('h1');
+  if (!nav || !brand || !document.getElementById('nav-more')) return;
+  header.classList.remove('site-header--nav-collapsed');
+  const name = brand.querySelector('.brand-name');
+  const cs = getComputedStyle(header);
+  const brandWidth = brand.offsetWidth + (name ? name.scrollWidth - name.offsetWidth : 0);
+  const fits = navFitsInOneRow({
+    available: header.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight),
+    brand: brandWidth,
+    items: [...nav.children].map((el) => el.offsetWidth),
+    gap: parseFloat(getComputedStyle(nav).columnGap) || 0,
+    headerGap: parseFloat(cs.columnGap) || 0,
+  });
+  header.classList.toggle('site-header--nav-collapsed', !fits);
 }
 
 function updateNavVisibility() {
@@ -398,6 +422,9 @@ export async function initHeader() {
   applyNavTexts();
   updateNavVisibility();
   initStickyHeaderCollapse();
+  const header = document.getElementById('site-header');
+  if (header) new ResizeObserver(syncNavCollapse).observe(header);
+  document.fonts?.ready.then(syncNavCollapse);
   document.addEventListener('i18n:changed', applyNavTexts);
   onAuthChange(updateNavVisibility);
 }

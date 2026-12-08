@@ -19,16 +19,16 @@ def test_every_nav_link_has_circle_style():
     assert ".nav-more-button" in selectors
 
 
-def test_more_menu_kicks_in_before_header_wraps():
-    """Idee 9d6a8257: Mit allen neun Admin-Symbolen passt der Header erst ab 990 px
-    in eine Zeile (gemessen 2026-12-08 per Playwright, 985 px = zwei Zeilen, 990 px = eine). Darunter wechselte er beim Scrollen
-    zwischen ein und zwei Zeilen (kompakter Header ohne Markenname) - das
-    Flackern. Das Mehr-Menü muss deshalb schon unterhalb dieser Breite greifen."""
+def test_more_menu_follows_measured_fit_not_fixed_width():
+    """Idee a31f86f0: Das Mehr-Menü greift, wenn die Leiste nicht in eine Zeile
+    passt (gemessen in header.js), nicht ab fester Breite."""
     css = (ROOT / "static/style.css").read_text(encoding="utf-8")
-    hide = css.index(".nav-more-item {\n    display: none !important;")
-    media = css.rindex("@media", 0, hide)
-    width = int(re.search(r"max-width:\s*(\d+)px", css[media:hide]).group(1))
-    assert width >= 990, width
+    hide = css.index(".nav-more-item {\n  display: none")
+    rule_start = css.rindex("}", 0, hide) + 1
+    assert "@media" not in css[rule_start:hide], css[rule_start:hide]
+    assert "site-header--nav-collapsed" in css[rule_start:hide]
+    js = (ROOT / "static/header.js").read_text(encoding="utf-8")
+    assert "ResizeObserver" in js and "navFitsInOneRow" in js
 
 
 def test_more_menu_cancels_popover_centering():

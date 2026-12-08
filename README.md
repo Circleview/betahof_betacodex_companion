@@ -391,7 +391,7 @@ Andere MCP-Clients brauchen die Adresse `https://companion.betahof.com/mcp`
   eigene Person, höchstens 2-mal; eine Reservierung hält 7 Tage. API:
   `/api/answer-review/*`. Hinweis: Admins sehen im Fragen-Log die ausgespielte
   Antwort, daher ist die Blindheit nicht vollständig. Das Mehr-Menü der
-  Navigation greift jetzt schon unter 1020 px.
+  Navigation greift, sobald die Leiste nicht in eine Zeile passt.
 - Auswertung (`evaluation.html`, nur System-Admins, gleicher Schalter
   `ANSWER_VARIANTS_ENABLED`; aus = 409): zeigt je Variante, wie die Admins die
   Antworten der Antwortbewertung eingestuft haben (Blasen, Kurven, Legende).
@@ -399,7 +399,7 @@ Andere MCP-Clients brauchen die Adresse `https://companion.betahof.com/mcp`
   Experten. Korrelation r und Kurven erscheinen erst ab n ≥ 3; die
   Nützlichkeit (Bewertung 1–5) gibt es heute nur für A. API:
   `GET /api/evaluation` (403 ohne Rolle), Aggregation in `app/evaluation.py`.
-  Das Mehr-Menü der Navigation greift dafür bis 1019 px.
+  Das Mehr-Menü der Navigation greift, sobald die Leiste nicht in eine Zeile passt.
 - Antwort-Varianten im Hintergrund (Idee bcf23cb8, gleicher Schalter
   `ANSWER_VARIANTS_ENABLED`): Zu jeder geloggten Frage (erste und Folgefragen)
   erzeugt ein Hintergrundlauf nach der gespeicherten Chat-Antwort (A) auch B (Sonnet 5.5 mit
@@ -771,6 +771,7 @@ Commit-/Tag-Nachrichten in Git.
 
 | Version | Wesentliche Änderungen |
 |---|---|
+| v0.110.0 | **Mehr-Menü-Grenze gemessen statt fester Zahl** (Idee a31f86f0): Die Kopfzeile misst, ob Marke und Symbole in eine Zeile passen, und schaltet erst dann auf das Mehr-Menü (vorher fest unter 1020 px). Neue Admin-Symbole brauchen keine neue Grenze mehr; Gäste behalten die volle Leiste länger; der Markenname zählt immer voll, darum springt die Kopfzeile beim Scrollen nicht. Menütext „Explore-Modus“ / „Explore mode“ statt „Zum Explore-Modus“. 2651 Tests. |
 | v0.109.1 | **KI-Varianten-Test vom Experiment-Schalter gelöst** (Idee f015abbc): `/varianten` läuft für System-Admins jetzt auch bei `ANSWER_VARIANTS_ENABLED` aus (vorher 409). So lassen sich A, B und C isoliert in Produktion feintunen, bevor das Experiment für alle startet. Der Schalter steuert nur noch Bewertung 1–5, blinde Antwortbewertung, Auswertung, Rollout B/C und die Datenschutz-Absätze. 2651 Tests. |
 | v0.109.0 | **Auswertung für System-Admins** (Ideen 9d6a8257, d9d370ac): Neue Seite `/evaluation.html` (nur Rolle system_admin, unter 1020 px im Mehr-Menü). Blasendiagramm Nützlichkeit (1–5, Nutzer) gegen Ø Rang Treue (1–4, Experten; Mülleimer = Rang 4, Ø über bis zu zwei Prüfer:innen), Blasengröße = Anzahl Antworten, Schwerpunkt-Raute und Korrelation r je Variante A/B/C (ab 3 Paaren), darunter Gauß-Kurven für Nützlichkeit und Rang. Nur Aggregate, keine Fragen oder Konten. Neuer Endpunkt `GET /api/evaluation` (403 ohne Rolle, 409 bei ausgeschaltetem `ANSWER_VARIANTS_ENABLED`). Heute bewerten Nutzer nur die ausgespielte Variante A. **Warum:** Nützlichkeit und inhaltliche Treue der Antwortvarianten vergleichen. 2651 pytest, 44 Node-Tests. |
 | v0.108.0 | **Kosten je Antwort-Variante** (Idee c17c5b0f): Das Fragen-Log speichert je Variante A/B/C Status, Modell, Kosten (EUR) und Dauer im Feld `variant_meta` (A ohne Token-Zahlen, Kosten auf 0,001 € gerundet, damit anonyme Fragen nicht über das Verbrauchsprotokoll einer Person zuzuordnen sind). Die Kostenübersicht zeigt für System-Admins den Abschnitt „Antwort-Varianten“: Kosten je Frage, Ø Rang aus der blinden Bewertung (Mülleimer = Rang 3), Siegquote, Mülleimer-Anteil, Kosten je Sieg, Läufe „nicht ok, mit Kosten“ und Zahl der Bewertungen, dazu CSV (`/api/costs/variants`, `.csv`) ohne Texte, IDs und Tokens. Testläufe auf `/varianten` zählen nicht mit. Kosten abgebrochener Aufrufe zählen, unbekannte Kosten erscheinen als „unbekannt“ statt 0. **Warum:** Es soll messbar werden, ob sich die teuren Varianten B (Sonnet) und C (Opus) lohnen. **Fix:** Reihenfolge v0.107.0/v0.106.1 in dieser Tabelle. 2622 Tests. |

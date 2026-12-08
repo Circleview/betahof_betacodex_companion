@@ -95,3 +95,25 @@ test('Klick außerhalb schließt, Klick innen nicht', () => {
   assert.equal(env.menu.hidden, true);
   assert.equal(env.attrs['aria-expanded'], 'false');
 });
+
+import { navFitsInOneRow } from '../static/nav-more.js';
+
+const fit = (o) => navFitsInOneRow({ available: 500, brand: 100, items: [40, 40], gap: 10, headerGap: 20, ...o });
+
+test('navFitsInOneRow: genau passend passt (100+20+80+10 = 210)', () => {
+  assert.equal(fit({ available: 210 }), true);
+});
+test('navFitsInOneRow: 1 px zu schmal passt nicht', () => {
+  assert.equal(fit({ available: 209 }), false);
+});
+test('navFitsInOneRow: Breite 0 zählt nicht, auch nicht im Abstand', () => {
+  assert.equal(fit({ items: [40, 0, 40], available: 210 }), true);
+  assert.equal(fit({ items: [40, 0, 40], available: 209 }), false);
+});
+test('navFitsInOneRow: keine Elemente nur Marke', () => {
+  assert.equal(fit({ items: [], headerGap: 0, available: 100 }), true);
+  assert.equal(fit({ items: [], headerGap: 0, available: 99 }), false);
+});
+test('navFitsInOneRow: available 0 passt nicht', () => {
+  assert.equal(fit({ available: 0, items: [], brand: 0 }), false);
+});
