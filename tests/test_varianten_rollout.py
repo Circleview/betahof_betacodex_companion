@@ -505,3 +505,74 @@ def test_stop_flag_set_by_lifespan_end_and_cleared_at_start(monkeypatch):
         assert rollout.STOP.is_set() is True
     finally:
         rollout.STOP.clear()
+
+
+# --- Idee c17c5b0f: Kosten je Variante im Fragen-Log (variant_meta) ---
+
+def _usage_of(model, inp=1000, out=500, cache_w=20, cache_r=30, searches=0, incomplete=False):
+    return {"model": model, "input_tokens": inp, "output_tokens": out, "cache_creation_input_tokens": cache_w,
+            "cache_read_input_tokens": cache_r, "web_search_requests": searches, "incomplete": incomplete}
+
+
+COST_FIELDS = {"model", "cost_usd", "cost_eur", "usd_to_eur", "fx_date", "input_tokens", "output_tokens",
+               "cache_creation_input_tokens", "cache_read_input_tokens", "web_search_requests", "seconds",
+               "incomplete", "status"}
+
+
+def test_b_and_c_meta_carry_all_cost_fields(env, monkeypatch):
+    def with_usage(variant, model):
+        return lambda *a, **kw: routes_varianten._result(
+            variant, model, routes_varianten._now(), answer="Text",
+            **routes_varianten._with_cost(_usage_of(model, cache_w=0, cache_r=0, searches=2, incomplete=(variant == "c"))),
+        )
+
+    monkeypatch.setattr(routes_varianten, "_run_b", with_usage("b", "claude-sonnet-5-5"))
+    monkeypatch.setattr(routes_varianten, "_run_c", with_usage("c", "claude-opus-5-5"))
+    meta = run(new_entry())["variant_meta"]
+    b, c = meta["b"], meta["c"]
+    assert COST_FIELDS <= set(b) and COST_FIELDS <= set(c)
+    # Von Hand: (1000*2 + 500*10)/1e6 + 2 Suchen*0,01 = 0,027 USD; Kurs 0,9 (Fixture), Datum 2026-09-23.
+    assert b["model"] == "claude-sonnet-5-5" and b["status"] == "ok"
+    assert b["cost_usd"] == pytest.approx(0.027) and b["cost_eur"] == pytest.approx(0.0243)
+    assert b["usd_to_eur"] == 0.9 and b["fx_date"] == "2026-09-23"
+    assert (b["input_tokens"], b["output_tokens"], b["web_search_requests"]) == (1000, 500, 2)
+    assert b["incomplete"] is False and c["incomplete"] is True
+    assert c["cost_usd"] == pytest.approx(0.034)  # (1000*4 + 500*20)/1e6 + 0,02
+
+
+def test_unknown_cost_stays_none_in_meta_never_zero(env, monkeypatch):
+    monkeypatch.setattr(routes_varianten, "_run_b", lambda *a, **kw: routes_varianten._result(
+        "b", "modell-ohne-preis", routes_varianten._now(), answer="Text B",
+        **routes_varianten._with_cost(_usage_of("modell-ohne-preis"))))
+    b = run(new_entry())["variant_meta"]["b"]
+    assert b["status"] == "ok" and b["cost_usd"] is None and b["cost_eur"] is None and b["input_tokens"] == 1000
+
+
+def test_failed_run_without_usage_has_cost_none(env):
+    env.raise_b = RuntimeError("boom")
+    b = run(new_entry())["variant_meta"]["b"]
+    assert b["status"] == "error" and b["cost_eur"] is None and b["cost_usd"] is None
+
+
+def test_a_meta_has_cost_of_the_chat_answer_only(web, env, monkeypatch):
+    def stream(question, chunks, lang="de", author_bios=None, history=None, info=None, **kw):
+        yield "Das ist die Chat-Antwort."
+        info["usage"] = _usage_of("claude-haiku-4-5-20251001", cache_w=0, cache_r=0)
+
+    monkeypatch.setattr(llm, "stream_answer_question", stream)
+    a = ask(web)[0]["variant_meta"]["a"]
+    assert COST_FIELDS <= set(a) and a["status"] == "ok" and a["model"] == llm.MODEL_NAME
+    # Von Hand: (1000*1 + 500*5)/1e6 = 0,0035 USD; Kurs 0,9.
+    assert a["cost_usd"] == pytest.approx(0.0035) and a["cost_eur"] == pytest.approx(0.00315)
+    assert (a["input_tokens"], a["output_tokens"], a["incomplete"]) == (1000, 500, False)
+    assert a["seconds"] >= 0
+
+
+def test_a_meta_cost_is_none_without_usage_info(web, env):
+    a = ask(web)[0]["variant_meta"]["a"]  # Standard-Mock der Fixture füllt info nicht
+    assert a["status"] == "ok" and a["cost_usd"] is None and a["cost_eur"] is None
+
+
+def test_a_meta_only_when_switch_is_on(web, env, monkeypatch):
+    monkeypatch.setenv("ANSWER_VARIANTS_ENABLED", "")
+    assert "variant_meta" not in ask(web)[0]
