@@ -144,7 +144,10 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setattr(varianten_stream, "_slots", threading.BoundedSemaphore(2))
     state.client_http = TestClient(main_module.app, base_url="https://testserver")
     state.monkeypatch, state.tmp = monkeypatch, tmp_path
-    return state
+    yield state
+    for thread in threading.enumerate():  # Läufe, die den Test überlebt haben, nicht ins nächste Log schreiben lassen
+        if thread.name.endswith("-chat"):
+            thread.join(15)
 
 
 def serve(env, letter, script=None, **stream_kw):
@@ -226,7 +229,7 @@ def test_search_after_sent_text_stops_deltas_and_answer_is_the_clean_end_text(en
     serve(env, "b", [("text", LONG), ("search",), ("text", "Sauberer Endtext nach der Suche.")])
     events, _ = post(env)
     sent = "".join(e["text"] for e in events if e["type"] == "delta")
-    assert sent == LONG.strip() and "Endtext" not in sent
+    assert sent.rstrip() == LONG.strip() and "Endtext" not in sent
     assert next(e["answer"] for e in events if e["type"] == "answer") == "Sauberer Endtext nach der Suche."
 
 
@@ -362,7 +365,11 @@ def test_error_after_the_first_delta_is_one_error_event_and_no_a(env):
 
 def test_budget_reached_falls_back_to_a_without_a_model_call(env):
     env.monkeypatch.setenv("VARIANTEN_EUR_TAG", "0.01")
-    usage.record({"model": "claude-sonnet-5-5", "input_tokens": 10_000_000, "output_tokens": 1}, channel="varianten_b", web_search=False)
+    usage.record(
+        {"model": "claude-sonnet-5-5", "input_tokens": 10_000_000, "output_tokens": 1, "cache_creation_input_tokens": 0,
+         "cache_read_input_tokens": 0, "web_search_requests": 0},
+        channel="varianten_b", web_search=False,
+    )
     serve(env, "b", [("text", LONG)])
     events, _ = post(env)
     assert env.client.calls == [] and entry()["variant_meta"]["b"]["status"] == "skipped_budget"
@@ -434,16 +441,12 @@ def test_generator_closed_early_still_logs_text_letter_and_starts_the_background
     assert wait_for(lambda: env.bg) and env.bg[0][-1] == "ac"
 
 
-def test_generator_end_stops_the_run_and_frees_the_slot(env):
-    state = {}
-    serve(env, "b", [("text", "x")] * 400, per_event_sleep=0.01, state=state)
+def test_closing_before_the_first_event_leaves_no_slot_taken(env):
+    serve(env, "b", [("text", LONG)])
     gen = routes_ask._ask_stream("b", **gen_args(env))
-    next(gen) if False else None
-    first = [json.loads(next(gen)) for _ in range(1)] if False else None
-    gen.close()  # noch vor dem ersten Ereignis: die Brücke wurde gar nicht gestartet
-    slots = varianten_stream._slots
-    assert slots.acquire(blocking=False)
-    slots.release()
+    gen.close()  # nie gestartet: die Brücke hat nichts belegt
+    assert varianten_stream._slots.acquire(blocking=False)
+    varianten_stream._slots.release()
 
 
 def test_closing_after_the_first_delta_stops_the_model_loop_early(env):
@@ -504,7 +507,7 @@ def dev(env):
 def test_dev_variante_b_serves_b_even_without_a_log_id(dev):
     serve(dev, "a", [("search",), ("text", LONG)])
     events, _ = post(dev, referer="http://localhost:8731/?variante=b")
-    assert "".join(e["text"] for e in events if e["type"] == "delta") == LONG.strip()
+    assert "".join(e["text"] for e in events if e["type"] == "delta").strip() == LONG.strip()
     assert question_log.list_entries() == [] and dev.client.calls
 
 

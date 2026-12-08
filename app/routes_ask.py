@@ -23,6 +23,7 @@ from app import (
     usage,
     users,
     varianten_rollout,
+    varianten_stream,
     vectorstore,
     web_index,
 )
@@ -65,13 +66,51 @@ from app.source_processing import _source_is_missing, _source_lang_fields
 router = APIRouter()
 
 
-# Idee 918e687b: Antwortvariante; freier String, nie vom Client.
-ANSWER_VARIANT = "A"
+# Idee 6293338a: sichtbarer Text von B/C beim Streamen (Logik in varianten_stream).
+def _visible_variant_text(*args, **kwargs):
+    return varianten_stream.visible_variant_text(*args, **kwargs)
 
 
 def answer_rating_enabled() -> bool:
     # Idee bcf23cb8: ein Schalter fürs ganze Experiment (vorher ANSWER_RATING_ENABLED).
     return main.answer_variants_enabled()
+
+
+def _done_event(
+    answer_text, chunk_refs, chunk_docs, query_embedding, quotes_by_citation, sources_by_id, can_view_full_text,
+    web_refs=(),
+):
+    """Das "done"-Event (Idee 6293338a aus _ask_event_stream herausgelöst, damit A und B/C es teilen):
+    Quellen mit Hervorhebungen und Bildern. web_refs (Web-Karten von B/C) hängen hinten an."""
+    occurrence_highlights = main._compute_occurrence_highlights(answer_text, chunk_docs, quotes_by_citation)
+    for i, chunk_ref in enumerate(chunk_refs):
+        if occurrence_highlights[i]:
+            chunk_ref.highlighted_texts = occurrence_highlights[i]
+            continue
+        # Letzter Ausweg: eine zurückgegebene Quelle, die im finalen
+        # Antworttext aus irgendeinem Grund gar nicht per [n] referenziert
+        # wird, bekommt trotzdem ein Highlight (gegen die Nutzerfrage
+        # gescort) statt gar keins. Bewusst erst HIER (lazy, nach dem
+        # Streaming) statt vorab für alle Chunks berechnet - das lokale
+        # Embedding-Modell separat pro Chunk aufzurufen kostet spürbar Zeit
+        # (Messung: ~2s für 5 Chunks) und wird in der Praxis fast nie
+        # gebraucht, da die meisten zurückgegebenen Chunks auch tatsächlich
+        # zitiert werden (siehe _compute_occurrence_highlights oben, das
+        # denselben Lazy-Ansatz für zitierte Chunks bereits nutzt).
+        local_highlight = main._best_local_sentence(chunk_docs[i], query_embedding)
+        chunk_ref.highlighted_texts = [local_highlight] if local_highlight else []
+
+    # Das eine restricted-Bild gehört an den ersten ZITIERTEN Ref der Quelle.
+    # Idee fe44f080: das Bild am Marker-Chunk bleibt dort, auch wenn eine
+    # andere Quelle derselben restricted-Quelle früher zitiert wird.
+    inline = llm.IMAGE_MARKER_RE.search(answer_text)
+    inline_chunk = [int(inline.group(1)) - 1] if inline else []
+    cited = inline_chunk + [
+        int(n) - 1 for n in _CITATION_NUMBER_RE.findall(answer_text) if 0 < int(n) <= len(chunk_refs)
+    ]
+    done_refs = _with_images(chunk_refs, _limit_restricted_images(chunk_refs, sources_by_id, cited))
+    sources = [r.model_dump() for r in _redact_restricted_refs(done_refs, sources_by_id, can_view_full_text)]
+    return json.dumps({"type": "done", "sources": sources + [r.model_dump() for r in web_refs]}) + "\n"
 
 
 def _ask_event_stream(
@@ -89,6 +128,7 @@ def _ask_event_stream(
     can_view_full_text=True,
     answer_extra=None,
     info=None,
+    fallback=None,
 ):
     """Generator für die NDJSON-Stream-Antwort von /api/ask: ein frühes
     "sources"-Event (Titel/Autor:in/Link, siehe unten), dann ein "delta"-
@@ -241,15 +281,18 @@ def _ask_event_stream(
         # Chat-Antwort einreihen (nie Dev/Systemadmin: dort ist log_id None). start() wirft nie.
         variants_on = main.answer_variants_enabled()
         meta = None
+        todo = "bc"
         if variants_on:
             try:
                 a = varianten_rollout.a_meta((info or {}).get("usage"), time.monotonic() - started)
             except Exception:  # Kostenmeta darf Antwort, Log und B/C nie stören
                 logging.getLogger("app.main").exception("Kosten von A nicht berechnet")
                 a = {"status": "ok", "model": llm.MODEL_NAME, "cost_eur": None}
-            meta = {**varianten_rollout.waiting_meta(), "a": a}
+            # Idee 6293338a: nach einem Fallback hält die Meta von B/C den Grund; nur der Rest läuft im Hintergrund.
+            todo = "bc".replace((fallback or {}).get("key", ""), "")
+            meta = {**varianten_rollout.waiting_meta(todo), "a": a, **(fallback or {}).get("meta", {})}
         question_log.set_answer(log_id, log_answer, served=("a" if variants_on else None), meta=meta)
-        varianten_rollout.start(log_id, question_text, history, lang)
+        varianten_rollout.start(log_id, question_text, history, lang, todo)
 
     # Backlog (2026-07-31, ergaenzt 2026-08-03): der fertige Antworttext
     # steht hier bereits fest - die folgende Highlight-Berechnung (lokales
@@ -262,39 +305,20 @@ def _ask_event_stream(
     if not answer_sent:
         yield json.dumps({"type": "answer", "answer": answer_text, **(answer_extra or {})}) + "\n"
 
-    occurrence_highlights = main._compute_occurrence_highlights(answer_text, chunk_docs, quotes_by_citation)
-    for i, chunk_ref in enumerate(chunk_refs):
-        if occurrence_highlights[i]:
-            chunk_ref.highlighted_texts = occurrence_highlights[i]
-            continue
-        # Letzter Ausweg: eine zurückgegebene Quelle, die im finalen
-        # Antworttext aus irgendeinem Grund gar nicht per [n] referenziert
-        # wird, bekommt trotzdem ein Highlight (gegen die Nutzerfrage
-        # gescort) statt gar keins. Bewusst erst HIER (lazy, nach dem
-        # Streaming) statt vorab für alle Chunks berechnet - das lokale
-        # Embedding-Modell separat pro Chunk aufzurufen kostet spürbar Zeit
-        # (Messung: ~2s für 5 Chunks) und wird in der Praxis fast nie
-        # gebraucht, da die meisten zurückgegebenen Chunks auch tatsächlich
-        # zitiert werden (siehe _compute_occurrence_highlights oben, das
-        # denselben Lazy-Ansatz für zitierte Chunks bereits nutzt).
-        local_highlight = main._best_local_sentence(chunk_docs[i], query_embedding)
-        chunk_ref.highlighted_texts = [local_highlight] if local_highlight else []
+    yield _done_event(
+        answer_text, chunk_refs, chunk_docs, query_embedding, quotes_by_citation, sources_by_id, can_view_full_text
+    )
 
-    # Das eine restricted-Bild gehört an den ersten ZITIERTEN Ref der Quelle.
-    # Idee fe44f080: das Bild am Marker-Chunk bleibt dort, auch wenn eine
-    # andere Quelle derselben restricted-Quelle früher zitiert wird.
-    inline = llm.IMAGE_MARKER_RE.search(answer_text)
-    inline_chunk = [int(inline.group(1)) - 1] if inline else []
-    cited = inline_chunk + [
-        int(n) - 1 for n in _CITATION_NUMBER_RE.findall(answer_text) if 0 < int(n) <= len(chunk_refs)
-    ]
-    done_refs = _with_images(chunk_refs, _limit_restricted_images(chunk_refs, sources_by_id, cited))
-    yield json.dumps(
-        {
-            "type": "done",
-            "sources": [r.model_dump() for r in _redact_restricted_refs(done_refs, sources_by_id, can_view_full_text)],
-        }
-    ) + "\n"
+
+def _ask_stream(served, **args):
+    """Idee 6293338a: die ausgespielte Variante (a/b/c) als NDJSON-Stream. B/C streamen live; fällt
+    eine aus, bevor Text gesendet wurde, übernimmt A (der Grund steht in variant_meta)."""
+    fallback = None
+    if served in ("b", "c"):
+        fallback = yield from varianten_stream.stream(served, args)
+        if fallback is None:
+            return
+    yield from _ask_event_stream(**args, fallback=fallback)
 
 
 def _ask_context(
@@ -556,12 +580,23 @@ def ask(question: QuestionIn, request: Request, x_lang: str = Header(default=i18
     should_log_question_events = _should_log_question_event(request)
     log_id = None
     rating_on = answer_rating_enabled()
+    # Idee 6293338a: ausgespielte Variante je Konversation (a/b/c); ohne Log (Dev, Systemadmin) immer A.
+    served = varianten_rollout.pick(question.conversation_id) if rating_on and should_log_question_events else "a"
+    # ponytail: Dev-Umschalter ?variante=b|c (Referer wie ?vielfalt=aus); gilt auch ohne log_id.
+    try:
+        referer_query = urlsplit(request.headers.get("referer", "")).query
+    except ValueError:  # kaputter Referer (z. B. "http://[") darf keinen 500 auslösen
+        referer_query = ""
+    if rating_on and main.IS_DEV_ENVIRONMENT:
+        dev_variant = parse_qs(referer_query).get("variante", [""])[0]
+        if dev_variant in ("b", "c"):
+            served = dev_variant
     if should_log_question_events:
         log_id = question_log.log_question(
             _truncate_for_log(question.question, main.ANSWER_FEEDBACK_MAX_QUESTION_CHARS),
             _valid_conversation_id(question.conversation_id),
             first=question.is_first_message,
-            variant=ANSWER_VARIANT if rating_on else None,
+            variant=served.upper() if rating_on else None,
         )
     # Idee 918e687b: Dev (kein Logging) bekommt eine Wegwerf-id, Systemadmin
     # in Prod null (Frontend zeigt dann Daumen).
@@ -576,10 +611,6 @@ def ask(question: QuestionIn, request: Request, x_lang: str = Header(default=i18
     # der Seiten-URL (kommt per Referer), nur wenn IS_DEV_ENVIRONMENT; Prod
     # ignoriert ihn. Ohne eigenes Feld/Frontend; Ablösung, wenn der Test vorbei ist.
     extra = {}
-    try:
-        referer_query = urlsplit(request.headers.get("referer", "")).query
-    except ValueError:  # kaputter Referer (z. B. "http://[") darf keinen 500 auslösen
-        referer_query = ""
     if main.IS_DEV_ENVIRONMENT and "aus" in parse_qs(referer_query).get("vielfalt", []):
         extra["max_per_source"] = 0
     llm_chunks, chunk_refs, author_bios, query_embedding = main._ask_context(
@@ -588,20 +619,21 @@ def ask(question: QuestionIn, request: Request, x_lang: str = Header(default=i18
 
     chunk_docs = [chunk_ref.text for chunk_ref in chunk_refs]
     return StreamingResponse(
-        _ask_event_stream(
-            question.question,
-            llm_chunks,
-            x_lang,
-            author_bios or None,
-            chunk_refs,
-            chunk_docs,
-            query_embedding,
-            history,
-            should_log_question_events,
-            log_id,
-            {"channel": "ask", "email": main._get_current_user_email(request)},
-            users.has_role(main._get_current_user_email(request), users.QUELLEN_PFLEGER),
-            answer_extra,
+        _ask_stream(
+            served,
+            question_text=question.question,
+            llm_chunks=llm_chunks,
+            lang=x_lang,
+            author_bios=author_bios or None,
+            chunk_refs=chunk_refs,
+            chunk_docs=chunk_docs,
+            query_embedding=query_embedding,
+            history=history,
+            should_log_question_events=should_log_question_events,
+            log_id=log_id,
+            usage={"channel": "ask", "email": main._get_current_user_email(request)},
+            can_view_full_text=users.has_role(main._get_current_user_email(request), users.QUELLEN_PFLEGER),
+            answer_extra=answer_extra,
         ),
         media_type="application/x-ndjson",
     )

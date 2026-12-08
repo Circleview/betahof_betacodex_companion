@@ -12,6 +12,9 @@ im Log. Die Worker sind keine Daemon-Threads (ein Neustart wartet auf laufende
 Läufe), beenden sich aber, sobald die Schlange leer ist, und nehmen beim
 Herunterfahren keine neue Frage mehr an.
 
+Idee 6293338a: pick() lost die ausgespielte Variante je Konversation; start(todo=...) rollt nur die
+übrigen Varianten aus (z. B. "ac", wenn B ausgespielt wurde). Kanäle: varianten_a/_b/_c.
+
 Kostenbremse: VARIANTEN_EUR_TAG / VARIANTEN_EUR_MONAT (Standard 10 / 150 EUR)
 über die usage-Einträge der Kanäle varianten_b/varianten_c (UTC)."""
 import hashlib
