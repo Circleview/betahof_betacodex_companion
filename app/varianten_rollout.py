@@ -74,7 +74,8 @@ def waiting_meta() -> dict:
 
 def _mark(log_id: str, status: str) -> None:
     try:
-        question_log.set_variants(log_id, {}, meta={k: {"status": status} for k in "bc"})
+        old = (question_log.get_entry(log_id) or {}).get("variant_meta") or {}
+        question_log.set_variants(log_id, {}, meta={k: {**old.get(k, {}), "status": status} for k in "bc"})
     except Exception:
         logger.exception("Varianten-Status %s nicht geschrieben", status)
 
@@ -115,27 +116,30 @@ def _work() -> None:
 
 
 def _meta(status: str, model: str, started: str | None = None, result: dict | None = None) -> dict:
-    """Meta einer Variante fürs Fragen-Log. Fehlende Kosten sind None (unbekannt), nie 0.
+    """Meta von B/C fürs Fragen-Log. Fehlende Kosten sind None (unbekannt), nie 0.
     result: _result/_with_cost-Dict. Keine E-Mail, keine Texte (Fragen-Log bleibt anonym)."""
     meta = {"status": status, "model": model}
     if started:
         meta["started"] = started
     if result is not None:
         usage = result.get("usage") or {}
-        meta.update({k: result.get(k) for k in ("cost_usd", "cost_eur", "usd_to_eur", "fx_date", "seconds")})
-        meta.update({k: usage.get(k) for k in (
-            "input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens",
-            "web_search_requests")})
+        meta.update({k: result.get(k) for k in ("cost_usd", "cost_eur", "seconds")})
+        meta.update({k: usage.get(k) for k in ("input_tokens", "output_tokens", "web_search_requests")})
         meta["incomplete"] = bool(result.get("incomplete"))
     return meta
 
 
 def a_meta(usage: dict | None, seconds: float) -> dict:
-    """Meta für A (Chat-Antwort ohne Umformulierung): usage = info["usage"] aus llm, None = unbekannt."""
+    """Meta für A (Chat-Antwort ohne Umformulierung). A wird im Verbrauch mit E-Mail gebucht:
+    darum nur grobe Werte (EUR auf 0,001, Sekunden auf 1 s), keine Tokens, kein USD.
+    usage = info["usage"] aus llm, None = Kosten unbekannt."""
     from app import llm
     from app import routes_varianten as rv  # lazy: routes_ask importiert dieses Modul
 
-    return _meta("ok", llm.MODEL_NAME, result={**rv._with_cost(usage), "seconds": round(seconds, 1)})
+    cost = rv._with_cost(usage)
+    eur = cost.get("cost_eur")
+    return {"status": "ok", "model": llm.MODEL_NAME, "cost_eur": None if eur is None else round(eur, 3),
+            "seconds": round(seconds), "incomplete": bool(cost.get("incomplete"))}
 
 
 def _process(log_id: str, question: str, history: list[dict], lang: str) -> None:

@@ -242,8 +242,12 @@ def _ask_event_stream(
         variants_on = main.answer_variants_enabled()
         meta = None
         if variants_on:
-            meta = {**varianten_rollout.waiting_meta(),
-                    "a": varianten_rollout.a_meta((info or {}).get("usage"), time.monotonic() - started)}
+            try:
+                a = varianten_rollout.a_meta((info or {}).get("usage"), time.monotonic() - started)
+            except Exception:  # Kostenmeta darf Antwort, Log und B/C nie stören
+                logging.getLogger("app.main").exception("Kosten von A nicht berechnet")
+                a = {"status": "ok", "model": llm.MODEL_NAME, "cost_eur": None}
+            meta = {**varianten_rollout.waiting_meta(), "a": a}
         question_log.set_answer(log_id, log_answer, variant_a=variants_on, meta=meta)
         varianten_rollout.start(log_id, question_text, history, lang)
 
