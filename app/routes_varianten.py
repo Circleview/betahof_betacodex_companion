@@ -134,7 +134,7 @@ def _with_cost(usage_dict: dict | None) -> dict:
 
 # Idee 9f755652: text, chunk_id, highlighted_texts lassen die Karten aufklappen (wie im Chat).
 _SOURCE_KEYS = ("source_id", "title", "authors", "date", "url", "is_web_fallback", "images",
-                "text", "chunk_id", "highlighted_texts")
+                "text", "chunk_id", "highlighted_texts", "listen_url", "url_reachable", "text_lang", "title_en")
 
 
 def _slim(ref) -> dict:
@@ -358,13 +358,14 @@ def _read_skill(path: Path) -> str:
 
 
 def _run_b(question: str, lang: str, email: str | None, history=(), web_pics: bool = True, on_event=None,
-           context=None, stop=None) -> dict:
-    """context = (chunks, refs, bios) aus dem Chat (Idee 6293338a): keine zweite Suche."""
+           context=None, stop=None, highlights: bool = False) -> dict:
+    """context = (chunks, refs, bios) aus dem Chat (Idee 6293338a): keine zweite Suche.
+    highlights: nur die Route /varianten rechnet Quellen-Highlights (Rollout/Stream sparen die CPU)."""
     started = _now()
     try:
         qlang = _answer_lang(question)
         system = f"{_read_skill(SKILL_B_FILE)}\n\n{_read_skill(TONALITAET_FILE)}"  # fehlt eine Datei: kein Modellaufruf
-        embedding = None  # nur /varianten (ohne context) rechnet Highlights; Rollout/Stream sparen die CPU
+        embedding = None
         if context is not None:
             chunks, refs, bios = context
         else:
@@ -391,11 +392,13 @@ def _run_b(question: str, lang: str, email: str | None, history=(), web_pics: bo
         sources = [_slim(r) for r in _redact_restricted_refs(with_images, sources_by_id, True)]
         result = _finish_claude("b", MODEL_B, started, message, usage_dict, stop_reason, lang=lang, sources=sources,
                                 web_pics=web_pics)
-        if embedding is not None:  # Highlights wie im Chat (ohne Zitate: lokaler Satz), kein Modellaufruf
-            done = json.loads(routes_ask._done_event(
-                result["answer"], refs, [r.text for r in refs], embedding, {}, sources_by_id, True))["sources"]
-            for source, shown in zip(result["sources"], done):
-                source["highlighted_texts"] = shown["highlighted_texts"]
+        if highlights and embedding is not None:  # wie im Chat (ohne Zitate: lokaler Satz), kein Modellaufruf
+            try:  # Fehler hier darf die bezahlte Antwort nicht zum Spaltenfehler machen
+                routes_ask._done_event(result["answer"], refs, [r.text for r in refs], embedding, {}, sources_by_id, True)
+                for source, ref in zip(result["sources"], refs):  # _done_event setzt highlighted_texts auf den refs
+                    source["highlighted_texts"] = ref.highlighted_texts
+            except Exception:
+                logging.getLogger("app.main").exception("Highlights der Variante B fehlgeschlagen")
         return result
     except Exception as exc:
         return _failure("b", MODEL_B, started, exc)
@@ -425,7 +428,7 @@ def variante_a(body: VariantenIn, request: Request, x_lang: str = Header(default
 
 @router.post("/api/varianten/b", dependencies=[Depends(_limit)])
 def variante_b(body: VariantenIn, request: Request, x_lang: str = Header(default=i18n.DEFAULT_LANG)):
-    return _run_b(body.question, _lang(x_lang), _email(request))
+    return _run_b(body.question, _lang(x_lang), _email(request), highlights=True)
 
 
 @router.post("/api/varianten/c", dependencies=[Depends(_limit)])
