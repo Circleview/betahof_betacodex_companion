@@ -1,0 +1,2 @@
+def aggregate(entries):
+    return {}

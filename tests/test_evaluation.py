@@ -1,0 +1,194 @@
+"""Idee 9d6a8257: Admin-Auswertung (Paket P1, Backend)."""
+
+import json
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app import auth, evaluation, question_log, users
+from app import main as main_module
+
+
+def rev(order, ranks, bad=()):
+    return {"order": order, "ranks": {str(k): v for k, v in ranks.items()}, "bad": list(bad), "updated_at": "x"}
+
+
+def entry(rating=None, variant="A", reviews=None, **extra):
+    e = {"id": "SECRET-ID", "text": "Geheimer Fragetext", **extra}
+    if rating is not None:
+        e["rating"] = rating
+    if variant is not None:
+        e["variant"] = variant
+    if reviews:
+        e["reviews"] = reviews
+    return e
+
+
+def test_empty_log():
+    out = evaluation.aggregate([])
+    assert set(out) == {"a", "b", "c"}
+    for v in out.values():
+        assert v["bubbles"] == [] and v["n"] == 0 and v["r"] is None
+        assert v["mu"] is None and v["mr"] is None
+        assert v["usefulness"]["n"] == 0 and v["usefulness"]["mean"] is None
+        assert v["rank"]["n"] == 0 and v["rank"]["sd"] is None
+
+
+def test_single_expert_rank_integer():
+    # Slot 1 = Variante c, Slot 2 = a, Slot 3 = b
+    e = entry(reviews={"x@example.org": rev("cab", {1: 1, 2: 2, 3: 3})})
+    out = evaluation.aggregate([e])
+    assert out["c"]["rank"]["mean"] == 1
+    assert out["a"]["rank"]["mean"] == 2
+    assert out["b"]["rank"]["mean"] == 3
+
+
+def test_two_experts_average_half_steps():
+    e = entry(
+        reviews={
+            "x@example.org": rev("abc", {1: 1, 2: 2, 3: 3}),
+            "y@example.org": rev("abc", {1: 2, 2: 1, 3: 3}),
+        }
+    )
+    out = evaluation.aggregate([e])
+    assert out["a"]["rank"]["mean"] == 1.5
+    assert out["b"]["rank"]["mean"] == 1.5
+    assert out["c"]["rank"]["mean"] == 3
+
+
+def test_trash_slot_is_rank_4():
+    e = entry(reviews={"x@example.org": rev("abc", {1: 1, 2: 2}, bad=[3])})
+    out = evaluation.aggregate([e])
+    assert out["c"]["rank"]["mean"] == 4
+    assert out["a"]["rank"]["mean"] == 1 and out["b"]["rank"]["mean"] == 2
+    e2 = entry(
+        reviews={
+            "x@example.org": rev("abc", {1: 1, 2: 2}, bad=[3]),
+            "y@example.org": rev("abc", {2: 1, 3: 2}, bad=[1]),
+        }
+    )
+    assert evaluation.aggregate([e2])["a"]["rank"]["mean"] == 2.5
+
+
+def test_incomplete_reviews_do_not_count():
+    reservation = {"order": list("abc"), "ranks": {"1": 1}, "bad": [], "updated_at": "x"}
+    skipped = {"skips": 1, "skipped_at": "x"}
+    e = entry(reviews={"x@example.org": reservation, "y@example.org": skipped})
+    out = evaluation.aggregate([e])
+    assert all(v["rank"]["n"] == 0 for v in out.values())
+
+
+def test_rating_without_review_and_review_without_rating_make_no_bubble():
+    only_rating = entry(rating=4)
+    only_review = entry(variant=None, reviews={"x@example.org": rev("abc", {1: 1, 2: 2, 3: 3})})
+    out = evaluation.aggregate([only_rating, only_review])
+    assert out["a"]["usefulness"]["n"] == 1 and out["a"]["usefulness"]["mean"] == 4
+    assert out["a"]["rank"]["n"] == 1
+    assert out["a"]["bubbles"] == [] and out["a"]["n"] == 0
+
+
+def test_rating_belongs_to_variant_a_only():
+    e = entry(rating=5, reviews={"x@example.org": rev("abc", {1: 1, 2: 2, 3: 3})})
+    out = evaluation.aggregate([e])
+    assert out["a"]["bubbles"] == [{"u": 5, "rank": 1, "count": 1}]
+    for k in "bc":
+        assert out[k]["bubbles"] == [] and out[k]["rank"]["n"] == 1
+        assert out[k]["usefulness"]["n"] == 0
+
+
+def test_rating_without_variant_or_foreign_variant_ignored():
+    r = {"x@example.org": rev("abc", {1: 1, 2: 2, 3: 3})}
+    out = evaluation.aggregate([entry(rating=3, variant=None, reviews=r), entry(rating=3, variant="<img src=x>", reviews=r)])
+    assert all(v["usefulness"]["n"] == 0 for v in out.values())
+    assert "<img" not in json.dumps(out)
+
+
+def test_equal_points_merge_to_one_bubble():
+    r = {"x@example.org": rev("abc", {1: 1, 2: 2, 3: 3})}
+    out = evaluation.aggregate([entry(rating=4, reviews=r), entry(rating=4, reviews=r)])
+    assert out["a"]["bubbles"] == [{"u": 4, "rank": 1, "count": 2}]
+    assert out["a"]["n"] == 2
+
+
+def rated(rating, rank):
+    # Slot 1 = a mit gewünschtem Rang (bad-frei: Rang 1..3 über Slots)
+    ranks = {1: rank, 2: 1 if rank != 1 else 2, 3: 3 if rank != 3 else 2}
+    return entry(rating=rating, reviews={"x@example.org": rev("abc", ranks)})
+
+
+def test_r_sign_and_minimum_n():
+    # nützlicher (hohe Note) bei besserem (kleinerem) Rang -> r > 0
+    out = evaluation.aggregate([rated(5, 1), rated(3, 2), rated(1, 3)])
+    assert out["a"]["n"] == 3
+    assert out["a"]["r"] == pytest.approx(1.0)
+    assert out["a"]["mu"] == 3 and out["a"]["mr"] == 2
+    # n = 2 -> r null
+    assert evaluation.aggregate([rated(5, 1), rated(1, 3)])["a"]["r"] is None
+    # Varianz 0 -> null
+    assert evaluation.aggregate([rated(5, 1), rated(4, 1), rated(3, 1)])["a"]["r"] is None
+    assert evaluation.aggregate([rated(2, 1), rated(2, 2), rated(2, 3)])["a"]["r"] is None
+
+
+def test_mean_and_sd_over_all_values():
+    out = evaluation.aggregate([entry(rating=2), entry(rating=4), entry(rating=3, event_types=["follow_up"])])
+    u = out["a"]["usefulness"]
+    assert u["n"] == 3 and u["mean"] == 3 and u["sd"] == pytest.approx((2 / 3) ** 0.5)
+
+
+def test_response_has_no_personal_data():
+    e = entry(rating=4, reviews={"secret@example.org": rev("abc", {1: 1, 2: 2, 3: 3})})
+    text = json.dumps(evaluation.aggregate([e]))
+    for needle in ("secret@example.org", "Geheimer Fragetext", "SECRET-ID"):
+        assert needle not in text
+
+
+# --- HTTP ---
+
+
+@pytest.fixture(autouse=True)
+def _isolate(tmp_path, monkeypatch):
+    monkeypatch.setattr(question_log, "QUESTION_LOG_FILE", tmp_path / "question_log.json")
+    monkeypatch.setattr(users, "USERS_FILE", tmp_path / "users.json")
+    monkeypatch.setenv("ANSWER_VARIANTS_ENABLED", "true")
+
+
+@pytest.fixture
+def http():
+    return TestClient(main_module.app)
+
+
+def login(http, email, role):
+    users.invite_user(email, role, invited_by="test")
+    http.cookies.set(auth.SESSION_COOKIE_NAME, auth.create_session_token(email))
+
+
+def test_http_roles(http):
+    assert http.get("/api/evaluation").status_code == 403
+    login(http, "p@example.org", users.QUELLEN_PFLEGER)
+    assert http.get("/api/evaluation").status_code == 403
+
+
+def test_http_admin_ok_and_rating_flag(http, monkeypatch):
+    login(http, "admin@example.org", users.SYSTEM_ADMIN)
+    monkeypatch.setenv("ANSWER_RATING_ENABLED", "true")
+    body = http.get("/api/evaluation").json()
+    assert set(body) == {"rating_enabled", "variants"} and body["rating_enabled"] is True
+    assert set(body["variants"]) == {"a", "b", "c"}
+    monkeypatch.setenv("ANSWER_RATING_ENABLED", "")
+    assert http.get("/api/evaluation").json()["rating_enabled"] is False
+
+
+def test_http_switch_off_409_without_data(http, monkeypatch):
+    question_log.log_question("Geheimer Fragetext")
+    monkeypatch.setenv("ANSWER_VARIANTS_ENABLED", "")
+    # Rolle zuerst: Gast bleibt 403
+    assert http.get("/api/evaluation").status_code == 403
+    login(http, "p@example.org", users.QUELLEN_PFLEGER)
+    assert http.get("/api/evaluation").status_code == 403
+    login(http, "admin@example.org", users.SYSTEM_ADMIN)
+    r = http.get("/api/evaluation")
+    assert r.status_code == 409
+    assert "variants" not in r.text and "Geheimer" not in r.text
+    assert r.json()["detail"] == "Die Auswertung ist nicht aktiv."
+    en = http.get("/api/evaluation", headers={"X-Lang": "en"})
+    assert en.status_code == 409 and en.json()["detail"] == "The evaluation is not active."
