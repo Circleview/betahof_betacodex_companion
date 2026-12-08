@@ -387,7 +387,15 @@ Andere MCP-Clients brauchen die Adresse `https://companion.betahof.com/mcp`
   eigene Person, höchstens 2-mal; eine Reservierung hält 7 Tage. API:
   `/api/answer-review/*`. Hinweis: Admins sehen im Fragen-Log die ausgespielte
   Antwort, daher ist die Blindheit nicht vollständig. Das Mehr-Menü der
-  Navigation greift jetzt schon unter 960 px.
+  Navigation greift jetzt schon unter 1020 px.
+- Auswertung (`evaluation.html`, nur System-Admins, gleicher Schalter
+  `ANSWER_VARIANTS_ENABLED`; aus = 409): zeigt je Variante, wie die Admins die
+  Antworten der Antwortbewertung eingestuft haben (Blasen, Kurven, Legende).
+  Der Mülleimer zählt als Rang 4; je Antwort gilt der Durchschnitt über 1–2
+  Experten. Korrelation r und Kurven erscheinen erst ab n ≥ 3; die
+  Nützlichkeit (Bewertung 1–5) gibt es heute nur für A. API:
+  `GET /api/evaluation` (403 ohne Rolle), Aggregation in `app/evaluation.py`.
+  Das Mehr-Menü der Navigation greift dafür bis 1019 px.
 - Antwort-Varianten im Hintergrund (Idee bcf23cb8, gleicher Schalter
   `ANSWER_VARIANTS_ENABLED`): Zu jeder geloggten Frage (erste und Folgefragen)
   erzeugt ein Hintergrundlauf nach der gespeicherten Chat-Antwort (A) auch B (Sonnet 5.5 mit
