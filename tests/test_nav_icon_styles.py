@@ -32,7 +32,7 @@ def test_more_menu_kicks_in_before_header_wraps():
 
 
 def test_more_menu_cancels_popover_centering():
-    """Fehler-Check 6c29251b: Zwischen 481 und 959 px erbte das Mehr-Menü
+    """Fehler-Check 6c29251b: Zwischen 481 und 1019 px erbte das Mehr-Menü
     transform: translateX(-50%) von .popover und lag 130 px zu weit links."""
     css = (ROOT / "static/style.css").read_text(encoding="utf-8")
     start = css.index(".nav-more .nav-more-menu {")

@@ -118,6 +118,15 @@ const ANSWER_REVIEW_ICON =
   '<rect x="16" y="9" width="5.5" height="11" rx="1"></rect>' +
   '</svg>';
 
+// Idee 9d6a8257: Auswertung der Antwort-Varianten (nur System-Admins) - Blasen.
+const EVALUATION_ICON =
+  '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" ' +
+  'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+  '<circle cx="7.5" cy="15.5" r="3.5"></circle>' +
+  '<circle cx="15" cy="8.5" r="4.5"></circle>' +
+  '<circle cx="18.5" cy="17.5" r="2"></circle>' +
+  '</svg>';
+
 // Drei Punkte im Kreis: Knopf des "Mehr"-Menüs auf dem Handy.
 const MORE_ICON =
   '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" ' +
@@ -134,7 +143,7 @@ const MORE_ICON =
 // einen defekten Link hat (siehe updateBrokenLinksBadge unten), damit das
 // von JEDER Seite aus auffällt, nicht erst nach dem Öffnen der
 // Quellenübersicht.
-// more: Idee dce2e57f - unter 960 px Breite wandert der Eintrag aus der
+// more: Idee dce2e57f - unter 1020 px Breite wandert der Eintrag aus der
 // Leiste in das "Mehr"-Menü (siehe nav-more.js); am Desktop bleibt er in der Leiste.
 const NAV_LINKS = [
   { id: 'conversation-link', href: '/', icon: CONVERSATION_ICON, titleKey: 'index.viewConversation', gated: false },
@@ -145,6 +154,7 @@ const NAV_LINKS = [
   { id: 'changelog-link', href: '/changelog.html', icon: CHANGELOG_ICON, titleKey: 'index.viewChangelog', gated: 'quellen_pfleger', more: true },
   { id: 'varianten-link', href: '/varianten', icon: VARIANTEN_ICON, titleKey: 'index.viewVarianten', gated: 'system_admin', more: true },
   { id: 'answer-review-link', href: '/answer-review.html', icon: ANSWER_REVIEW_ICON, titleKey: 'index.viewAnswerReview', gated: 'antwort_pruefer', more: true },
+  { id: 'evaluation-link', href: '/evaluation.html', icon: EVALUATION_ICON, titleKey: 'index.viewEvaluation', gated: 'system_admin', more: true },
 ];
 
 // Gleiches Warndreieck-Motiv wie das bestehende Vorbild für fehlgeschlagene

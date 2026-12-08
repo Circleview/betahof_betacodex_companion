@@ -1,0 +1,251 @@
+import { initI18n, t, getLang } from '/i18n.js';
+import { initAuth } from '/auth.js';
+
+// Idee 9d6a8257: Auswertung der Antwort-Varianten (nur System-Admins).
+// Alle Diagramme sind SVG, per createElementNS + textContent gebaut
+// (nie per HTML-String mit Daten). Das Backend liefert nur Aggregate.
+
+await initI18n();
+await initAuth();
+
+const NS = 'http://www.w3.org/2000/svg';
+const VARIANTS = ['a', 'b', 'c'];
+const OFFSET = { a: -14, b: 0, c: 14 }; // px-Versatz, damit gleiche Punkte nicht verdecken
+const MIN_N = 3; // r, σ und Kurve erst ab 3 Werten
+
+const $ = (id) => document.getElementById(id);
+const statusEl = $('eval-status');
+const contentEl = $('eval-content');
+const tooltipEl = $('eval-tooltip');
+const hidden = new Set(); // abgewählte Varianten
+let data = null;
+
+const colorOf = (v) => `var(--cost-series-${VARIANTS.indexOf(v) + 1})`;
+const locale = () => (getLang() === 'de' ? 'de-DE' : 'en-GB');
+const fmt = (x, d = 2) => x.toLocaleString(locale(), { maximumFractionDigits: d });
+
+function el(tag, attrs = {}, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+function setStatus(text) {
+  statusEl.textContent = text || '';
+  statusEl.hidden = !text;
+}
+
+// ---- Skalen -------------------------------------------------------------
+const W = 820;
+const M = { l: 64, r: 24, t: 24, b: 56 };
+const PW = W - M.l - M.r;
+// Nützlichkeit 1–5 links → rechts; Rang 4 → 1 (Rang 1 = beste = oben bzw. rechts).
+const xUse = (u) => M.l + ((u - 1) / 4) * PW;
+const xRank = (r) => M.l + ((4 - r) / 3) * PW;
+
+function svgRoot(h, label) {
+  const svg = el('svg', { viewBox: `0 0 ${W} ${h}`, role: 'img', 'aria-label': label, class: 'eval-svg' });
+  return svg;
+}
+
+function axisText(svg, x, y, text, anchor = 'middle', cls = 'eval-tick') {
+  svg.appendChild(el('text', { x, y, 'text-anchor': anchor, class: cls }, text));
+}
+
+// ---- Blasendiagramm -----------------------------------------------------
+const BH = 480;
+const BM = { t: 24, b: 64 };
+const yRank = (r) => BM.t + ((r - 1) / 3) * (BH - BM.t - BM.b); // 1 oben, 4 unten
+
+function showTip(target, v, b, variant) {
+  const pct = variant.n ? (b.count / variant.n) * 100 : 0;
+  tooltipEl.replaceChildren();
+  const lines = [
+    [t('evaluation.tipVariant', { v: v.toUpperCase() }), 'costs-tooltip-title'],
+    [t('evaluation.tipCount', { n: b.count, pct: fmt(pct, 1) }), 'costs-tooltip-value'],
+    [t('evaluation.tipUsefulness', { u: fmt(b.u) }), 'costs-tooltip-channel'],
+    [t('evaluation.tipRank', { r: fmt(b.rank) }), 'costs-tooltip-channel'],
+  ];
+  for (const [text, cls] of lines) {
+    const d = document.createElement('div');
+    d.className = cls;
+    d.textContent = text;
+    tooltipEl.appendChild(d);
+  }
+  const fig = tooltipEl.parentElement.getBoundingClientRect();
+  const r = target.getBoundingClientRect();
+  tooltipEl.style.left = `${r.left + r.width / 2 - fig.left}px`;
+  tooltipEl.style.top = `${r.bottom - fig.top + 6}px`;
+  tooltipEl.classList.remove('hidden');
+}
+
+const hideTip = () => tooltipEl.classList.add('hidden');
+
+function renderBubbles() {
+  const svg = svgRoot(BH, t('evaluation.bubblesAria'));
+  for (let u = 1; u <= 5; u++) {
+    svg.appendChild(el('line', { x1: xUse(u), x2: xUse(u), y1: BM.t, y2: BH - BM.b, class: 'eval-grid' }));
+    axisText(svg, xUse(u), BH - BM.b + 20, String(u));
+  }
+  for (let r = 1; r <= 4; r += 0.5) {
+    const whole = Number.isInteger(r);
+    svg.appendChild(el('line', { x1: M.l, x2: W - M.r, y1: yRank(r), y2: yRank(r), class: whole ? 'eval-grid' : 'eval-grid eval-grid--half' }));
+    if (whole) axisText(svg, M.l - 10, yRank(r) + 4, String(r), 'end');
+  }
+  axisText(svg, M.l + PW / 2, BH - 12, t('evaluation.axisX'));
+  const yl = el('text', { transform: `translate(16 ${BM.t + (BH - BM.t - BM.b) / 2}) rotate(-90)`, 'text-anchor': 'middle', class: 'eval-tick' }, t('evaluation.axisY'));
+  svg.appendChild(yl);
+  axisText(svg, W - M.r - 4, BM.t + 16, t('evaluation.bestHint'), 'end', 'eval-best');
+
+  for (const v of VARIANTS) {
+    if (hidden.has(v)) continue;
+    const variant = data.variants[v];
+    const color = colorOf(v);
+    const g = el('g', { class: 'eval-bubble-group' });
+    for (const b of variant.bubbles) {
+      const c = el('circle', {
+        cx: xUse(b.u) + OFFSET[v], cy: yRank(b.rank), r: 5 + Math.sqrt(b.count) * 3.2,
+        fill: color, class: 'eval-bubble', tabindex: 0, role: 'img',
+        'aria-label': t('evaluation.bubbleAria', { v: v.toUpperCase(), n: b.count, u: fmt(b.u), r: fmt(b.rank) }),
+      });
+      c.addEventListener('mouseenter', () => showTip(c, v, b, variant));
+      c.addEventListener('focus', () => showTip(c, v, b, variant));
+      c.addEventListener('mouseleave', hideTip);
+      c.addEventListener('blur', hideTip);
+      g.appendChild(c);
+    }
+    if (variant.mu != null && variant.mr != null) {
+      const cx = xUse(variant.mu) + OFFSET[v];
+      const cy = yRank(variant.mr);
+      g.appendChild(el('rect', {
+        x: cx - 5.5, y: cy - 5.5, width: 11, height: 11, fill: color, class: 'eval-centroid',
+        transform: `rotate(45 ${cx} ${cy})`,
+      }, undefined)).appendChild(el('title', {}, t('evaluation.centroidTip', { v: v.toUpperCase() })));
+    }
+    svg.appendChild(g);
+  }
+  $('eval-bubbles').replaceChildren(svg);
+}
+
+// ---- Gauß-Kurven --------------------------------------------------------
+const GH = 244;
+const GM = { t: 16, b: 52 };
+
+function renderGauss(host, statsHost, key, xOf, lo, hi, ticks, axisLabel) {
+  const svg = svgRoot(GH, t(`evaluation.${key}Aria`));
+  const base = GH - GM.b;
+  svg.appendChild(el('line', { x1: M.l, x2: W - M.r, y1: base, y2: base, class: 'eval-grid' }));
+  for (const x of ticks) axisText(svg, xOf(x), base + 18, String(x));
+  axisText(svg, M.l + PW / 2, GH - 6, axisLabel);
+
+  const shown = VARIANTS.filter((v) => !hidden.has(v) && data.variants[v][key].n > 0);
+  const pdf = (s, x) => Math.exp(-0.5 * ((x - s.mean) / s.sd) ** 2) / (s.sd * Math.sqrt(2 * Math.PI));
+  const curved = shown.filter((v) => { const s = data.variants[v][key]; return s.n >= MIN_N && s.sd > 0; });
+  const peak = Math.max(0, ...curved.map((v) => pdf(data.variants[v][key], data.variants[v][key].mean)));
+  statsHost.replaceChildren();
+
+  for (const v of shown) {
+    const s = data.variants[v][key];
+    const color = colorOf(v);
+    const ok = s.n >= MIN_N && s.sd > 0;
+    if (ok) {
+      const pts = [];
+      for (let i = 0; i <= 80; i++) {
+        const x = lo + ((hi - lo) * i) / 80;
+        pts.push([xOf(x), base - (pdf(s, x) / peak) * (base - GM.t)]);
+      }
+      svg.appendChild(el('path', {
+        d: `M${xOf(lo)} ${base} ` + pts.map(([px, py]) => `L${px.toFixed(1)} ${py.toFixed(1)}`).join(' ') + ` L${xOf(hi)} ${base} Z`,
+        fill: color, class: 'eval-curve',
+      }));
+      for (const d of [-1, 1]) {
+        const sx = xOf(Math.min(hi, Math.max(lo, s.mean + d * s.sd)));
+        svg.appendChild(el('line', { x1: sx, x2: sx, y1: GM.t + 20, y2: base, stroke: color, class: 'eval-sigma' }));
+      }
+    }
+    const mx = xOf(Math.min(hi, Math.max(lo, s.mean)));
+    svg.appendChild(el('line', { x1: mx, x2: mx, y1: GM.t, y2: base, stroke: color, class: 'eval-mean' }));
+
+    const li = document.createElement('li');
+    li.textContent = t('evaluation.stats', {
+      v: v.toUpperCase(), n: s.n, mean: fmt(s.mean),
+      sd: s.n >= MIN_N && s.sd != null ? fmt(s.sd) : '–',
+    });
+    li.style.setProperty('--eval-color', colorOf(v));
+    statsHost.appendChild(li);
+  }
+  host.replaceChildren(svg);
+}
+
+// ---- Seite --------------------------------------------------------------
+function renderLegend() {
+  const host = $('eval-legend');
+  host.setAttribute('aria-label', t('evaluation.legendAria'));
+  host.replaceChildren();
+  for (const v of VARIANTS) {
+    const variant = data.variants[v];
+    const label = document.createElement('label');
+    label.className = 'eval-legend-item';
+    label.title = t('evaluation.legendTip');
+    label.style.setProperty('--eval-color', colorOf(v));
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.checked = !hidden.has(v);
+    box.addEventListener('change', () => {
+      if (box.checked) hidden.delete(v); else hidden.add(v);
+      renderCharts();
+    });
+    const r = variant.n >= MIN_N && variant.r != null ? t('evaluation.rValue', { r: fmt(variant.r) }) : t('evaluation.rNone');
+    const text = document.createElement('span');
+    text.textContent = t('evaluation.legend', { v: v.toUpperCase(), n: variant.n, r });
+    label.append(box, text);
+    host.appendChild(label);
+  }
+}
+
+function renderCharts() {
+  hideTip();
+  renderBubbles();
+  renderGauss($('eval-usefulness'), $('eval-usefulness-stats'), 'usefulness', xUse, 1, 5, [1, 2, 3, 4, 5], t('evaluation.axisUsefulness'));
+  renderGauss($('eval-rank'), $('eval-rank-stats'), 'rank', xRank, 1, 4, [4, 3, 2, 1], t('evaluation.axisRank'));
+}
+
+const hasData = (d) => VARIANTS.some((v) => d.variants[v].usefulness.n > 0 || d.variants[v].rank.n > 0 || d.variants[v].bubbles.length);
+
+function render() {
+  document.title = t('evaluation.pageTitle');
+  const notices = $('eval-notices');
+  notices.replaceChildren();
+  const add = (key) => { const li = document.createElement('li'); li.textContent = t(key); notices.appendChild(li); };
+  if (!data.rating_enabled) add('evaluation.ratingOff');
+  add('evaluation.onlyANote');
+  const any = hasData(data);
+  $('eval-empty').hidden = any;
+  $('eval-charts').hidden = !any;
+  if (!any) return;
+  renderLegend();
+  renderCharts();
+}
+
+document.addEventListener('i18n:changed', () => { if (data) render(); });
+
+setStatus(t('evaluation.loading'));
+try {
+  const res = await fetch('/api/evaluation', { headers: { 'X-Lang': getLang() } });
+  if (res.status === 403) {
+    setStatus(t('evaluation.noAccess'));
+  } else if (res.status === 409) {
+    setStatus('');
+    $('eval-disabled').hidden = false;
+  } else if (!res.ok) {
+    setStatus(t('evaluation.loadFailed'));
+  } else {
+    data = await res.json();
+    setStatus('');
+    contentEl.hidden = false;
+    render();
+  }
+} catch {
+  setStatus(t('evaluation.loadFailed'));
+}
