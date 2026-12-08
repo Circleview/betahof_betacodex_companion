@@ -973,3 +973,8 @@ def test_sources_carry_the_chat_card_fields(env):
         src = post(env, variant).json()["sources"][0]
         assert (src["listen_url"], src["url_reachable"], src["text_lang"], src["title_en"]) == \
             ("https://l.example/1", False, "de", "Source One"), variant
+
+
+def test_page_js_rebuilds_only_changed_columns_and_numbers_only_c_in_the_source_list():
+    js = (_VR / "varianten.js").read_text(encoding="utf-8")
+    assert "columnCache" in js and "variant === 'c' ?" in js

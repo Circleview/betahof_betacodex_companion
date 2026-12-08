@@ -67,6 +67,7 @@ const propsToggle = document.getElementById('vr-props-toggle');
 
 // Zustand: je Variante {status, data}.
 const runs = createRunGuard();
+const columnCache = {};
 const state = { runId: 0, question: '', title: '', showProps: false, cols: {} };
 
 function el(tag, className, text) {
@@ -145,7 +146,7 @@ function answerNode(variant, data, running) {
   }
   const sources = el('div', 'vr-sources');
   const list = [
-    ...(data.sources || []).map((s, i) => ({ title: `[${i + 1}] ${s.title}`, url: s.url })),
+    ...(data.sources || []).map((s, i) => ({ title: variant === 'c' ? `[${i + 1}] ${s.title}` : s.title, url: s.url })),
     ...(data.web_sources || []),
   ];
   sources.append(el('div', 'vr-sources-title', t('varianten.sources')));
@@ -224,7 +225,15 @@ function render() {
   const costs = VARIANTS.map((v) => state.cols[v].data).filter(Boolean).map((d) => d.cost_eur ?? null);
   const anyIncomplete = VARIANTS.some((v) => state.cols[v].data?.incomplete);
   totalEl.textContent = t('varianten.total', { cost: formatTotalCost(costs, anyIncomplete, getLang()) });
-  columnsEl.replaceChildren(...VARIANTS.map(columnNode));
+  // Nur geänderte Spalten neu bauen: eine offene Quellenkarte in A bleibt, wenn B, C oder der Titel eintrifft.
+  columnsEl.replaceChildren(...VARIANTS.map((v) => {
+    const key = [state.cols[v], state.showProps, getLang()];
+    const cached = columnCache[v];
+    if (cached && cached.key.every((k, i) => k === key[i])) return cached.node;
+    const node = columnNode(v);
+    columnCache[v] = { key, node };
+    return node;
+  }));
 }
 
 async function call(variant, body) {
