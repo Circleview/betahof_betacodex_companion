@@ -380,6 +380,10 @@ Andere MCP-Clients brauchen die Adresse `https://companion.betahof.com/mcp`
 - Alle Fragen und Antworten im Konversationsmodus werden je Konversation
   über eine zufällige Kennung (ohne IP-Adresse oder Konto) separat
   protokolliert und helfen dabei, Lücken im Quellenbestand zu erkennen.
+- KI-Varianten-Test (`/varianten`, nur System-Admins): dieselbe Testfrage an
+  A, B und C nebeneinander, ohne Fragen-Log. Hängt nicht am Schalter
+  `ANSWER_VARIANTS_ENABLED` (Idee f015abbc): Admins feintunen die Varianten
+  isoliert in Produktion, bevor das Experiment für alle startet.
 - Antwortbewertung (`answer-review.html`, nur Antwort-Qualitätsprüfer:innen und System-Admins, Schalter
   `ANSWER_VARIANTS_ENABLED`, Standard aus): Admins bewerten Antworten aus dem
   Fragen-Log blind (ohne Variantenname) per Rang und Mülleimer. Jede Antwort
@@ -767,6 +771,7 @@ Commit-/Tag-Nachrichten in Git.
 
 | Version | Wesentliche Änderungen |
 |---|---|
+| v0.109.1 | **KI-Varianten-Test vom Experiment-Schalter gelöst** (Idee f015abbc): `/varianten` läuft für System-Admins jetzt auch bei `ANSWER_VARIANTS_ENABLED` aus (vorher 409). So lassen sich A, B und C isoliert in Produktion feintunen, bevor das Experiment für alle startet. Der Schalter steuert nur noch Bewertung 1–5, blinde Antwortbewertung, Auswertung, Rollout B/C und die Datenschutz-Absätze. 2651 Tests. |
 | v0.109.0 | **Auswertung für System-Admins** (Ideen 9d6a8257, d9d370ac): Neue Seite `/evaluation.html` (nur Rolle system_admin, unter 1020 px im Mehr-Menü). Blasendiagramm Nützlichkeit (1–5, Nutzer) gegen Ø Rang Treue (1–4, Experten; Mülleimer = Rang 4, Ø über bis zu zwei Prüfer:innen), Blasengröße = Anzahl Antworten, Schwerpunkt-Raute und Korrelation r je Variante A/B/C (ab 3 Paaren), darunter Gauß-Kurven für Nützlichkeit und Rang. Nur Aggregate, keine Fragen oder Konten. Neuer Endpunkt `GET /api/evaluation` (403 ohne Rolle, 409 bei ausgeschaltetem `ANSWER_VARIANTS_ENABLED`). Heute bewerten Nutzer nur die ausgespielte Variante A. **Warum:** Nützlichkeit und inhaltliche Treue der Antwortvarianten vergleichen. 2651 pytest, 44 Node-Tests. |
 | v0.108.0 | **Kosten je Antwort-Variante** (Idee c17c5b0f): Das Fragen-Log speichert je Variante A/B/C Status, Modell, Kosten (EUR) und Dauer im Feld `variant_meta` (A ohne Token-Zahlen, Kosten auf 0,001 € gerundet, damit anonyme Fragen nicht über das Verbrauchsprotokoll einer Person zuzuordnen sind). Die Kostenübersicht zeigt für System-Admins den Abschnitt „Antwort-Varianten“: Kosten je Frage, Ø Rang aus der blinden Bewertung (Mülleimer = Rang 3), Siegquote, Mülleimer-Anteil, Kosten je Sieg, Läufe „nicht ok, mit Kosten“ und Zahl der Bewertungen, dazu CSV (`/api/costs/variants`, `.csv`) ohne Texte, IDs und Tokens. Testläufe auf `/varianten` zählen nicht mit. Kosten abgebrochener Aufrufe zählen, unbekannte Kosten erscheinen als „unbekannt“ statt 0. **Warum:** Es soll messbar werden, ob sich die teuren Varianten B (Sonnet) und C (Opus) lohnen. **Fix:** Reihenfolge v0.107.0/v0.106.1 in dieser Tabelle. 2622 Tests. |
 | v0.107.0 | **Rolle Antwort-Qualitätsprüfer:in** (Idee 621f83fa): neue Rolle `antwort_pruefer` öffnet nur die blinde Antwortbewertung (Gold/Silber/Bronze), nicht Nutzerverwaltung, Fragen-Log, Änderungslog oder `/varianten`. Vergabe nur durch System-Admins, Limit 60 Bewertungsabrufe/Minute je Konto, eigene Fragen der Prüfer:innen werden nicht geloggt; Datenschutzerklärung DE/EN und Architekturdiagramm nachgezogen. 2573 Tests. |

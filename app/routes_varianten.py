@@ -93,9 +93,7 @@ def _email(request: Request) -> str | None:
 
 
 def _limit(request: Request):
-    # Idee bcf23cb8: ein Schalter fürs ganze Experiment - aus = kein Modellaufruf.
-    if not main.answer_variants_enabled():
-        raise HTTPException(409, i18n.get_message("experiment_disabled", _lang(request.headers.get("x-lang", ""))))
+    # Idee f015abbc: kein Experiment-Schalter hier - System-Admins feintunen isoliert in Produktion.
     if ratelimit.is_rate_limited(f"varianten:{_email(request)}", *RATE_LIMIT):
         raise HTTPException(429, "Zu viele Testläufe, bitte später erneut versuchen.")
 

@@ -175,12 +175,12 @@ def test_every_route_of_the_router_is_403_without_system_admin(env, role):
 
 
 @pytest.mark.parametrize("variant", ["a", "b", "c", "titel"])
-def test_model_routes_are_409_without_any_model_call_when_experiment_is_off(env, monkeypatch, variant):
+def test_model_routes_run_for_system_admin_when_experiment_is_off(env, monkeypatch, variant):
+    # Idee f015abbc: Feintuning isoliert in Produktion - /varianten hängt nicht am Experiment-Schalter.
     monkeypatch.setenv("ANSWER_VARIANTS_ENABLED", "")
     res = post(env, variant)
-    assert res.status_code == 409 and "nicht aktiv" in res.json()["detail"]
-    assert env.stream_calls == [] and env.claude.calls == []
-    assert env.client.get("/varianten").status_code == 200  # Seite lädt, zeigt den Hinweis je Spalte
+    assert res.status_code == 200
+    assert env.stream_calls or env.claude.calls
 
 
 def test_system_admin_gets_page_and_assets_without_inline_script(env):
