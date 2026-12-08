@@ -25,6 +25,6 @@ def test_used_i18n_keys_exist_in_both_languages():
             assert f"answerReview.medal.{r}" in d and f"answerReview.tip.free.{r}" in d
 
 
-def test_nav_link_only_for_system_admin():
+def test_nav_link_only_for_answer_reviewers():
     header = (STATIC / "header.js").read_text(encoding="utf-8")
-    assert re.search(r"id: 'answer-review-link', href: '/answer-review.html'[^\n]*gated: 'system_admin'", header)
+    assert re.search(r"id: 'answer-review-link', href: '/answer-review.html'[^\n]*gated: 'antwort_pruefer'", header)
