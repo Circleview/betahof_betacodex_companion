@@ -122,7 +122,7 @@ def _clip_variant(text: str) -> str:
     return text if len(text) <= VARIANT_MAX_CHARS else text[: VARIANT_MAX_CHARS - 1] + "…"
 
 
-def set_answer(entry_id: str, answer: str, variant_a: bool = False) -> None:
+def set_answer(entry_id: str, answer: str, variant_a: bool = False, meta: dict[str, dict] | None = None) -> None:
     """Nutzerwunsch (Livegang-Vorbereitung, 2026-09-10): ergänzt einen
     first_question-Eintrag nachträglich um die Antwort. log_question() läuft
     bewusst schon VOR der eigentlichen RAG-Suche/Antwort-Erzeugung (siehe
@@ -140,6 +140,8 @@ def set_answer(entry_id: str, answer: str, variant_a: bool = False) -> None:
                 entry["answer"] = answer
                 if variant_a:  # Idee bcf23cb8: A = die ausgespielte Antwort, im selben Schreibvorgang
                     entry.setdefault("variants", {})["a"] = _clip_variant(answer)
+                if meta:
+                    entry.setdefault("variant_meta", {}).update(meta)
                 _try_save(entries)
                 return
 

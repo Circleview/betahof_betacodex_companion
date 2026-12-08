@@ -18,7 +18,6 @@ import logging
 import os
 import queue
 import threading
-import time
 from datetime import datetime, timezone
 
 from app import main, question_log
@@ -47,9 +46,8 @@ def _max_workers() -> int:
     return max(1, int(_env_number("VARIANTEN_MAX_PARALLEL", 2)))
 
 
-def _stopping() -> bool:
-    # Beim Herunterfahren ist der Hauptthread beendet, während Nicht-Daemon-Threads noch laufen.
-    return not threading.main_thread().is_alive()
+# Gesetzt am Ende des Lifespans (app/main.py): wartende Fragen werden dann nicht mehr begonnen.
+STOP = threading.Event()
 
 
 def _budget_ok(now: datetime | None = None) -> bool:
@@ -68,8 +66,17 @@ def _budget_ok(now: datetime | None = None) -> bool:
     )
 
 
-def _now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat()
+def waiting_meta() -> dict:
+    """Meta für set_answer: B und C warten (queued = Zeitpunkt des Einreihens)."""
+    queued = datetime.now(timezone.utc).isoformat()
+    return {k: {"status": "waiting", "queued": queued} for k in "bc"}
+
+
+def _mark(log_id: str, status: str) -> None:
+    try:
+        question_log.set_variants(log_id, {}, meta={k: {"status": status} for k in "bc"})
+    except Exception:
+        logger.exception("Varianten-Status %s nicht geschrieben", status)
 
 
 def _enqueue(job: tuple) -> None:
@@ -83,18 +90,28 @@ def _enqueue(job: tuple) -> None:
 
 def _work() -> None:
     while True:
+        dropped = []
         with _lock:
-            try:
-                job = None if _stopping() else _queue.get_nowait()
-            except queue.Empty:
-                job = None
+            job = None
+            if STOP.is_set():
+                while not _queue.empty():
+                    dropped.append(_queue.get_nowait())
+            else:
+                try:
+                    job = _queue.get_nowait()
+                except queue.Empty:
+                    pass
             if job is None:
                 _workers.remove(threading.current_thread())
-                return
+        for lost in dropped:
+            _mark(lost[0], "aborted")  # Neustart: wartende Fragen nicht mehr bearbeitet
+        if job is None:
+            return
         try:
             _process(*job)
         except Exception:
             logger.exception("Varianten-Rollout fehlgeschlagen")
+            _mark(job[0], "error")
 
 
 def _meta(status: str, model: str, started: str | None = None, result: dict | None = None) -> dict:
@@ -117,13 +134,8 @@ def _process(log_id: str, question: str, history: list[dict], lang: str) -> None
         "b": (rv.MODEL_B, lambda: rv._run_b(question, lang, None, history, web_pics=False)),
         "c": (rv.MODEL_C, lambda: rv._run_c(question, lang, None, False, history, web_pics=False)),
     }
+    started = datetime.now(timezone.utc).isoformat()
     for key, (model, run) in runs.items():
-        started = _now_iso()
-        meta = {key: _meta("running", model, started)}
-        if key == "b":
-            meta["c"] = {"status": "waiting"}
-        if not question_log.set_variants(log_id, {}, meta=meta):
-            return  # Eintrag gelöscht oder Log nicht schreibbar: kein Modellaufruf mehr
         try:
             result = run()
         except Exception:
@@ -132,7 +144,12 @@ def _process(log_id: str, question: str, history: list[dict], lang: str) -> None
         # Text nur bei Status ok und ohne Themenhinweis (KEIN_BEZUG -> "no_topic").
         status = "no_topic" if result.get("offer") else result.get("status", "error")
         text = {key: result["answer"]} if status == "ok" else {}
-        question_log.set_variants(log_id, text, meta={key: _meta(status, model, started, result)})
+        meta = {key: _meta(status, model, started, result)}
+        if key == "b":  # C beginnt gleich: im selben Schreibvorgang als "running" markieren
+            started = datetime.now(timezone.utc).isoformat()
+            meta["c"] = _meta("running", rv.MODEL_C, started)
+        if not question_log.set_variants(log_id, text, meta=meta):
+            return  # Eintrag gelöscht oder Log nicht schreibbar: kein weiterer Modellaufruf
 
 
 def start(log_id: str, question: str, history: list[dict], lang: str) -> None:
@@ -143,47 +160,38 @@ def start(log_id: str, question: str, history: list[dict], lang: str) -> None:
         try:
             _enqueue((log_id, question, list(history), lang))
         except queue.Full:
-            question_log.set_variants(log_id, {}, meta={k: {"status": "skipped_busy"} for k in "bc"})
+            _mark(log_id, "skipped_busy")
     except Exception:
         logger.exception("Varianten-Rollout nicht gestartet")
+        _mark(log_id, "error")
 
 
 ABORT_GRACE_SECONDS = 120
 
 
 def with_effective_status(entry: dict) -> dict:
-    """Fürs Lesen: ein "running" länger als Frist + Reserve (hart beendeter
-    Prozess) wird als "aborted" geliefert, ein "waiting" C, wenn B so alt ist,
-    dass auch B und C zusammen längst fertig sein müssten. Das Log bleibt unverändert."""
+    """Fürs Lesen: ein "running" länger als B plus C zusammen dauern dürfen
+    (2 x Frist + Reserve; hart beendeter Prozess) wird als "aborted" geliefert,
+    ein "waiting" erst nach der längstmöglichen Wartezeit in der Schlange.
+    Das Log bleibt unverändert."""
     from app import routes_varianten as rv
 
     meta = entry.get("variant_meta")
     if not meta:
         return entry
-    limit = rv.DEADLINE_BC + ABORT_GRACE_SECONDS
+    run_limit = 2 * rv.DEADLINE_BC + ABORT_GRACE_SECONDS
+    wait_limit = (QUEUE_MAX // _max_workers() + 1) * run_limit
 
-    def age(m: dict | None) -> float:
+    def age(m: dict, field: str) -> float:
         try:
-            return (datetime.now(timezone.utc) - datetime.fromisoformat(m["started"])).total_seconds()
+            return (datetime.now(timezone.utc) - datetime.fromisoformat(m[field])).total_seconds()
         except Exception:
             return 0.0
 
     out = {k: dict(v) for k, v in meta.items()}
-    for key, m in out.items():
-        if (m.get("status") == "running" and age(m) > limit) or (
-            m.get("status") == "waiting" and age(meta.get("b")) > 2 * limit
+    for m in out.values():
+        if (m.get("status") == "running" and age(m, "started") > run_limit) or (
+            m.get("status") == "waiting" and age(m, "queued") > wait_limit
         ):
             m["status"] = "aborted"
     return {**entry, "variant_meta": out}
-
-
-def _wait_idle(timeout: float = 60) -> None:
-    """Nur für Tests: wartet, bis alle Worker fertig sind, und leert die Schlange."""
-    end = time.monotonic() + timeout
-    while time.monotonic() < end:
-        with _lock:
-            if not _workers:
-                break
-        time.sleep(0.01)
-    while not _queue.empty():
-        _queue.get_nowait()

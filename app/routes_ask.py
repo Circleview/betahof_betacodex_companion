@@ -232,7 +232,13 @@ def _ask_event_stream(
     # sie noch nicht kennen (lief bewusst VOR der Suche, siehe dortiger
     # Kommentar), wird hier nachgetragen.
     if log_id:
-        question_log.set_answer(log_id, log_answer, variant_a=main.answer_variants_enabled())
+        # Idee bcf23cb8: A und "waiting" für B/C in einem Schreibvorgang; B/C erst NACH der
+        # Chat-Antwort einreihen (nie Dev/Systemadmin: dort ist log_id None). start() wirft nie.
+        variants_on = main.answer_variants_enabled()
+        question_log.set_answer(
+            log_id, log_answer, variant_a=variants_on, meta=varianten_rollout.waiting_meta() if variants_on else None
+        )
+        varianten_rollout.start(log_id, question_text, history, lang)
 
     # Backlog (2026-07-31, ergaenzt 2026-08-03): der fertige Antworttext
     # steht hier bereits fest - die folgende Highlight-Berechnung (lokales
@@ -555,10 +561,6 @@ def ask(question: QuestionIn, request: Request, x_lang: str = Header(default=i18
     history = _trim_history([turn.model_dump() for turn in question.history])
     for turn in history:  # Idee fe44f080: Bildmarker gehören nicht in den Modell-Verlauf
         turn["answer"] = llm.strip_image_markers(turn["answer"])
-    # Idee bcf23cb8: B/C im Hintergrund ins Fragen-Log (nur mit log_id, also nie Dev/Systemadmin;
-    # start() reiht nur ein und wirft nie).
-    if log_id:
-        varianten_rollout.start(log_id, question.question, history, x_lang)
     # ponytail: Dev-Umschalter für A/B ohne zweite Instanz - ?vielfalt=aus in
     # der Seiten-URL (kommt per Referer), nur wenn IS_DEV_ENVIRONMENT; Prod
     # ignoriert ihn. Ohne eigenes Feld/Frontend; Ablösung, wenn der Test vorbei ist.

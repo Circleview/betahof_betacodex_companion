@@ -463,3 +463,18 @@ def test_set_answer_without_variant_a_leaves_variants_alone(tmp_path, monkeypatc
     question_log.set_answer(entry_id, "Antwort A")
 
     assert "variants" not in question_log.get_entry(entry_id)
+
+
+def test_process_lock_fallback_is_warned_once(tmp_path, caplog):
+    import logging
+
+    from app import jsonstore
+
+    (tmp_path / "blocker").write_text("x")  # Verzeichnis nicht anlegbar -> Sperrdatei nicht nutzbar
+    lock = jsonstore.ProcessLock(lambda: tmp_path / "blocker" / "data.json")
+    jsonstore.ProcessLock._warned = False
+    with caplog.at_level(logging.WARNING, logger="app.jsonstore"):
+        for _ in range(3):
+            with lock:
+                pass
+    assert len([r for r in caplog.records if "Sperrdatei" in r.getMessage()]) == 1

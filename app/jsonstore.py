@@ -3,6 +3,7 @@ jedes Modul (authors, users, audit, question_log, ...) eine eigene, fast
 identische Kopie."""
 
 import json
+import logging
 import os
 import threading
 from pathlib import Path
@@ -51,6 +52,8 @@ class ProcessLock:
     Lässt sich die Sperrdatei nicht öffnen, gilt nur der Thread-Lock - dann ist
     das Verzeichnis ohnehin nicht beschreibbar und das Speichern schlägt selbst fehl."""
 
+    _warned = False  # Rückfall nur einmal melden
+
     def __init__(self, path_fn):
         self._path_fn = path_fn
         self._thread_lock = threading.Lock()
@@ -66,6 +69,11 @@ class ProcessLock:
             self._file = open(path, "a")
             fcntl.flock(self._file, fcntl.LOCK_EX)
         except Exception:
+            if not ProcessLock._warned:
+                ProcessLock._warned = True
+                logging.getLogger(__name__).warning(
+                    "Sperrdatei nicht nutzbar - nur Thread-Sperre, keine Prozess-Sperre", exc_info=True
+                )
             if self._file is not None:
                 self._file.close()
                 self._file = None

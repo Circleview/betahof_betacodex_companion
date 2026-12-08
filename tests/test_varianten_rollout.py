@@ -428,7 +428,7 @@ def test_privacy_paragraph_follows_the_variants_switch_not_the_rating_switch(web
     monkeypatch.setenv("ANSWER_VARIANTS_ENABLED", variants)
     monkeypatch.setenv("ANSWER_RATING_ENABLED", rating)
     for page, text in (("/datenschutz.html", DE_TEXT), ("/privacy.html", EN_TEXT)):
-        body = web.get(page).text
+        body = " ".join(web.get(page).text.split())
         assert (text in body) is present and "answer-variants" not in body
 
 
