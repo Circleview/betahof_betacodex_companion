@@ -380,6 +380,10 @@ Andere MCP-Clients brauchen die Adresse `https://companion.betahof.com/mcp`
 - Alle Fragen und Antworten im Konversationsmodus werden je Konversation
   über eine zufällige Kennung (ohne IP-Adresse oder Konto) separat
   protokolliert und helfen dabei, Lücken im Quellenbestand zu erkennen.
+- KI-Varianten-Test (`/varianten`, nur System-Admins): dieselbe Testfrage an
+  A, B und C nebeneinander, ohne Fragen-Log. Hängt nicht am Schalter
+  `ANSWER_VARIANTS_ENABLED` (Idee f015abbc): Admins feintunen die Varianten
+  isoliert in Produktion, bevor das Experiment für alle startet.
 - Antwortbewertung (`answer-review.html`, nur Antwort-Qualitätsprüfer:innen und System-Admins, Schalter
   `ANSWER_VARIANTS_ENABLED`, Standard aus): Admins bewerten Antworten aus dem
   Fragen-Log blind (ohne Variantenname) per Rang und Mülleimer. Jede Antwort
