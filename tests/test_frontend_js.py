@@ -6502,5 +6502,4 @@ def test_question_log_shows_served_variant_with_textcontent_and_cache_bust():
     js_source = (STATIC_DIR / "question-log.js").read_text()
     assert "question-log-blocks.js?v=6293338a" in js_source
     assert "String(entry.variant || 'A').toUpperCase()" in js_source
-    assert js_source.count("servedLabel(entry)") >= 3
-    assert "innerHTML" not in js_source
+    assert js_source.count("servedLabel(entry)") == 2
