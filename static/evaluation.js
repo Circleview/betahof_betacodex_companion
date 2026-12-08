@@ -77,9 +77,12 @@ function showTip(target, v, b, variant) {
   }
   const fig = tooltipEl.parentElement.getBoundingClientRect();
   const r = target.getBoundingClientRect();
-  tooltipEl.style.left = `${r.left + r.width / 2 - fig.left}px`;
-  tooltipEl.style.top = `${r.bottom - fig.top + 6}px`;
   tooltipEl.classList.remove('hidden');
+  // Mitte unter der Blase, aber links und rechts mindestens 8 px vom Fensterrand.
+  const w = tooltipEl.offsetWidth;
+  const center = Math.min(Math.max(r.left + r.width / 2, 8 + w / 2), window.innerWidth - 8 - w / 2);
+  tooltipEl.style.left = `${center - fig.left}px`;
+  tooltipEl.style.top = `${r.bottom - fig.top + 6}px`;
 }
 
 const hideTip = () => tooltipEl.classList.add('hidden');

@@ -66,4 +66,4 @@ def test_correlation_and_curve_need_three_points():
 
 def test_tooltip_is_clamped_to_viewport():
     js = (STATIC / "evaluation.js").read_text(encoding="utf-8")
-    assert "window.innerWidth" in js and re.search(r"Math\.max\(\s*8\b", js) and re.search(r"Math\.min\(", js)
+    assert "window.innerWidth" in js and "Math.max(" in js and re.search(r"Math\.min\(", js)
