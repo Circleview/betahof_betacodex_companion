@@ -6864,3 +6864,7 @@ details a {
   color: var(--color-accent);
   text-decoration: underline;
 }
+
+.review-question:empty {
+  display: none;
+}
