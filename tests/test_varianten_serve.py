@@ -559,4 +559,61 @@ def test_handoff_drops_images_of_web_cards_of_b_and_c(env):
     ("  Anfang", False, "Anfang"),
 ])
 def test_visible_variant_text(raw, final, expected):
-    assert routes_ask._visible_variant_text(raw, [1], final=final) == expected
+    assert varianten_stream.visible_variant_text(raw, [1], final=final) == expected
+
+
+# --- Fehler-Check: Abbruch in der Endphase, Marker, Fallback-Fehler, Sprache ---
+
+SHORT = "Eine kurze Antwort unter dreihundert Zeichen."
+
+
+@pytest.mark.parametrize("lines", [1, 2, 3])  # Rest-delta, sources, answer
+def test_closing_in_the_final_phase_still_logs_text_letter_meta_and_starts_the_background(env, lines):
+    serve(env, "b", [("text", SHORT)])
+    args = gen_args(env)
+    gen = routes_ask._ask_stream("b", **args)
+    got = [json.loads(next(gen))["type"] for _ in range(lines)]
+    assert got == ["delta", "sources", "answer"][:lines]
+    gen.close()
+    e = question_log.get_entry(args["log_id"])
+    assert e["answer"] == SHORT and e["variants"]["b"] == SHORT and e["variant"] == "B"
+    assert e["variant_meta"]["b"]["status"] == "ok"
+    assert [b[-1] for b in env.bg] == ["ac"]
+
+
+def test_closing_at_the_error_event_still_logs_and_starts_the_background(env):
+    serve(env, "b", [("text", LONG)], stop="max_tokens")
+    args = gen_args(env)
+    gen = routes_ask._ask_stream("b", **args)
+    assert json.loads(next(gen))["type"] == "delta" and json.loads(next(gen))["type"] == "error"
+    gen.close()
+    e = question_log.get_entry(args["log_id"])
+    assert e["variant"] == "B" and e["variant_meta"]["b"]["status"] == "max_tokens"
+    assert [b[-1] for b in env.bg] == ["ac"]
+
+
+def test_no_topic_marker_after_the_first_delta_is_never_sent_and_ends_in_an_error(env):
+    serve(env, "c", [("text", LONG), ("text", " [[KEIN"), ("text", "_BEZUG]]")])
+    events, body = post(env)
+    assert "KEIN_BEZUG" not in body and "[[" not in "".join(e.get("text", "") for e in events)
+    assert types(events)[-1] == "error" and "answer" not in types(events)
+
+
+def test_a_failing_after_a_fallback_still_writes_the_fallback_meta_and_letter_a(env):
+    def broken(*a, **kw):
+        raise RuntimeError("A kaputt")
+        yield
+
+    env.monkeypatch.setattr(llm, "stream_answer_question", broken)
+    serve(env, "b", [("text", "Kurz.")], stop="refusal")
+    events, _ = post(env)
+    assert types(events)[-1] == "error"
+    e = entry()
+    assert e["variant"] == "A" and e["variant_meta"]["b"]["fallback_from"] == "b"
+
+
+def test_without_log_id_the_served_letter_is_a(env):
+    env.monkeypatch.setattr(question_log, "log_question", lambda *a, **kw: None)
+    serve(env, "b", [("text", LONG)])
+    events, _ = post(env)
+    assert env.client.calls == [] and [e["answer"] for e in events if e["type"] == "answer"] == [A_TEXT]

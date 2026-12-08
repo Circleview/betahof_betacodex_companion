@@ -88,8 +88,36 @@ def test_nothing_open_returns_none():
 def test_ineligible_entries_are_never_assigned():
     seed(variants=None)
     seed(variants=("a", "", "c"))
-    seed(event_types=["no_answer"])
     seed(first=False)
+    assert nxt("a@x") is None
+
+
+def test_entry_with_no_answer_event_is_reviewable():
+    # Idee 6293338a: Absagen von A zählen in der Bewertung mit.
+    entry_id = seed(event_types=["no_answer"])
+    assert nxt("a@x")["id"] == entry_id
+
+
+def _meta(**statuses):
+    return {k: {"status": v} for k, v in statuses.items()}
+
+
+def test_entry_with_a_non_ok_variant_status_is_not_reviewable():
+    # Teiltext nach Client-Abbruch hat Meta "timeout": nie in die Expertenbewertung.
+    entry_id = seed()
+    question_log.set_variants(entry_id, {}, meta=_meta(a="ok", b="timeout", c="ok"))
+    assert nxt("a@x") is None
+
+
+def test_entry_with_all_ok_meta_or_without_meta_is_reviewable():
+    with_meta, old = seed(), seed()
+    question_log.set_variants(with_meta, {}, meta=_meta(a="ok", b="ok", c="ok"))
+    assert {nxt("a@x")["id"], nxt("b@x")["id"]} == {with_meta, old}
+
+
+def test_entry_with_meta_missing_one_letter_is_not_reviewable():
+    entry_id = seed()
+    question_log.set_variants(entry_id, {}, meta=_meta(b="ok", c="ok"))
     assert nxt("a@x") is None
 
 
