@@ -153,7 +153,7 @@ function update() {
     : t('answerReview.progress.partial', { done, n: active.length });
   nextBtn.disabled = !complete || !enabled;
   nextBtn.title = complete ? t('answerReview.nextTip') : t('answerReview.nextTipBlocked');
-  skipBtn.disabled = !entry || !enabled;
+  skipBtn.disabled = !entry || !enabled || complete;
 }
 
 function showDisabled() {
@@ -226,15 +226,19 @@ async function put(id, payload) {
   throw new Error(detail || t('answerReview.saveFailed'));
 }
 
+let saveFailed = false;
+
 function change(next) {
   if (!enabled || !entry || next === state) return;
   state = next;
+  saveFailed = false;
   update();
   const id = entry.entry_id;
   const payload = toPayload(next);
   chain = chain
     .then(() => put(id, payload))
     .catch(async (err) => {
+      saveFailed = true;
       if (entry && entry.entry_id === id) await loadNext(err.message || t('answerReview.saveFailed'));
     });
 }
@@ -242,6 +246,8 @@ function change(next) {
 nextBtn.addEventListener('click', async () => {
   if (!enabled || !entry || !isComplete(state)) return;
   await chain;
+  // Fehler-Check 6c29251b: catch hat schon neu geladen und die Meldung gezeigt.
+  if (saveFailed) return;
   await loadNext();
 });
 
