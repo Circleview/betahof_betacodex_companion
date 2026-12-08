@@ -36,7 +36,6 @@ filterbar darstellen lässt. Ausschlüsse (System-Admin, Dev/Stabil) prüft
 einheitlich app/main.py: _should_log_question_event()."""
 import logging
 import random
-import threading
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -50,7 +49,7 @@ QUESTION_LOG_FILE = BASE_DIR / "data" / "question_log.json"
 logger = logging.getLogger(__name__)
 
 # Eigener Lock, nach demselben Muster wie in app/audit.py.
-_question_log_lock = threading.Lock()
+_question_log_lock = jsonstore.ProcessLock(lambda: QUESTION_LOG_FILE)
 
 
 def _load() -> list[dict]:
