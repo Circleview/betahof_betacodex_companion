@@ -148,6 +148,35 @@ def start(log_id: str, question: str, history: list[dict], lang: str) -> None:
         logger.exception("Varianten-Rollout nicht gestartet")
 
 
+ABORT_GRACE_SECONDS = 120
+
+
+def with_effective_status(entry: dict) -> dict:
+    """Fürs Lesen: ein "running" länger als Frist + Reserve (hart beendeter
+    Prozess) wird als "aborted" geliefert, ein "waiting" C, wenn B so alt ist,
+    dass auch B und C zusammen längst fertig sein müssten. Das Log bleibt unverändert."""
+    from app import routes_varianten as rv
+
+    meta = entry.get("variant_meta")
+    if not meta:
+        return entry
+    limit = rv.DEADLINE_BC + ABORT_GRACE_SECONDS
+
+    def age(m: dict | None) -> float:
+        try:
+            return (datetime.now(timezone.utc) - datetime.fromisoformat(m["started"])).total_seconds()
+        except Exception:
+            return 0.0
+
+    out = {k: dict(v) for k, v in meta.items()}
+    for key, m in out.items():
+        if (m.get("status") == "running" and age(m) > limit) or (
+            m.get("status") == "waiting" and age(meta.get("b")) > 2 * limit
+        ):
+            m["status"] = "aborted"
+    return {**entry, "variant_meta": out}
+
+
 def _wait_idle(timeout: float = 60) -> None:
     """Nur für Tests: wartet, bis alle Worker fertig sind, und leert die Schlange."""
     end = time.monotonic() + timeout

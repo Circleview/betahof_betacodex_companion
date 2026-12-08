@@ -197,6 +197,10 @@ class QuestionLogEntryOut(BaseModel):
     # Idee 918e687b: Bewertung 1-5 und Antwortvariante; fehlen bei Altbestand.
     rating: int | None = None
     variant: str | None = None
+    # Idee bcf23cb8: Antwortvarianten a/b/c und je Variante Status, Modell,
+    # Kosten (variant_meta); fehlen bei Altbestand und ausgeschaltetem Schalter.
+    variants: dict[str, str] | None = None
+    variant_meta: dict[str, dict] | None = None
     timestamp: str
 
 
