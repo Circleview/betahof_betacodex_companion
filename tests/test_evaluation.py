@@ -1,6 +1,7 @@
 """Idee 9d6a8257: Admin-Auswertung (Paket P1, Backend)."""
 
 import json
+import math
 
 import pytest
 from fastapi.testclient import TestClient
@@ -129,6 +130,11 @@ def test_r_sign_and_minimum_n():
     assert evaluation.aggregate([rated(2, 1), rated(2, 2), rated(2, 3)])["a"]["r"] is None
 
 
+def test_r_zero_is_positive_zero():
+    r = evaluation.aggregate([rated(1, 1), rated(2, 2), rated(3, 1)])["a"]["r"]
+    assert r == 0 and math.copysign(1, r) == 1
+
+
 def test_mean_and_sd_over_all_values():
     out = evaluation.aggregate([entry(rating=2), entry(rating=4), entry(rating=3, event_types=["follow_up"])])
     u = out["a"]["usefulness"]
@@ -168,14 +174,11 @@ def test_http_roles(http):
     assert http.get("/api/evaluation").status_code == 403
 
 
-def test_http_admin_ok_and_rating_flag(http, monkeypatch):
+def test_http_admin_ok_only_variants(http, monkeypatch):
     login(http, "admin@example.org", users.SYSTEM_ADMIN)
-    monkeypatch.setenv("ANSWER_RATING_ENABLED", "true")
     body = http.get("/api/evaluation").json()
-    assert set(body) == {"rating_enabled", "variants"} and body["rating_enabled"] is True
+    assert set(body) == {"variants"}
     assert set(body["variants"]) == {"a", "b", "c"}
-    monkeypatch.setenv("ANSWER_RATING_ENABLED", "")
-    assert http.get("/api/evaluation").json()["rating_enabled"] is False
 
 
 def test_http_switch_off_409_without_data(http, monkeypatch):
@@ -189,6 +192,6 @@ def test_http_switch_off_409_without_data(http, monkeypatch):
     r = http.get("/api/evaluation")
     assert r.status_code == 409
     assert "variants" not in r.text and "Geheimer" not in r.text
-    assert r.json()["detail"] == "Die Auswertung ist nicht aktiv."
+    assert r.json()["detail"] == "Das Antwort-Experiment ist nicht aktiv (ANSWER_VARIANTS_ENABLED)."
     en = http.get("/api/evaluation", headers={"X-Lang": "en"})
-    assert en.status_code == 409 and en.json()["detail"] == "The evaluation is not active."
+    assert en.status_code == 409 and en.json()["detail"] == "The answer experiment is not active (ANSWER_VARIANTS_ENABLED)."
