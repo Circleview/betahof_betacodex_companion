@@ -11460,6 +11460,30 @@ def test_source_tracking_summary_for_system_admin_even_with_variants_off(admin_c
     assert set(counts) == set(source_tracking.COUNTER_EVENTS)
 
 
+def test_source_tracking_summary_filters_by_chosen_days(admin_client):
+    from datetime import datetime, timedelta, timezone
+
+    today = datetime.now(timezone.utc).date()
+    days_ago = lambda n: (today - timedelta(days=n)).isoformat()
+    source_tracking.FILE.write_text(json.dumps({
+        days_ago(0): {"cite_open": 1},
+        days_ago(10): {"cite_open": 2},
+        days_ago(100): {"cite_open": 4},
+        days_ago(400): {"cite_open": 8},
+    }))
+    expected = {7: 1, 30: 3, 90: 3, 365: 7, 730: 15}
+    for days, period in expected.items():
+        body = admin_client.get(f"/api/source-tracking?days={days}").json()
+        assert body["days"] == days
+        assert body["counts"]["cite_open"] == {"period": period, "total": 15}, days
+    assert admin_client.get("/api/source-tracking").json()["days"] == 30
+
+
+def test_source_tracking_summary_rejects_other_days(admin_client):
+    for days in ("0", "1", "31", "-7", "abc", "100000"):
+        assert admin_client.get(f"/api/source-tracking?days={days}").status_code == 422, days
+
+
 def test_privacy_pages_describe_anonymous_source_tracking():
     static = Path(main_module.STATIC_DIR)
     de = (static / "datenschutz.html").read_text(encoding="utf-8")

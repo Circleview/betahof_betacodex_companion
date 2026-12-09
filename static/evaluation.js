@@ -322,11 +322,16 @@ function renderTracking() {
   $('eval-tracking').hidden = false;
 }
 
+let trackingReq = 0;
 async function loadTracking() {
+  const req = ++trackingReq; // schneller Zeitraumwechsel: nur die letzte Antwort zählt
   try {
-    const res = await fetch('/api/source-tracking', { headers: { 'X-Lang': getLang() } });
+    const days = $('eval-tracking-days').value;
+    const res = await fetch(`/api/source-tracking?days=${days}`, { headers: { 'X-Lang': getLang() } });
     if (!res.ok) return; // 403 zeigt die Seite ohnehin über /api/evaluation
-    tracking = await res.json();
+    const body = await res.json();
+    if (req !== trackingReq) return;
+    tracking = body;
     renderTracking();
   } catch {
     // Zählung ist Beiwerk: Fehler bleibt still, Abschnitt bleibt verborgen.
@@ -340,5 +345,7 @@ document.addEventListener('i18n:changed', () => {
   if (data) { renderFilters(); render(); }
   renderTracking();
 });
+
+$('eval-tracking-days').addEventListener('change', loadTracking);
 
 await Promise.all([load(), loadTracking()]);

@@ -108,3 +108,35 @@ def test_tracking_per100_skipped_for_list_events_and_hint_says_so():
     assert "startsWith('list_')" in js
     assert "Quellenseite" in _i18n("de")["evaluation.tracking.hint"]
     assert "source page" in _i18n("en")["evaluation.tracking.hint"]
+
+
+def test_tracking_period_select_offers_fixed_ranges_and_reloads():
+    html = (STATIC / "evaluation.html").read_text(encoding="utf-8")
+    js = (STATIC / "evaluation.js").read_text(encoding="utf-8")
+    select = re.search(r'<select id="eval-tracking-days"[^>]*>(.*?)</select>', html, re.S)
+    assert select, "Auswahl fehlt"
+    values = re.findall(r'<option value="(\d+)"', select.group(1))
+    assert values == ["7", "30", "90", "365", "730"]
+    assert re.search(r'<option value="30"[^>]*selected', select.group(1))
+    assert html.index('id="eval-tracking-days"') > html.index('id="eval-tracking"')
+    assert "/api/source-tracking?days=" in js
+    assert re.search(r"eval-tracking-days'\)\.addEventListener\('change'", js)
+
+
+def test_tracking_period_labels_exist_in_both_languages():
+    for lang in ("de", "en"):
+        d = _i18n(lang)
+        for key in ("range", "range.7", "range.30", "range.90", "range.365", "range.730"):
+            assert f"evaluation.tracking.{key}" in d, (lang, key)
+        assert "30" not in d["evaluation.tracking.colPeriod"], lang
+        assert "30" not in d["evaluation.tracking.colPer100"], lang
+
+
+def test_tracking_ignores_outdated_responses_when_range_changes_fast():
+    # Regression: 365 → Gesamt schnell gewählt; die spätere 365-Antwort überschrieb „Gesamt“.
+    js = (STATIC / "evaluation.js").read_text(encoding="utf-8")
+    body = js[js.index("async function loadTracking"):]
+    body = body[: body.index("\n}\n")]
+    assert re.search(r"const\s+req\s*=\s*\+\+trackingReq", body)
+    assert re.search(r"if\s*\(\s*req\s*!==\s*trackingReq\s*\)\s*return", body)
+    assert body.index("req !== trackingReq") < body.index("tracking = ")
