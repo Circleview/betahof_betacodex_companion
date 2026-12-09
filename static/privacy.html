@@ -156,7 +156,8 @@
   answer quality. Usage of B and C is recorded without any link to an
   account. In the question log we store the code of the variant shown (A, B
   or C), the stored answers of all variants and, for each variant, the
-  cost, usage and duration of the call, without personal data. Legal basis:
+  cost, usage and duration of the call and the version of the instruction
+  each variant answered with, without personal data. Legal basis:
   Art. 6(1)(f) GDPR (legitimate interest in quality assurance). The answers
   are deleted with the question log entry after two years (section 12).</p>
   <p>With B and C, images from web pages that the model found in the web
@@ -271,6 +272,15 @@
   years; records of MCP access keys are kept after revocation so costs
   remain traceable, and are deleted on request.
   Statutory retention obligations remain unaffected.</p>
+  <p>When tuning the answer instructions, system administrators can save
+  feedback on a test answer. Such feedback contains the feedback text, the
+  question, the answer (possibly including source text), the version of the
+  instruction and the display name of the person, not their email address;
+  it is deleted automatically after two years. The stored versions of the
+  instructions likewise contain only the display name. Adopting a version
+  or making it live is recorded in the audit log together with the email
+  address of the acting person. To produce a revision proposal, the feedback,
+  the question and the answer are sent to a model from Anthropic PBC.</p>
 
   <h3>13. Your rights as a data subject</h3>
   <p>You have the right to access your stored data (Art. 15 GDPR), to

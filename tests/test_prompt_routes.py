@@ -343,3 +343,25 @@ def test_feintuning_script_never_writes_markup_or_uses_popups():
     js = (_VR / "varianten-feintuning.js").read_text(encoding="utf-8")
     for forbidden in ("innerHTML", "insertAdjacentHTML", "confirm(", "alert(", "document.write"):
         assert forbidden not in js, forbidden
+
+
+def test_privacy_pages_name_feedback_content_retention_and_version_of_instruction():
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent
+    de = (root / "static/datenschutz.html").read_text(encoding="utf-8")
+    en = (root / "static/privacy.html").read_text(encoding="utf-8")
+    for needle in ("Feedback zu einer Testantwort", "gegebenenfalls mit Quellentext", "nach zwei Jahren automatisch gelöscht",
+                   "Version der Anweisung", "Anzeigenamen"):
+        assert needle in de, needle
+    for needle in ("feedback on a test answer", "possibly including source text", "deleted automatically after two years",
+                   "version of the instruction", "display name"):
+        assert needle in en, needle
+
+
+def test_changelog_labels_the_prompt_actions():
+    from pathlib import Path
+
+    js = (Path(__file__).resolve().parent.parent / "static/changelog.js").read_text(encoding="utf-8")
+    for action in ("prompt_adopt", "prompt_current", "prompt_live"):
+        assert action in js
