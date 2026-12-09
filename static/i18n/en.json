@@ -740,7 +740,7 @@
   "evaluation.noAccess": "This page is only available to system admins.",
   "evaluation.loadFailed": "The evaluation could not be loaded. Please try again later.",
   "evaluation.disabled": "The experiment is switched off. The evaluation starts as soon as the variants are running.",
-  "evaluation.onlyANote": "Users currently rate usefulness only for the served variant A. B and C appear here as soon as they are served.",
+  "evaluation.servedNote": "Users rate usefulness for the served variant (A, B or C, random per conversation). Answers after a fallback to A do not count.",
   "evaluation.noData": "No ratings yet",
   "evaluation.legendAria": "Show or hide variants",
   "evaluation.legendTip": "Show or hide this variant in all charts",

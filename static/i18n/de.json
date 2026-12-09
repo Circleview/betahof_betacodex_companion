@@ -740,7 +740,7 @@
   "evaluation.noAccess": "Diese Seite ist nur für System-Admins zugänglich.",
   "evaluation.loadFailed": "Die Auswertung konnte nicht geladen werden. Bitte später erneut versuchen.",
   "evaluation.disabled": "Das Experiment ist ausgeschaltet. Die Auswertung startet, sobald die Varianten laufen.",
-  "evaluation.onlyANote": "Nützlichkeit bewerten Nutzer heute nur für die ausgespielte Variante A. B und C erscheinen hier, sobald sie ausgespielt werden.",
+  "evaluation.servedNote": "Nützlichkeit bewerten Nutzer für die ausgespielte Variante (A, B oder C, je Konversation zufällig). Antworten nach einem Wechsel auf A zählen nicht.",
   "evaluation.noData": "Noch keine Bewertungen",
   "evaluation.legendAria": "Varianten ein- oder ausblenden",
   "evaluation.legendTip": "Variante in allen Diagrammen ein- oder ausblenden",
