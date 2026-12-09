@@ -185,7 +185,7 @@ def _ask_event_stream(
         # Idee 9f755652: gespeicherte Stimme (live im Chat, current auf /varianten); ohne sie bleibt alles beim Alten.
         voice, info["prompt_version"] = prompt_tuning.text("a", prompt, lang)
         if voice is not None:
-            extra["system_prompt"] = llm.build_chat_system(lang, voice)
+            extra["system_prompt"] = llm.build_chat_system(lang if lang in llm.SYSTEM_PROMPTS else llm.DEFAULT_LANG, voice)  # wie stream_answer_question
         for delta in llm.stream_answer_question(
             question_text, llm_chunks, lang=lang, author_bios=author_bios, history=history, usage=usage, **extra
         ):

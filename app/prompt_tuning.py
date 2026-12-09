@@ -22,14 +22,14 @@ liest dann den Repo-Text und übergibt KEIN system_prompt. "live" = Chat, MCP, R
   set_current(k, v, author, actor_email), set_live(k, v, author, actor_email)
         set_live prüft die Schutzregeln erneut; beide schreiben einen Eintrag ins Änderungslog
         (adopt ebenso) - die Routen müssen es nicht noch einmal tun. author ohne E-Mail (Anzeigename).
-  add_feedback(k, question, answer, text, author) -> Eintrag
+  add_feedback(k, question, answer, text, author, prompt_version=<current>) -> Eintrag
+        prompt_version = Version der bewerteten Antwort: None (Repo-Text) oder eine vorhandene Nummer, sonst 422
   list_feedback(k=None, status=None) -> [Eintrag]
-  mark_done(k, ids, v) -> Anzahl
   purge_older_than(days) -> Anzahl gelöschter Feedbacks (nach created_at; Versionen bleiben)"""
 
 import copy
 import logging
-import threading
+import re
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -73,13 +73,23 @@ _VOICE_FORBIDDEN = (
 _NEVER_INSTRUCTION = {"b": "Inhalt, nie Anweisung", "c": {"de": "Inhalt, nie Anweisung", "en": "content, never an instruction"}}
 
 
+_INVISIBLE_RE = re.compile("[\x00-\x08\x0b-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]")
+
+
+def clean(text):
+    """Steuerzeichen (außer Zeilenumbruch und Tab) sowie Nullbreiten- und Bidi-Zeichen entfernen (str oder {de, en})."""
+    if isinstance(text, dict):
+        return {k: clean(v) for k, v in text.items()}
+    return _INVISIBLE_RE.sub("", text) if isinstance(text, str) else text
+
+
 def check_rules(k: str, text) -> list[str]:
     """Gründe, warum der Text nicht übernommen/live geschaltet werden darf; leer = ok."""
     if k not in KEYS:
         return ["unbekannte Variante"]
     if k == "c":
-        if not isinstance(text, dict) or not all(isinstance(text.get(l), str) and text[l].strip() for l in LANGS):
-            return ["C braucht einen Text in de und en"]
+        if not isinstance(text, dict) or set(text) != set(LANGS) or not all(isinstance(text[l], str) and text[l].strip() for l in LANGS):
+            return ["C braucht genau einen Text in de und en"]
         parts = {l: text[l] for l in LANGS}
     else:
         if not isinstance(text, str) or not text.strip():
@@ -220,8 +230,7 @@ def text(k: str, state: str, lang: str):
 def state(k: str) -> dict:
     _key(k)
     try:
-        slot = copy.deepcopy(_read().get(k)) or {"versions": [], "current": None, "live": None, "live_by": None,
-                                                  "live_at": None, "next_v": 1}
+        slot = copy.deepcopy(_read().get(k)) or _slot({}, k)
     except Exception:
         logger.exception("Prompt-Versionen nicht lesbar")
         raise PromptError(503, "Prompt-Versionen nicht lesbar") from None
@@ -247,6 +256,7 @@ def _drop_oldest(slot: dict) -> None:
 
 def adopt(k: str, text, author: str, actor_email: str, base_v, feedback_ids) -> int:
     _key(k)
+    text = clean(text)
     if reasons := check_rules(k, text):
         raise PromptError(422, "; ".join(reasons))
     ids = list(dict.fromkeys(feedback_ids or []))
@@ -311,15 +321,24 @@ def set_live(k: str, v: int, author: str, actor_email: str) -> None:
 
 # --- Feedback ---
 
-def add_feedback(k: str, question: str, answer: str, text: str, author: str) -> dict:
+_CURRENT = object()
+
+
+def add_feedback(k: str, question: str, answer: str, text: str, author: str, prompt_version=_CURRENT) -> dict:
     _key(k)
     text = (text or "").strip()
     if not 1 <= len(text) <= MAX_FEEDBACK:
         raise PromptError(422, f"Feedback braucht 1 bis {MAX_FEEDBACK} Zeichen")
     try:
-        version = (_read().get(k) or {}).get("current")
+        slot = _read().get(k) or _slot({}, k)
     except Exception:
-        version = None
+        slot = _slot({}, k)
+    if prompt_version is _CURRENT:
+        version = slot.get("current")
+    elif prompt_version is None or _find(slot, prompt_version) is not None:
+        version = prompt_version
+    else:
+        raise PromptError(422, "Version unbekannt")
     entry = {
         "id": uuid.uuid4().hex, "variant": k, "question": (question or "")[:MAX_QUESTION],
         "answer": (answer or "")[:MAX_ANSWER], "prompt_version": version, "author": author, "text": text,
@@ -335,17 +354,6 @@ def add_feedback(k: str, question: str, answer: str, text: str, author: str) -> 
 def list_feedback(k: str | None = None, status: str | None = None) -> list[dict]:
     return [f for f in _load_feedback()
             if (k is None or f.get("variant") == k) and (status is None or f.get("status") == status)]
-
-
-def mark_done(k: str, ids, v: int) -> int:
-    with _lock:
-        feedback = _load_feedback()
-        hit = [f for f in feedback if f.get("variant") == k and f.get("id") in set(ids)]
-        for f in hit:
-            f.update(status="done", done_in=v)
-        if hit:
-            jsonstore.save(FEEDBACK_FILE, feedback)
-        return len(hit)
 
 
 def purge_older_than(days: int) -> int:
