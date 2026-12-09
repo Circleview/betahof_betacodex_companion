@@ -130,3 +130,13 @@ def test_tracking_period_labels_exist_in_both_languages():
             assert f"evaluation.tracking.{key}" in d, (lang, key)
         assert "30" not in d["evaluation.tracking.colPeriod"], lang
         assert "30" not in d["evaluation.tracking.colPer100"], lang
+
+
+def test_tracking_ignores_outdated_responses_when_range_changes_fast():
+    # Regression: 365 → Gesamt schnell gewählt; die spätere 365-Antwort überschrieb „Gesamt“.
+    js = (STATIC / "evaluation.js").read_text(encoding="utf-8")
+    body = js[js.index("async function loadTracking"):]
+    body = body[: body.index("\n}\n")]
+    assert re.search(r"const\s+req\s*=\s*\+\+trackingReq", body)
+    assert re.search(r"if\s*\(\s*req\s*!==\s*trackingReq\s*\)\s*return", body)
+    assert body.index("req !== trackingReq") < body.index("tracking = ")
