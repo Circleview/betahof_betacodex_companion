@@ -68,7 +68,8 @@ def _budget_ok(now: datetime | None = None) -> bool:
     month = now.strftime("%Y-%m")
     day_eur = month_eur = 0.0
     for e in usage_log.list_entries():
-        if e.get("channel") in CHANNELS and e["ts"].startswith(month):
+        # Idee 9f755652 (S4): Admin-Läufe (/varianten, Gegenprobe) tragen eine E-Mail; nur Rollout-Läufe zählen.
+        if e.get("channel") in CHANNELS and not e.get("email") and e["ts"].startswith(month):
             month_eur += e.get("cost_eur", 0.0)
             if e["ts"] >= day_start:
                 day_eur += e.get("cost_eur", 0.0)

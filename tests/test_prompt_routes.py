@@ -168,7 +168,7 @@ def test_set_current_back_and_set_live_log_and_split_states(env):
     st = env.client.get("/api/varianten/prompt/a").json()
     assert st["live"] == 2 and st["current"] == 1 and st["live_by"]
     assert ADMIN not in str(st["live_by"])
-    assert [e["action"] for e in audit.list_entries()] == ["prompt_adopt", "prompt_live", "prompt_current"]
+    assert [e["action"] for e in audit.list_entries()] == ["prompt_current", "prompt_live", "prompt_adopt"]  # neueste zuerst
 
 
 def test_live_switch_rechecks_rules_with_422(env):
