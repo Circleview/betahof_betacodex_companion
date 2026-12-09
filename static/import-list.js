@@ -2,6 +2,7 @@
 // Aus import.js herausgezogen (Idee 313ad93d). Zyklische Imports mit
 // import-authors.js/import-terms.js greifen nur innerhalb von Funktionen zu,
 // nie beim Laden des Moduls (sonst TDZ-Fehler).
+import { track } from '/source-tracking.js?v=ec21da55';
 import { t, getLang } from '/i18n.js';
 import { renderMarkdown } from '/markdown.js';
 import { currentUserEmail } from '/auth.js';
@@ -511,6 +512,7 @@ export function buildSourceEntries(s, rowIndex, options = {}) {
         expandedSourceIds.delete(s.id);
       } else {
         expandedSourceIds.add(s.id);
+        track('list_summary');
       }
       renderSourceList(currentSourceList, options);
     });
@@ -529,7 +531,10 @@ export function buildSourceEntries(s, rowIndex, options = {}) {
       authorBtn.type = 'button';
       authorBtn.className = 'link-button';
       authorBtn.textContent = name;
-      authorBtn.addEventListener('click', () => filterByAuthor(name));
+      authorBtn.addEventListener('click', () => {
+        track('list_author_filter');
+        filterByAuthor(name);
+      });
       textSpan.appendChild(authorBtn);
     });
   } else {

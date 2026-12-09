@@ -1,1 +1,63 @@
-// Idee ec21da55 (Platzhalter bis Frontend-Paket)
+// Idee ec21da55: anonyme Zählung der Quellen-Klicks (nur die Klickart, nie Quelle/Konto).
+// Der Server zählt nur Gäste; Angemeldete erhalten 204 ohne Zählung.
+
+const AREAS = [['.citation-card', 'cite'], ['.chat-sources-list', 'used'], ['#source-list', 'list']];
+
+export function track(event) {
+  try {
+    const body = JSON.stringify({ event });
+    const sent = navigator.sendBeacon?.('/api/track', new Blob([body], { type: 'application/json' }));
+    if (!sent) {
+      fetch('/api/track', { method: 'POST', body, headers: { 'Content-Type': 'application/json' }, keepalive: true }).catch(() => {});
+    }
+  } catch {
+    // Zählung darf nie stören.
+  }
+}
+
+// Ereignis für einen Link-Klick oder null. "Original" nur bei fremder Origin
+// (das Auge verlinkt auf die eigene Seite); Autor:innen-Links zählen immer.
+// auxclick zählt nur mit der mittleren Taste (1), "list" zählt Autor:innen über den Filter-Knopf.
+export function linkEvent(area, isAuthor, href, origin, type = 'click', button = 0) {
+  if (type === 'auxclick' && button !== 1) return null;
+  if (isAuthor) return area === 'list' ? null : `${area}_author`;
+  try {
+    if (new URL(href, origin).origin === origin) return null;
+  } catch {
+    return null;
+  }
+  return `${area}_original`;
+}
+
+function areaOf(el) {
+  for (const [selector, area] of AREAS) if (el.closest(selector)) return area;
+  return el.closest('dialog[data-track-area]')?.dataset.trackArea ?? null;
+}
+
+function onClick(ev) {
+  const el = ev.target.closest?.('a, summary, .citation-ref');
+  if (!el) return;
+  if (el.matches('.citation-ref')) {
+    // Gezählt wird nur das Aufklappen: wuchs die Kartenzahl nach dem Klick (Handler läuft nach uns)?
+    if (ev.type !== 'click') return;
+    const before = document.querySelectorAll('.citation-card').length;
+    setTimeout(() => {
+      if (document.querySelectorAll('.citation-card').length > before) track('cite_open');
+    }, 0);
+  } else if (el.matches('summary')) {
+    // Kein toggle-Ereignis: der Neuaufbau der Liste setzt open selbst. Nur Klick auf zugeklappte Quelle.
+    if (ev.type === 'click' && el.closest('.chat-sources-list') && !el.parentElement.open) track('used_summary');
+  } else {
+    const area = areaOf(el);
+    const event = area && linkEvent(area, el.classList.contains('citation-author-link'), el.getAttribute('href') || '', location.origin, ev.type, ev.button);
+    if (event) track(event);
+  }
+}
+
+let installed = false;
+export function installSourceTracking() {
+  if (installed) return;
+  installed = true;
+  document.addEventListener('click', onClick, true);
+  document.addEventListener('auxclick', onClick, true);
+}

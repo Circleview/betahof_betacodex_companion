@@ -4453,7 +4453,7 @@ def test_view_source_link_opens_reader_dialog_instead_of_new_tab():
     landete bei installierter App im App-Fenster."""
     js_source = _question_js_source()
     link_match = re.search(r"function appendViewSourceLink.*?\n\}", js_source, re.S)
-    assert link_match and "openSourceViewDialog(sourceId)" in link_match.group(0)
+    assert link_match and "openSourceViewDialog(sourceId, " in link_match.group(0)
     assert "e.preventDefault()" in link_match.group(0)
     reader_match = re.search(r"function buildSourceReader.*?\n\}", js_source, re.S)
     assert reader_match, "buildSourceReader wurde nicht gefunden."

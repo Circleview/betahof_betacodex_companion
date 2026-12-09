@@ -20,6 +20,7 @@ import {
   sortSources,
 } from '/import-list.js';
 import { loadAuthors } from '/import-authors.js';
+import { installSourceTracking } from '/source-tracking.js?v=ec21da55';
 import { hasPflegerRole, state } from '/import-state.js';
 import { fetchImportJobs, startJobsPolling, stopJobsPolling } from '/import-jobs.js';
 import { initWebAllowlist, loadSourceSuggestions, loadWebAllowlist } from '/import-web.js';
@@ -871,6 +872,7 @@ document.addEventListener('i18n:changed', () => {
 // dieser Fehler wurde hier gemeldet und behoben).
 await initI18n();
 await initAuth();
+installSourceTracking();
 
 // Nutzerwunsch (2026-08-30): Konversations-Handoff (siehe conversation-
 // handoff.js sowie question.js: appendViewSourceLink/appendEditSourceLink)

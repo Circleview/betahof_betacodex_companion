@@ -27,6 +27,7 @@ import {
   buildTypingIndicator,
   bindChatState,
 } from '/question-sources.js';
+import { installSourceTracking } from '/source-tracking.js?v=ec21da55';
 
 // Spam-/Bot-Schutz für die Frage-Eingabe (Cloudflare Turnstile) - die
 // eigentliche Anbindung ist gemeinsames Modul (siehe turnstile.js), das auch
@@ -58,6 +59,7 @@ function resetTurnstile() {
 
 await initI18n();
 await initAuth();
+installSourceTracking();
 
 const chatMessages = document.getElementById('chat-messages');
 export const questionForm = document.getElementById('question-form');
