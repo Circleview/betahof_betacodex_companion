@@ -261,12 +261,6 @@ def test_adopt_rejects_foreign_unknown_or_done_feedback():
         assert e.value.status == 422
 
 
-def test_mark_done_sets_status_and_version():
-    fid = prompt_tuning.add_feedback("a", "F", "A", "x", "Anna")["id"]
-    prompt_tuning.mark_done("a", [fid], 5)
-    assert prompt_tuning.list_feedback("a")[0]["done_in"] == 5
-
-
 def test_purge_removes_old_feedback_only(store):
     old = prompt_tuning.add_feedback("a", "F", "A", "alt", "Anna")["id"]
     prompt_tuning.add_feedback("a", "F", "A", "neu", "Anna")

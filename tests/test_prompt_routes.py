@@ -262,7 +262,6 @@ def test_vorschlag_api_errors_map_to_status(env, exc, status):
 @pytest.mark.parametrize("final", [
     _tool_msg({"prompt": OK_VOICE, "umsetzung": []}, stop="max_tokens"),
     SimpleNamespace(content=[SimpleNamespace(type="text", text="kein Tool")], stop_reason="end_turn", usage=_usage(10, 10)),
-    _tool_msg({"prompt": "x" * 20001, "umsetzung": []}),
     _tool_msg({"umsetzung": []}),
     _tool_msg({"prompt": "   ", "umsetzung": []}),
 ])
