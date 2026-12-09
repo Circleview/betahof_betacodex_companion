@@ -394,7 +394,7 @@ def test_c_kein_bezug_hint_in_english(env):
 
 def test_c_offen_drops_topic_rule(env):
     body = _c(env, "[[KEIN_BEZUG]]", offen=True)
-    assert "[[KEIN_BEZUG]]" not in env.claude.calls[0]["system"]
+    assert "system" not in env.claude.calls[0]
     assert body["offer"] is False
 
 
@@ -837,7 +837,7 @@ def test_c_system_and_rule_follow_the_question_language(env, question, ui, asked
     env.claude.next_stream = FakeStream(_msg("Antwort."))
     routes_varianten._run_c(question, ui, None, True, [])
     kw = env.claude.calls[0]
-    assert kw["system"] == {"de": "SKILL-C-DE", "en": "SKILL-C-EN"}[asked]
+    assert "system" not in kw  # reine Standardantwort
     assert routes_varianten._LANG_RULE[asked] in kw["messages"][-1]["content"]
 
 
@@ -874,37 +874,22 @@ def test_c_prompt_files_hold_the_former_texts_word_for_word():
     assert en == C_EN
 
 
-@pytest.mark.parametrize("question,asked", [(DE_Q, "SKILL-C-DE"), (EN_Q, "SKILL-C-EN")])
-def test_c_system_is_the_file_text_plus_topic_check_unless_open(env, question, asked):
+@pytest.mark.parametrize("question", [DE_Q, EN_Q])
+def test_c_sends_no_system_prompt_only_topic_check_in_chat(env, question):
+    # Nutzerwunsch: C = reine Standardantwort; variante_c*.md bleibt im Repo, wird aber nicht gelesen.
+    (env.skills / "c.md").unlink()
+    (env.skills / "c.en.md").unlink()
     env.claude.next_stream = FakeStream(_msg("Antwort."))
-    routes_varianten._run_c(question, "de", None, True, [])
-    assert env.claude.calls[0]["system"] == asked
+    assert routes_varianten._run_c(question, "de", None, True, [])["status"] != "error"
+    assert "system" not in env.claude.calls[0]
     env.claude.next_stream = FakeStream(_msg("Antwort."))
     routes_varianten._run_c(question, "de", None, False, [])
-    assert env.claude.calls[1]["system"] == f"{asked}\n\n{routes_varianten._C_THEMA}"
+    assert env.claude.calls[1]["system"] == routes_varianten._C_THEMA
 
 
-@pytest.mark.parametrize("missing", ["c.md", "c.en.md"])
-def test_c_missing_skill_file_is_column_error_without_model_call(env, missing):
-    (env.skills / missing).unlink()
-    question = DE_Q if missing == "c.md" else EN_Q
-    body = post(env, "c", question=question).json()
-    assert body["status"] == "error" and f"Skill-Datei fehlt: {missing}" in body["error"]
-    assert env.claude.calls == []
-
-
-def test_c_skill_file_is_read_fresh_each_call(env):
-    env.claude.next_stream = FakeStream(_msg("x"))
-    routes_varianten._run_c(DE_Q, "de", None, True, [])
-    (env.skills / "c.md").write_text("NEU-C", encoding="utf-8")
-    env.claude.next_stream = FakeStream(_msg("x"))
-    routes_varianten._run_c(DE_Q, "de", None, True, [])
-    assert env.claude.calls[1]["system"] == "NEU-C"
-
-
-def test_skill_link_serves_both_c_files_and_still_404s_unknown(env):
-    assert env.client.get("/varianten/skill/variante-c").text == "SKILL-C-DE"
-    assert env.client.get("/varianten/skill/variante-c-en").text == "SKILL-C-EN"
+def test_skill_link_has_no_c_files_and_404s_unknown(env):
+    assert env.client.get("/varianten/skill/variante-c").status_code == 404
+    assert env.client.get("/varianten/skill/variante-c-en").status_code == 404
     assert env.client.get("/varianten/skill/variante-d").status_code == 404
     assert TestClient(main_module.app).get("/varianten/skill/variante-c").status_code == 403
 
@@ -941,9 +926,9 @@ def test_b_in_rollout_keeps_text_but_computes_no_highlights(env):
     assert calls == [] and src["text"] == "Text eins." and src["highlighted_texts"] == []
 
 
-def test_page_js_links_skill_c_per_ui_language_and_makes_ab_citations_clickable():
+def test_page_js_has_no_skill_c_link_and_makes_ab_citations_clickable():
     js = (_VR / "varianten.js").read_text(encoding="utf-8")
-    assert "'variante-c-en'" in js and "'variante-c'" in js and "varianten.skillCLink" in js
+    assert "variante-c" not in js and "skillCLink" not in js
     assert "from '/question-sources.js'" in js and "makeCitationsClickable(body, [...(data.sources || []), ...(data.web_refs || [])])" in js
     assert "variant !== 'c'" in js  # C bleibt bei answerHtml/vr-cite
 

@@ -255,7 +255,7 @@ def _call_claude(model: str, system: str, user: str, channel: str, email: str | 
     started, timed_out, message, holder, failure, final = _now(), False, None, None, None, False
     try:
         with client.messages.stream(
-            model=model, max_tokens=MAX_TOKENS, system=system,
+            model=model, max_tokens=MAX_TOKENS, **({"system": system} if system else {}),
             messages=[*_history_messages(history), {"role": "user", "content": f"{user}\n\n{_LANG_RULE[lang]}"}],
             tools=[web_search_tool.build_tool(MAX_SEARCHES)], tool_choice={"type": "auto"},
             output_config={"effort": "medium"},
@@ -426,7 +426,9 @@ def _run_c(question: str, lang: str, email: str | None, offen: bool, history=(),
     version = None  # C bleibt unverfälscht: immer die Repo-Datei, nie eine gespeicherte Version
     try:
         qlang = _answer_lang(question)
-        system = _read_skill(SKILL_C_FILE[qlang]) + ("" if offen else f"\n\n{_C_THEMA}")
+        # Reine Standardantwort: keine Systemanweisung aus variante_c*.md (Datei bleibt liegen, wird nicht gelesen);
+        # nur im Chat (offen=False) der Themen-Check, damit C dort keine themenfremden Fragen beantwortet.
+        system = "" if offen else _C_THEMA
         message, usage_dict, stop_reason = _call_claude(
             MODEL_C, system, f"Frage: {question}", "varianten_c", email, qlang, history, on_event=on_event, stop=stop
         )
@@ -490,10 +492,9 @@ def short_title(question: str, lang: str, channel: str, email: str | None) -> st
 
 @router.get("/varianten/skill/{name}", include_in_schema=False)
 def skill_text(name: str):
-    """Skill als Textseite (Link auf der Testseite statt Kasten). Idee 9f755652: B und C zeigen den
+    """Skill als Textseite (Link auf der Testseite statt Kasten). Idee 9f755652: B zeigt den
     Stand "current" der Testseite mit Versionsangabe in der ersten Zeile; ohne gespeicherte Version die Repo-Datei."""
-    files = {"beta-kodex-offen": SKILL_B_FILE, "tonalitaet": TONALITAET_FILE,
-             "variante-c": SKILL_C_FILE["de"], "variante-c-en": SKILL_C_FILE["en"]}
+    files = {"beta-kodex-offen": SKILL_B_FILE, "tonalitaet": TONALITAET_FILE}
     if name not in files:
         raise HTTPException(404, "Not Found")
     key = {"beta-kodex-offen": ("b", "de")}.get(name)

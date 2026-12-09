@@ -6,7 +6,7 @@ feedback_ids}], current, live, live_by, live_at, next_v}}; prompt_feedback.json 
 
 k ist "a" (nur die Beraterstimme, beraterstimme.md; System = llm.build_chat_system), "b" (variante_b.md;
 tonalitaet.md bleibt unversioniert) oder "c" (Paar {"de", "en"}; nur noch lesbar für Altbestand: C wird
-nicht mehr feinjustiert, die Routen lassen "c" nicht zu und _run_c liest immer die Repo-Dateien). v1 = Repo-Datei; sie wird erst bei der
+nicht mehr feinjustiert, die Routen lassen "c" nicht zu und _run_c sendet keine Systemanweisung). v1 = Repo-Datei; sie wird erst bei der
 ersten Übernahme gespeichert. Bis dahin (und bei kaputter Datei) liefert text() (None, None): der Aufrufer
 liest dann den Repo-Text und übergibt KEIN system_prompt. "live" = Chat, MCP, Rollout, Stream;
 "current" = Testseite /varianten. Versionsnummern werden nie wiederverwendet (next_v).

@@ -185,7 +185,6 @@ function columnNode(variant) {
   article.append(head, metaLine(col), answerNode(variant, col.data, col.status === 'running'));
   const skillLinks = {
     b: [['beta-kodex-offen', 'varianten.skillMainLink'], ['tonalitaet', 'varianten.skillToneLink']],
-    c: [[getLang() === 'en' ? 'variante-c-en' : 'variante-c', 'varianten.skillCLink']],
   }[variant];
   if (skillLinks) {
     const links = el('div', 'vr-skill-links');

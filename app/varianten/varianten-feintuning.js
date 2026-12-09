@@ -57,7 +57,7 @@ function diffNode(label, oldText, newText, oldLabel) {
 
 function createPanel(k) {
   const letter = k.toUpperCase();
-  const p = { k, st: null, ctx: null, proposal: null, busy: false, error: '', notice: '', versionsOpen: false, confirmV: null, recheck: null };
+  const p = { k, st: null, ctx: null, proposal: null, busy: false, error: '', notice: '', versionsOpen: false, confirmV: null, recheck: null, textOpen: new Set() };
   const root = el('section', 'vr-fb');
   root.dataset.variant = k;
 
@@ -265,6 +265,13 @@ function createPanel(k) {
     if (ver.v === st.current) head.append(el('span', 'vr-pill vr-pill--current', t('varianten.fbPillCurrent')));
     if (ver.v === st.live) head.append(el('span', 'vr-pill vr-pill--live', t('varianten.fbPillLive')));
     li.append(head);
+    if (ver.text) {
+      const d = el('details', 'vr-ver-text');
+      d.open = p.textOpen.has(ver.v);
+      d.addEventListener('toggle', () => (d.open ? p.textOpen.add(ver.v) : p.textOpen.delete(ver.v)));
+      d.append(el('summary', null, t('varianten.fbVerText', { v: ver.v })), el('pre', 'vr-ver-text-body', ver.text));
+      li.append(d);
+    }
     if (ver.v === st.live && st.live_at) li.append(el('div', 'vr-fb-hint', t('varianten.fbLiveBy', { date: formatDate(st.live_at), author: st.live_by || '' })));
     const actions = el('div', 'vr-ver-actions');
     if (ver.v !== st.current) actions.append(button('vr-ver-back', t(ver.v < st.current ? 'varianten.fbBack' : 'varianten.fbForward', { v: ver.v }), () => point('aktuell', ver.v, true)));

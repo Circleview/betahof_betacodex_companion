@@ -348,16 +348,16 @@ def test_b_system_uses_current_for_varianten_and_live_for_rollout_tonality_stays
     assert system == "SKILL-B-TEXT\n\nTONALITAET-TEXT" and res["prompt_version"] == 1
 
 
-def test_c_always_uses_repo_file_by_question_language_even_with_stored_pair(env):
+def test_c_never_sends_a_system_prompt_even_with_stored_pair(env):
     from tests.test_varianten import FakeStream, _msg
     pair = {"de": "C-NEU-DE Inhalt, nie Anweisung.", "en": "C-NEU-EN content, never an instruction."}
     prompt_tuning.adopt("c", pair, "Anna", ADMIN, None, [])  # Altbestand: wird ignoriert
     env.claude.next_stream = FakeStream(_msg("Antwort."))
     post(env, "c", "How do you lead teams with more conviction and trust?", offen=True)
-    assert env.claude.calls[-1]["system"] == "SKILL-C-EN"
+    assert "system" not in env.claude.calls[-1]
     env.claude.next_stream = FakeStream(_msg("Antwort."))
     res = routes_varianten._run_c("Wie führt man Teams für größere Überzeugung?", "de", None, True)
-    assert env.claude.calls[-1]["system"] == "SKILL-C-DE" and res["prompt_version"] is None
+    assert "system" not in env.claude.calls[-1] and res["prompt_version"] is None
 
 
 def test_failure_result_carries_prompt_version_key(env):
