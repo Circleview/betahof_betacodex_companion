@@ -437,3 +437,67 @@ def test_restore_older_version_as_new_version_keeps_history(env):
     st = env.client.get("/api/varianten/prompt/b").json()
     assert [x["v"] for x in st["versions"]] == [1, 2, 3, 4] and st["current"] == 4 and st["live"] == 1
     assert st["versions"][3]["text"] == B_TEXT
+
+
+# --- Offenes Feedback löschen ---
+
+def _del(env, fid, k="b"):
+    return env.client.delete(f"/api/varianten/prompt/{k}/feedback/{fid}")
+
+
+def test_delete_open_feedback_removes_only_that_entry(env):
+    keep = _fb(env, "b", "bleibt")
+    gone = _fb(env, "b", "weg")
+    res = _del(env, gone["id"])
+    assert res.status_code == 200
+    texts = [f["text"] for f in env.client.get("/api/varianten/prompt/b").json()["feedback"]]
+    assert texts == ["bleibt"]
+    assert [f["id"] for f in prompt_tuning.list_feedback()] == [keep["id"]]
+
+
+def test_delete_feedback_already_in_a_version_is_409_and_kept(env):
+    f = _fb(env, "a", "eingearbeitet")
+    assert _adopt(env, "a", ids=[f["id"]]).status_code == 200
+    assert _del(env, f["id"], "a").status_code == 409
+    assert [x["id"] for x in prompt_tuning.list_feedback("a")] == [f["id"]]
+
+
+def test_delete_unknown_or_foreign_variant_feedback_is_404(env):
+    f = _fb(env, "b", "zu B")
+    assert _del(env, "0" * 32, "b").status_code == 404
+    assert _del(env, f["id"], "a").status_code == 404
+    assert _del(env, f["id"], "c").status_code == 422
+    assert len(prompt_tuning.list_feedback()) == 1
+
+
+def test_delete_feedback_with_broken_store_is_503_and_file_untouched(env):
+    prompt_tuning.FEEDBACK_FILE.write_text("{kaputt", encoding="utf-8")
+    assert _del(env, "0" * 32).status_code == 503
+    assert prompt_tuning.FEEDBACK_FILE.read_text(encoding="utf-8") == "{kaputt"
+
+
+def test_delete_feedback_needs_system_admin(env):
+    from fastapi.testclient import TestClient
+
+    f = _fb(env, "b", "zu B")
+    client = TestClient(main_module.app)
+    _login(client, "pfl@test.local", users.QUELLEN_PFLEGER)
+    assert client.delete(f"/api/varianten/prompt/b/feedback/{f['id']}").status_code == 403
+    assert len(prompt_tuning.list_feedback()) == 1
+
+
+def test_feintuning_offers_delete_only_on_open_feedback_with_corner_x():
+    import re
+
+    js = (_VR / "varianten-feintuning.js").read_text(encoding="utf-8")
+    css = (_VR / "varianten.css").read_text(encoding="utf-8")
+    item = js[js.index("const item = (f) =>"):]
+    item = item[: item.index("\n    };\n")]
+    assert "f.status === 'open'" in item and "vr-fb-del" in item
+    assert "'DELETE'" in js
+    assert re.search(r"/feedback/\$\{", js)
+    # Ecke, Mouse-over am Desktop, mobil (kein Hover) immer sichtbar
+    assert re.search(r"\.vr-fb-del\s*\{[^}]*position:\s*absolute", css)
+    assert re.search(r"\.vr-fb-item--open:hover \.vr-fb-del", css)
+    assert re.search(r"\.vr-fb-item--open:focus-within \.vr-fb-del", css)
+    assert re.search(r"@media \(hover: none\)\s*\{[^@]*\.vr-fb-del\s*\{[^}]*opacity:\s*1", css)

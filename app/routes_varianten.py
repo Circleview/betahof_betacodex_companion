@@ -595,6 +595,12 @@ def prompt_feedback(body: FeedbackIn, request: Request):
     return _guard(prompt_tuning.add_feedback, body.variant, body.question, body.answer, body.text, _author(request), **extra)
 
 
+@router.delete("/api/varianten/prompt/{k}/feedback/{fid}")
+def prompt_feedback_delete(k: Variant, fid: str):
+    _guard(prompt_tuning.delete_feedback, k, fid)
+    return {"ok": True}
+
+
 @router.post("/api/varianten/prompt/{k}/versionen")
 def prompt_adopt(k: Variant, body: VersionIn, request: Request):
     v = _guard(prompt_tuning.adopt, k, body.text, _author(request), _email(request) or "", body.base_v, body.feedback_ids)
