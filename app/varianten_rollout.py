@@ -135,10 +135,12 @@ def _work() -> None:
                     job = _queue.get_nowait()
                 except queue.Empty:
                     pass
+            # Neustart: wartende Fragen nicht mehr bearbeitet. Noch unter dem Lock markieren, damit niemand
+            # den Worker für beendet hält, bevor die Markierung steht (wackelte in test_varianten_rollout).
+            for lost in dropped:
+                _mark(lost[0], "aborted", lost[4])
             if job is None:
                 _workers.remove(threading.current_thread())
-        for lost in dropped:
-            _mark(lost[0], "aborted", lost[4])  # Neustart: wartende Fragen nicht mehr bearbeitet
         if job is None:
             return
         while job is not None:
