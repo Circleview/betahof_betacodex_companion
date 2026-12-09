@@ -63,6 +63,15 @@
   <section id="eval-tracking" class="eval-figure" data-testid="eval-tracking" hidden>
     <h3 class="costs-history-title" data-i18n="evaluation.tracking.heading"></h3>
     <p class="costs-history-hint" data-i18n="evaluation.tracking.hint"></p>
+    <label class="eval-tracking-range"><span data-i18n="evaluation.tracking.range"></span>
+      <select id="eval-tracking-days">
+        <option value="7" data-i18n="evaluation.tracking.range.7"></option>
+        <option value="30" data-i18n="evaluation.tracking.range.30" selected></option>
+        <option value="90" data-i18n="evaluation.tracking.range.90"></option>
+        <option value="365" data-i18n="evaluation.tracking.range.365"></option>
+        <option value="730" data-i18n="evaluation.tracking.range.730"></option>
+      </select>
+    </label>
     <table class="eval-table">
       <thead><tr>
         <th scope="col" data-i18n="evaluation.tracking.colEvent"></th>

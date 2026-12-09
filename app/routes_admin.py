@@ -505,11 +505,17 @@ def get_evaluation(
 
 
 @router.get("/api/source-tracking")
-def get_source_tracking(_user: str = Depends(main.require_role(users.SYSTEM_ADMIN))):
-    # Idee ec21da55: anonyme Tageszähler, unabhängig vom Varianten-Schalter.
+def get_source_tracking(
+    days: int = 30,
+    _user: str = Depends(main.require_role(users.SYSTEM_ADMIN)),
+):
+    # Idee ec21da55: anonyme Tageszähler, unabhängig vom Varianten-Schalter;
+    # 730 = Aufbewahrungsdauer, also „Gesamt“.
     from app import source_tracking
 
-    return source_tracking.summary(30)
+    if days not in (7, 30, 90, 365, source_tracking.RETENTION_DAYS):
+        raise HTTPException(status_code=422, detail="days")
+    return source_tracking.summary(days)
 
 
 @router.post("/api/answer-rating", response_model=MessageOut)
