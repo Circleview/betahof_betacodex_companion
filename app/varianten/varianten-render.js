@@ -114,3 +114,24 @@ export function lineDiff(oldText, newText) {
   }
   return ops;
 }
+
+// Idee 9f755652: DOM-Knoten bauen (Text immer per textContent); eine Quelle für Seite und Feintuning.
+export function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+// Vorschlag der Anweisung: was darf übernommen werden, welche Feedbacks bleiben offen.
+// Ohne implemented_ids/missing_ids (ältere Antwort) gelten alle gesendeten Feedbacks als umgesetzt.
+export function proposalState(proposal) {
+  const reasons = proposal.rule_errors || [];
+  const adoptIds = proposal.implemented_ids || proposal.feedback_ids || [];
+  return { adoptable: reasons.length === 0, adoptIds, missingIds: proposal.missing_ids || [], reasons };
+}
+
+// Kostenhinweis der Gegenprobe: für A gibt es keine Zahl in den Kostendaten, B und C nennen die Obergrenze je Lauf.
+export function recheckHintKey(variant) {
+  return variant === 'a' ? 'varianten.fbRecheckCostA' : 'varianten.fbRecheckCostBC';
+}

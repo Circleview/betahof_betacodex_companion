@@ -63,6 +63,7 @@
 .vr-fb button { min-height: 44px; border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-bg); color: var(--color-text); padding: 0.3rem 0.95rem; font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; align-self: flex-start; }
 .vr-fb button:hover:not(:disabled) { border-color: var(--color-text); background: var(--color-surface); }
 .vr-fb button:disabled { color: var(--color-text-muted); cursor: not-allowed; opacity: 0.7; }
+.vr-fb .vr-fb-adopt:disabled { background: var(--color-surface); color: var(--color-text-muted); border-color: var(--color-border); }
 .vr-fb .vr-fb-adopt, .vr-fb .vr-ver-confirm { background: var(--color-text); color: var(--color-bg); border-color: var(--color-text); }
 .vr-fb .vr-fb-adopt:hover:not(:disabled), .vr-fb .vr-ver-confirm:hover:not(:disabled) { background: var(--color-text); opacity: 0.88; }
 .vr-fb-status, .vr-fb-error, .vr-fb-hint, .vr-fb-loading { margin: 0; color: var(--color-text-muted); }
@@ -86,6 +87,11 @@
 .vr-fb-notice { padding: 0.6rem 0.75rem; border: 1px solid var(--color-success); background: color-mix(in srgb, var(--color-success) 12%, var(--color-bg)); display: flex; flex-direction: column; gap: 0.5rem; }
 .vr-fb-notice[hidden], .vr-fb-proposal[hidden], .vr-fb-loading[hidden], .vr-fb-hint[hidden], .vr-ver-list[hidden] { display: none; }
 .vr-fb-notice p { margin: 0; }
+.vr-fb-rules { padding: 0.5rem 0.6rem; border: 1px solid var(--color-danger); color: var(--color-danger); }
+.vr-fb-rules p { margin: 0 0 0.25rem; font-weight: 600; }
+.vr-fb-rules ul { margin: 0; padding-left: 1.1rem; }
+.vr-fb-missing { list-style: none; margin-left: -1.1rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.vr-pill--missing { border-color: var(--color-warning); color: var(--color-warning); }
 .vr-fb-recheck-out { display: flex; flex-direction: column; gap: 0.4rem; }
 .vr-fb-recheck-item { border: 1px solid var(--color-border); padding: 0.4rem 0.6rem; }
 .vr-fb-recheck-item summary { cursor: pointer; font-weight: 600; overflow-wrap: anywhere; }

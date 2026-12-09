@@ -778,7 +778,7 @@
   "evaluation.promptFilterAria": "Filter by prompt version",
   "evaluation.promptFilterLabel": "Prompt {v}",
   "evaluation.promptAll": "all",
-  "evaluation.promptRepo": "Repo",
+  "evaluation.promptRepo": "Repo (= v1 before the first adoption)",
   "evaluation.promptVersion": "v{n}",
   "evaluation.promptRemoved": "v{n} (removed)",
   "varianten.fbTitle": "Tune instruction",
@@ -789,7 +789,7 @@
   "varianten.fbSaved": "Feedback saved.",
   "varianten.fbListTitle": "Feedback",
   "varianten.fbEmpty": "No feedback yet.",
-  "varianten.fbItemOpen": "open · for {letter} v{v} · {author}",
+  "varianten.fbItemOpen": "open · for {letter} {ver} · {author}",
   "varianten.fbItemDone": "included in v{v} · {author}",
   "varianten.fbSuggest": "Suggest a revision",
   "varianten.fbSuggestNeedsFeedback": "Save feedback first",
@@ -828,5 +828,9 @@
   "changelog.actionPromptAdopt": "adopted a new instruction version",
   "changelog.actionPromptCurrent": "set the test page to an instruction version",
   "changelog.actionPromptLive": "made an instruction version live in the chat",
-  "changelog.entityPromptTooltip": "Instruction"
+  "changelog.entityPromptTooltip": "Instruction",
+  "varianten.fbRuleErrors": "The proposal breaks protection rules and cannot be adopted as it is:",
+  "varianten.fbMissing": "not applied",
+  "varianten.fbRecheckCostA": "Each question costs one model call.",
+  "varianten.fbRecheckCostBC": "Each question costs one model call, up to about €0.30."
 }

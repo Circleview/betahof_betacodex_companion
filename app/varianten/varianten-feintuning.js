@@ -2,17 +2,10 @@
 // Je Variante lebt ein Feld dauerhaft im Speicher (panelFor); die Karte hängt es nur ein. Fremdtext
 // (Feedback, Fragen, Antworten, Prompts) kommt ausschließlich über textContent in die Seite.
 import { t, getLang } from '/i18n.js';
-import { formatCost, lineDiff } from '/varianten/varianten-render.js?v=9f755652';
+import { el, formatCost, lineDiff, proposalState, recheckHintKey } from '/varianten/varianten-render.js?v=9f755652';
 
 const MAX_RECHECK = 5;
 const panels = {};
-
-function el(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
 
 function button(className, label, onClick) {
   const b = el('button', className, label);
@@ -120,7 +113,7 @@ function createPanel(k) {
   const save = () => run(async () => {
     const text = textEl.value.trim();
     if (!text || !p.ctx) return;
-    await api('/api/varianten/feedback', { variant: k, question: p.ctx.question, answer: p.ctx.answer, text });
+    await api('/api/varianten/feedback', { variant: k, question: p.ctx.question, answer: p.ctx.answer, text, prompt_version: p.ctx.promptVersion });
     textEl.value = '';
     status.textContent = t('varianten.fbSaved');
     await reload();
@@ -136,7 +129,7 @@ function createPanel(k) {
   const adopt = () => run(async () => {
     const pr = p.proposal;
     const text = k === 'c' ? { de: pr.de, en: pr.en } : pr.prompt;
-    const { v } = await api(`/api/varianten/prompt/${k}/versionen`, { base_v: pr.base_v, text, feedback_ids: pr.feedback_ids });
+    const { v } = await api(`/api/varianten/prompt/${k}/versionen`, { base_v: pr.base_v, text, feedback_ids: proposalState(pr).adoptIds });
     p.proposal = null;
     await reload();
     const questions = [...new Set((p.st.feedback || []).filter((f) => f.done_in === v && f.question).map((f) => f.question))];
@@ -146,6 +139,7 @@ function createPanel(k) {
   const discard = () => { p.proposal = null; p.error = ''; draw(); };
 
   async function recheck() {
+    if (p.recheck && !p.recheck.done) return;
     const info = p.notice;
     const total = info.questions.length;
     p.recheck = { i: 0, total, items: [], cost: [] };
@@ -181,6 +175,16 @@ function createPanel(k) {
     } else {
       box.append(diffNode('', pr.base ?? '', pr.prompt, t('varianten.fbDiffOld', { v: cur })));
     }
+    const ps = proposalState(pr);
+    if (!ps.adoptable) {
+      const rules = el('div', 'vr-fb-rules');
+      rules.setAttribute('role', 'alert');
+      rules.append(el('p', null, t('varianten.fbRuleErrors')));
+      const rl = el('ul');
+      ps.reasons.forEach((r) => rl.append(el('li', null, r)));
+      rules.append(rl);
+      box.append(rules);
+    }
     box.append(el('h5', 'vr-fb-subtitle', t('varianten.fbImplTitle')));
     const ul = el('ul', 'vr-fb-umsetzung');
     (pr.umsetzung || []).forEach((u) => {
@@ -189,9 +193,17 @@ function createPanel(k) {
       li.append(el('span', 'vr-fb-quote', f ? f.text : ''), el('span', 'vr-fb-arrow', ' → '), el('span', null, u.satz));
       ul.append(li);
     });
+    ps.missingIds.forEach((id) => {
+      const f = (p.st?.feedback || []).find((x) => x.id === id);
+      const li = el('li', 'vr-fb-missing');
+      li.append(el('span', 'vr-fb-quote', f ? f.text : ''), el('span', 'vr-pill vr-pill--missing', t('varianten.fbMissing')));
+      ul.append(li);
+    });
     box.append(ul);
     const actions = el('div', 'vr-fb-actions');
-    actions.append(button('vr-fb-adopt', t('varianten.fbAdopt', { v: nextV() }), adopt), button('vr-fb-discard', t('varianten.fbDiscard'), discard));
+    const adoptBtn = button('vr-fb-adopt', t('varianten.fbAdopt', { v: nextV() }), adopt);
+    adoptBtn.disabled = !ps.adoptable;
+    actions.append(adoptBtn, button('vr-fb-discard', t('varianten.fbDiscard'), discard));
     box.append(actions);
     return box;
   }
@@ -253,7 +265,7 @@ function createPanel(k) {
       const li = el('li', `vr-fb-item vr-fb-item--${f.status}`);
       li.dataset.id = f.id;
       li.append(el('div', 'vr-fb-meta', f.status === 'open'
-        ? t('varianten.fbItemOpen', { letter, v: f.prompt_version || 1, author: f.author })
+        ? t('varianten.fbItemOpen', { letter, ver: f.prompt_version == null ? t('varianten.fbVerRepo') : `v${f.prompt_version}`, author: f.author })
         : t('varianten.fbItemDone', { v: f.done_in, author: f.author })), el('div', 'vr-fb-body', f.text));
       return li;
     }) : [el('li', 'vr-fb-empty', t('varianten.fbEmpty'))]));
@@ -269,7 +281,13 @@ function createPanel(k) {
     if (p.notice) {
       noticeEl.append(el('p', null, t('varianten.fbAdopted', { v: p.notice.v, live: p.notice.live })));
       const n = p.notice.questions.length;
-      if (n) noticeEl.append(button('vr-fb-recheck', t(n === 1 ? 'varianten.fbRecheckOne' : 'varianten.fbRecheck', { n }), recheck));
+      if (n) {
+        const running = Boolean(p.recheck && !p.recheck.done);
+        const rb = button('vr-fb-recheck', t(n === 1 ? 'varianten.fbRecheckOne' : 'varianten.fbRecheck', { n }), recheck);
+        rb.disabled = running;
+        rb.setAttribute('aria-busy', String(running));
+        noticeEl.append(rb, el('p', 'vr-fb-hint vr-fb-recheck-cost', t(recheckHintKey(k))));
+      }
     }
     recheckEl.replaceChildren(...(p.recheck ? [recheckNode()] : []));
     const shown = view();

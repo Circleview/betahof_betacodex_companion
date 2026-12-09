@@ -778,7 +778,7 @@
   "evaluation.promptFilterAria": "Nach Version der Anweisung filtern",
   "evaluation.promptFilterLabel": "Anweisung {v}",
   "evaluation.promptAll": "alle",
-  "evaluation.promptRepo": "Repo",
+  "evaluation.promptRepo": "Repo (= v1 vor erster Übernahme)",
   "evaluation.promptVersion": "v{n}",
   "evaluation.promptRemoved": "v{n} (entfernt)",
   "varianten.fbTitle": "Anweisung feintunen",
@@ -789,7 +789,7 @@
   "varianten.fbSaved": "Feedback gespeichert.",
   "varianten.fbListTitle": "Feedback",
   "varianten.fbEmpty": "Noch kein Feedback.",
-  "varianten.fbItemOpen": "offen · zu {letter} v{v} · {author}",
+  "varianten.fbItemOpen": "offen · zu {letter} {ver} · {author}",
   "varianten.fbItemDone": "eingearbeitet in v{v} · {author}",
   "varianten.fbSuggest": "Überarbeitung vorschlagen",
   "varianten.fbSuggestNeedsFeedback": "Erst Feedback speichern",
@@ -828,5 +828,9 @@
   "changelog.actionPromptAdopt": "hat eine neue Anweisungsversion übernommen",
   "changelog.actionPromptCurrent": "hat die Testseite auf eine Anweisungsversion gestellt",
   "changelog.actionPromptLive": "hat eine Anweisungsversion im Chat live geschaltet",
-  "changelog.entityPromptTooltip": "Anweisung"
+  "changelog.entityPromptTooltip": "Anweisung",
+  "varianten.fbRuleErrors": "Der Vorschlag verletzt Schutzregeln und lässt sich so nicht übernehmen:",
+  "varianten.fbMissing": "nicht umgesetzt",
+  "varianten.fbRecheckCostA": "Kostet je Frage einen Modellaufruf.",
+  "varianten.fbRecheckCostBC": "Kostet je Frage einen Modellaufruf, bis ca. 0,30 €."
 }
