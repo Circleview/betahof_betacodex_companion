@@ -11450,3 +11450,15 @@ def test_source_tracking_summary_for_system_admin_even_with_variants_off(admin_c
     assert counts["cite_open"] == {"period": 1, "total": 1}
     assert counts["conversation"] == {"period": 2, "total": 2}
     assert set(counts) == set(source_tracking.COUNTER_EVENTS)
+
+
+def test_privacy_pages_describe_anonymous_source_tracking():
+    static = Path(main_module.STATIC_DIR)
+    de = (static / "datenschutz.html").read_text(encoding="utf-8")
+    en = (static / "privacy.html").read_text(encoding="utf-8")
+    for text, needles in (
+        (de, ("Nutzungsstatistik der Quellen", "keine IP-Adresse", "kein Cookie", "Server-Logs", "730 Tagen", "Art. 6 Abs. 1 lit. f")),
+        (en, ("Source usage statistics", "no IP address", "no cookie", "server logs", "730 days", "Art. 6(1)(f)")),
+    ):
+        for needle in needles:
+            assert needle in text, needle
