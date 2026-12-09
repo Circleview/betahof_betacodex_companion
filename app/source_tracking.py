@@ -1,5 +1,6 @@
 """Idee ec21da55: anonyme Tageszähler für Quellen-Klicks (Gäste im Chat/Embed)."""
 
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from app import jsonstore
@@ -16,9 +17,35 @@ COUNTER_EVENTS = EVENTS + ("conversation",)
 _lock = jsonstore.ProcessLock(lambda: FILE)
 
 
+def _today():
+    return datetime.now(timezone.utc).date()
+
+
 def record(event: str) -> None:
-    pass
+    """Zählt ein Ereignis für heute (nur Datum + Anzahl, nie IP/Quelle/Konto)."""
+    today = _today()
+    cutoff = (today - timedelta(days=RETENTION_DAYS)).isoformat()
+    with _lock:
+        try:
+            data = jsonstore.load(FILE, {})
+        except Exception:  # kaputte Datei: sichern, bei 0 weiterzählen
+            FILE.replace(FILE.with_suffix(".json.corrupt"))
+            data = {}
+        data = {day: counts for day, counts in data.items() if day >= cutoff}
+        day = data.setdefault(today.isoformat(), {})
+        day[event] = day.get(event, 0) + 1
+        jsonstore.save(FILE, data)
 
 
 def summary(days: int = 30) -> dict:
-    return {}
+    """{"days": N, "counts": {event: {"period": Summe letzte N Tage, "total": gesamt}}}."""
+    first = (_today() - timedelta(days=days - 1)).isoformat()
+    data = jsonstore.load(FILE, {}, tolerant=True)
+    counts = {e: {"period": 0, "total": 0} for e in COUNTER_EVENTS}
+    for day, per_event in data.items():
+        for event, n in per_event.items():
+            if event in counts:
+                counts[event]["total"] += n
+                if day >= first:
+                    counts[event]["period"] += n
+    return {"days": days, "counts": counts}

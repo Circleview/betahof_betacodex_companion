@@ -504,6 +504,14 @@ def get_evaluation(
     return {"variants": evaluation.aggregate(kept), "prompt_versions": _prompt_options(entries)}
 
 
+@router.get("/api/source-tracking")
+def get_source_tracking(_user: str = Depends(main.require_role(users.SYSTEM_ADMIN))):
+    # Idee ec21da55: anonyme Tageszähler, unabhängig vom Varianten-Schalter.
+    from app import source_tracking
+
+    return source_tracking.summary(30)
+
+
 @router.post("/api/answer-rating", response_model=MessageOut)
 def submit_answer_rating(
     payload: AnswerRatingIn, request: Request, x_lang: str = Header(default=i18n.DEFAULT_LANG)
