@@ -713,3 +713,27 @@ def test_variant_history_uses_the_same_limits_as_a():
     many = [{"question": f"F{i}", "answer": f"A{i}"} for i in range(12)]
     messages = routes_varianten._history_messages(many)
     assert len(messages) == 24 and messages[0]["content"] == "F0"  # nicht mehr nur 3 Runden
+
+
+# --- Idee 9f755652: Version der Anweisung im Log ---
+
+def test_rollout_logs_prompt_versions_and_keeps_those_of_a(env, monkeypatch):
+    def run_b(question, lang, email, history=(), web_pics=True):
+        return routes_varianten._result("b", "m", routes_varianten._now(), answer="Text B", prompt_version=3)
+
+    monkeypatch.setattr(routes_varianten, "_run_b", run_b)  # C liefert None = Repo-Text
+    entry_id = new_entry()
+    question_log.set_answer(entry_id, "Antwort", served="a", prompts={"a": 1})
+
+    # Live-Wechsel zwischen Chat-Antwort (A v1) und Rollout (B v3): A bleibt v1.
+    assert run(entry_id)["prompts"] == {"a": 1, "b": 3, "c": None}
+
+
+def test_b_failure_in_rollout_logs_repo_for_b_and_keeps_a(env):
+    env.raise_b = RuntimeError("kaputt")
+    entry_id = new_entry()
+    question_log.set_answer(entry_id, "Antwort", served="a", prompts={"a": 2})
+
+    prompts = run(entry_id)["prompts"]
+
+    assert prompts["a"] == 2 and prompts["b"] is None

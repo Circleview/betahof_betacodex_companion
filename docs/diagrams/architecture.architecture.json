@@ -150,6 +150,20 @@
         150,
         62
       ]
+    },
+    {
+      "id": "prompts",
+      "type": "database",
+      "label": "Prompt-Versionen",
+      "sublabel": "live (Chat), current (Test)",
+      "pos": [
+        225,
+        345
+      ],
+      "size": [
+        150,
+        62
+      ]
     }
   ],
   "boundaries": [
@@ -237,6 +251,11 @@
       "label": "Bild-Abruf + Proxy (SSRF-geprüft)",
       "variant": "security",
       "labelDy": 24
+    },
+    {
+      "from": "app",
+      "to": "prompts",
+      "label": "liest"
     }
   ],
   "cards": [
@@ -271,7 +290,8 @@
       "items": [
         "Variante A heutiger Chat (Haiku), B Sonnet 5.5 mit Skill, C Opus 5.5 frei; B und C mit Websuche",
         "Nie im Fragen-Log; Kosten unter eigenen Kanälen (varianten_*), 40 Aufrufe je 10 Minuten",
-        "Web-Bilder: og:image-Abruf mit SSRF-Schutz, Auslieferung nur über signierten, neu kodierten Bild-Proxy"
+        "Web-Bilder: og:image-Abruf mit SSRF-Schutz, Auslieferung nur über signierten, neu kodierten Bild-Proxy",
+        "Feintuning: Feedback je Karte, Opus-Vorschlag, Version übernehmen (current) und im Chat live schalten (live); Dateien data/prompt_versions.json und prompt_feedback.json, Feedback nach zwei Jahren gelöscht"
       ]
     },
     {

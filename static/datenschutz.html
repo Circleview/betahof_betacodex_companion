@@ -176,7 +176,8 @@
   Verbrauch von B und C wird ohne Bezug zu einem Konto erfasst. Im
   Fragen-Log speichern wir die Kennung der angezeigten Variante (A, B oder
   C), die gespeicherten Antworten aller Varianten sowie je Variante Kosten,
-  Verbrauch und Dauer des Aufrufs, ohne Personendaten. Rechtsgrundlage ist
+  Verbrauch und Dauer des Aufrufs sowie die Version der Anweisung, mit der
+  jede Variante geantwortet hat, ohne Personendaten. Rechtsgrundlage ist
   Art. 6 Abs. 1 lit. f DSGVO (berechtigtes Interesse an der
   Qualitätssicherung). Die Antworten werden mit dem Fragen-Log-Eintrag nach
   zwei Jahren gelöscht (Abschnitt 12).</p>
@@ -310,6 +311,16 @@
   MCP-Zugangsschlüsseln bleiben zur Nachvollziehbarkeit der Kosten auch
   nach einem Widerruf gespeichert und werden auf Antrag gelöscht. Gesetzliche Aufbewahrungspflichten bleiben
   unberührt.</p>
+  <p>System-Administrator:innen können beim Feintuning der Antwort-Anweisungen
+  Feedback zu einer Testantwort speichern. Ein solches Feedback enthält den
+  Feedback-Text, die Frage, die Antwort (gegebenenfalls mit Quellentext), die
+  Version der Anweisung sowie den Anzeigenamen der Person, nicht ihre
+  E-Mail-Adresse; es wird nach zwei Jahren automatisch gelöscht. Die
+  gespeicherten Versionen der Anweisungen enthalten ebenfalls nur den
+  Anzeigenamen. Das Übernehmen und Live-Schalten einer Version wird mit der
+  E-Mail-Adresse der handelnden Person im Änderungsprotokoll festgehalten.
+  Zum Erzeugen eines Überarbeitungsvorschlags gehen das Feedback, die Frage und die
+  Antwort an ein Modell von Anthropic PBC.</p>
 
   <h3>13. Ihre Rechte als betroffene Person</h3>
   <p>Sie haben jederzeit das Recht auf Auskunft über die zu Ihrer Person

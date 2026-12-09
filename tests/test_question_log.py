@@ -490,3 +490,26 @@ def test_process_lock_fallback_is_warned_once(tmp_path, caplog):
             with lock:
                 pass
     assert len([r for r in caplog.records if "Sperrdatei" in r.getMessage()]) == 1
+
+
+# --- Idee 9f755652: Version der Anweisung je Variante im Log ---
+
+def test_set_answer_and_set_variants_merge_prompts_instead_of_replacing(tmp_path, monkeypatch):
+    _isolate(tmp_path, monkeypatch)
+    entry_id = question_log.log_question("Frage")
+
+    question_log.set_answer(entry_id, "Antwort", served="a", prompts={"a": 2})
+    question_log.set_variants(entry_id, {"b": "Text B"}, prompts={"b": None})  # None = Repo-Text, nie eine Nummer
+    question_log.set_variants(entry_id, {"c": "Text C"}, prompts={"c": 1})
+
+    assert question_log.get_entry(entry_id)["prompts"] == {"a": 2, "b": None, "c": 1}
+
+
+def test_entries_without_prompts_get_no_prompts_key(tmp_path, monkeypatch):
+    _isolate(tmp_path, monkeypatch)
+    entry_id = question_log.log_question("Frage")
+
+    question_log.set_answer(entry_id, "Antwort", served="a")
+    question_log.set_variants(entry_id, {"b": "B"}, meta={"b": {"status": "ok"}})
+
+    assert "prompts" not in question_log.get_entry(entry_id)

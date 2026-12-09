@@ -6518,3 +6518,13 @@ def test_question_log_variant_block_overrides_global_section_margin():
     rule = css[css.index(".question-log-variant {"):]
     rule = rule[: rule.index("}")]
     assert "margin: 0.7rem 0 0;" in rule
+
+
+def test_question_log_appends_prompt_versions_per_variant():
+    assert _run_question_log_version({"prompts": {"a": 2, "b": 1, "c": 1}}) == [
+        {"cls": "question-log-version", "text": "A v2 · B v1 · C v1"}
+    ]
+    # Rückfall auf den Repo-Text: "Repo", nie eine Nummer; nicht gelaufene Varianten fehlen.
+    assert _run_question_log_version({"prompts": {"a": None, "c": 3}})[0]["text"] == "A Repo · C v3"
+    assert _run_question_log_version({"version": "v1", "prompts": {"a": 2}})[0]["text"] == "v1 · A v2"
+    assert _run_question_log_version({"prompts": {}}) == []

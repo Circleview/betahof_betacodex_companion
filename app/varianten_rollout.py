@@ -68,7 +68,8 @@ def _budget_ok(now: datetime | None = None) -> bool:
     month = now.strftime("%Y-%m")
     day_eur = month_eur = 0.0
     for e in usage_log.list_entries():
-        if e.get("channel") in CHANNELS and e["ts"].startswith(month):
+        # Idee 9f755652 (S4): Admin-Läufe (/varianten, Gegenprobe) tragen eine E-Mail; nur Rollout-Läufe zählen.
+        if e.get("channel") in CHANNELS and not e.get("email") and e["ts"].startswith(month):
             month_eur += e.get("cost_eur", 0.0)
             if e["ts"] >= day_start:
                 day_eur += e.get("cost_eur", 0.0)
@@ -134,10 +135,12 @@ def _work() -> None:
                     job = _queue.get_nowait()
                 except queue.Empty:
                     pass
+            # Neustart: wartende Fragen nicht mehr bearbeitet. Noch unter dem Lock markieren, damit niemand
+            # den Worker für beendet hält, bevor die Markierung steht (wackelte in test_varianten_rollout).
+            for lost in dropped:
+                _mark(lost[0], "aborted", lost[4])
             if job is None:
                 _workers.remove(threading.current_thread())
-        for lost in dropped:
-            _mark(lost[0], "aborted", lost[4])  # Neustart: wartende Fragen nicht mehr bearbeitet
         if job is None:
             return
         while job is not None:
@@ -233,7 +236,7 @@ def _process(log_id: str, question: str, history: list[dict], lang: str, todo: s
     for index, (key, (model, run)) in enumerate(runs.items()):
         own = _variant_history(log_id, key, history)
         if own is None:  # frühere Antwort dieser Variante fehlt: ihr Gespräch endet hier
-            text, meta = {}, {key: _meta("no_history", model)}
+            text, meta, prompts = {}, {key: _meta("no_history", model)}, None
         else:
             try:
                 result = run(own)
@@ -244,11 +247,12 @@ def _process(log_id: str, question: str, history: list[dict], lang: str, todo: s
             status = "no_topic" if result.get("offer") else result.get("status", "error")
             text = {key: result["answer"]} if status == "ok" else {}
             meta = {key: _meta(status, model, started, result)}
+            prompts = {key: result.get("prompt_version")}  # Idee 9f755652: None = Repo-Text
         following = list(runs)[index + 1 :]
         if following:  # die nächste beginnt gleich: im selben Schreibvorgang als "running" markieren
             started = datetime.now(timezone.utc).isoformat()
             meta[following[0]] = _meta("running", runs[following[0]][0], started)
-        if not question_log.set_variants(log_id, text, meta=meta):
+        if not question_log.set_variants(log_id, text, meta=meta, prompts=prompts):
             return  # Eintrag gelöscht oder Log nicht schreibbar: kein weiterer Modellaufruf
 
 

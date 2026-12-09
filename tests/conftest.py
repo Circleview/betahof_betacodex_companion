@@ -1,6 +1,6 @@
 import pytest
 
-from app import extraction, image_review, llm, source_discovery, summarization, usage, vectorstore
+from app import extraction, image_review, llm, prompt_tuning, source_discovery, summarization, usage, vectorstore
 
 
 # 2026-09-26: Kostenmessung läuft an allen Claude-/TTS-/Transkriptions-
@@ -62,3 +62,10 @@ def _variante_a_by_default(request, monkeypatch):
     from app import varianten_rollout
 
     monkeypatch.setattr(varianten_rollout, "pick", lambda conversation_id: "a", raising=False)
+
+
+# Idee 9f755652: Prompt-Versionen/-Feedback nie aus der echten data/ lesen oder dorthin schreiben.
+@pytest.fixture(autouse=True)
+def _isolate_prompt_tuning(tmp_path, monkeypatch):
+    monkeypatch.setattr(prompt_tuning, "VERSIONS_FILE", tmp_path / "prompt_versions.json")
+    monkeypatch.setattr(prompt_tuning, "FEEDBACK_FILE", tmp_path / "prompt_feedback.json")

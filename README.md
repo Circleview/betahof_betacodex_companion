@@ -389,6 +389,17 @@ Andere MCP-Clients brauchen die Adresse `https://companion.betahof.com/mcp`
   frisch gelesen; die Seite verlinkt ihn als „Skill C“. In A und B klappt
   ein Klick auf [n] die Quelle mit markierter Belegstelle auf wie im Chat
   (B ohne Zitate: bester lokaler Satz; im Hintergrund-Rollout keine Highlights).
+- Feintuning der Anweisungen (Idee 9f755652, `/varianten`, nur System-Admins): Je Karte steht ein
+  Feedback-Feld. „Überarbeitung vorschlagen“ lässt Opus die Anweisung überarbeiten (Zeilen-Diff
+  alt/neu, Umsetzungsliste; Limit 5 je 10 Minuten, ca. 5–50 Cent). „Als vN übernehmen“ legt eine
+  Version an und setzt `current` (nur die Testseite); „Im Chat live schalten“ setzt `live` (Chat,
+  MCP, Rollout, Stream). Versionen liegen in `data/prompt_versions.json`, Feedback in
+  `data/prompt_feedback.json` (Löschung nach `QUESTION_LOG_RETENTION_DAYS`); Logik in
+  `app/prompt_tuning.py`, Routen unter `/api/varianten/prompt/{a|b|c}` und `/api/varianten/feedback`.
+  A versioniert nur die Stimme, C das Paar DE/EN, B ohne `tonalitaet.md`. Übernehmen und Live-Schalten
+  prüfen die Schutzregeln (422) und stehen im Änderungslog. Die Gegenprobe stellt bis zu 5 Fragen mit
+  Feedback neu. Admin-Läufe zählen nicht ins Rollout-Budget. Messung des Vorschlags (kostenpflichtig):
+  `PYTHONPATH=. python tools/feintuning_messung.py --port 8794` gegen einen Dev-Server.
 - Antwortbewertung (`answer-review.html`, nur Antwort-Qualitätsprüfer:innen und System-Admins, Schalter
   `ANSWER_VARIANTS_ENABLED`, Standard aus): Admins bewerten Antworten aus dem
   Fragen-Log blind (ohne Variantenname) per Rang und Mülleimer, und zwar ganze
@@ -798,6 +809,7 @@ Commit-/Tag-Nachrichten in Git.
 
 | Version | Wesentliche Änderungen |
 |---|---|
+| v0.114.0 | **Varianten-Feintuning per Feedback** (Idee 9f755652): Auf /varianten Feedback je Antwort A/B/C; „Überarbeitung vorschlagen“ lässt Opus die Anweisung überarbeiten (Diff alt/neu, Umsetzung je Feedback, Schutzregeln geprüft); Übernehmen erzeugt eine neue Version (zuerst nur /varianten), „Im Chat live schalten“ und „Zurück auf vN“ mit Änderungslog-Eintrag; Gegenprobe stellt die Fragen neu. Fragen-Log zeigt die Prompt-Version je Variante, Auswertung filtert danach. B heißt „Offen mit Inhaltsgrenzen“. Feedback nach zwei Jahren gelöscht; Datenschutzerklärung DE/EN angepasst. |
 | v0.113.0 | **Drei vollständige Konversationen vergleichen**: Jede Antwort-Variante führt ihr eigenes Gespräch (Verlauf aus dem Fragen-Log mit ihren eigenen früheren Antworten, wie A bis 50 Runden/200 KB; Runden einer Konversation laufen nacheinander; fehlt eine frühere Antwort, endet das Gespräch der Variante mit Status „ohne Verlauf“). Die Antwortbewertung zeigt ganze Konversationen als „Variante 1/2/3“ mit allen Runden (Runde 1 ohne Frage, Folgefragen voll, Überschrift „Die Frage: …“); bewertbar erst, wenn jede Runde A/B/C ok hat und 30 Minuten keine Frage kam. Lange Fragen bekommen eine Kurzüberschrift (Haiku). Auswertung: ein Punkt je Konversation (Nutzernote = Ø aller Runden), Legende der gestrichelten Linien (Ø, σ), Kosten je Sieg über alle Runden. Datenschutzerklärung DE/EN angepasst. |
 | v0.112.2 | **Fragen-Log lesbarer**: Nutzernote als beschrifteter Chip „Nutzernote ★★★☆☆ 3/5“ (Variante nur noch, wenn kein „Ausgespielt“-Chip daneben steht); Daumen-Feedback heißt „Daumen hoch/runter“ statt „Gut/Schlecht“; mehr Abstand zwischen Chips und Frage. **Fix:** Varianten-Blöcke erbten als `<section>` die globale Unterkante von 3rem, darum klaffte vor der letzten Variante eine Lücke. 2773 pytest, 50 Node-Tests. |
 | v0.112.1 | **Fix: Hinweis auf der Auswertung** (Ideen 6420fc4b, 18fc2b7e, ef41b660 geprüft und abgehakt): `/evaluation.html` sagte seit v0.111.0 fälschlich, Nutzer bewerteten nur Variante A. Der Hinweis nennt jetzt die ausgespielte Variante A, B oder C (je Konversation zufällig) und dass Antworten nach einem Wechsel auf A nicht zählen. i18n-Schlüssel `evaluation.servedNote` statt `onlyANote`. 2772 pytest, 50 Node-Tests. |

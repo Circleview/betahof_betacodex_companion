@@ -145,11 +145,16 @@ function buildMoreButton(entry, textEl) {
 }
 
 // Idee 7a0fe1f7: Version der Instanz neben der Uhrzeit (fehlt bei Altbestand).
+// Idee 9f755652: dahinter die Version der Anweisung je Variante ("A v2 · B v1"); null = Repo-Text.
 function appendVersion(time, entry) {
-  if (!entry.version) return;
+  const prompts = Object.entries(entry.prompts || {}).sort(([x], [y]) => x.localeCompare(y)).map(
+    ([k, v]) => `${k.toUpperCase()} ${v == null ? 'Repo' : `v${v}`}`
+  );
+  const text = [entry.version, ...prompts].filter(Boolean).join(' · ');
+  if (!text) return;
   const tag = document.createElement('span');
   tag.className = 'question-log-version';
-  tag.textContent = entry.version;
+  tag.textContent = text;
   time.appendChild(tag);
 }
 

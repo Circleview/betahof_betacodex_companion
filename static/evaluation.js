@@ -232,29 +232,76 @@ function render() {
   renderCharts();
 }
 
+// ---- Filter nach Version der Anweisung (Idee 9f755652) -------------------
+const filters = { a: '', b: '', c: '' }; // '' = alle, 'repo' = Repo-Text, sonst Nummer
+let filterBox = null;
+
+function optionLabel(o) {
+  if (o.value === 'repo') return t('evaluation.promptRepo');
+  return t(o.removed ? 'evaluation.promptRemoved' : 'evaluation.promptVersion', { n: o.value });
+}
+
+function renderFilters() {
+  if (!filterBox) {
+    filterBox = document.createElement('div');
+    filterBox.className = 'eval-filters';
+    filterBox.setAttribute('role', 'group');
+    filterBox.dataset.testid = 'eval-filters';
+    contentEl.prepend(filterBox);
+  }
+  filterBox.setAttribute('aria-label', t('evaluation.promptFilterAria'));
+  filterBox.replaceChildren();
+  for (const v of VARIANTS) {
+    const label = document.createElement('label');
+    label.className = 'eval-filter';
+    label.style.setProperty('--eval-color', colorOf(v));
+    const name = document.createElement('span');
+    name.textContent = t('evaluation.promptFilterLabel', { v: v.toUpperCase() });
+    const select = document.createElement('select');
+    select.dataset.variant = v;
+    const options = [{ value: '' }, ...(data.prompt_versions?.[v] || [])];
+    for (const o of options) {
+      const opt = document.createElement('option');
+      opt.value = String(o.value);
+      opt.textContent = o.value === '' ? t('evaluation.promptAll') : optionLabel(o);
+      select.appendChild(opt);
+    }
+    select.value = filters[v];
+    select.addEventListener('change', () => { filters[v] = select.value; load(); });
+    label.append(name, select);
+    filterBox.appendChild(label);
+  }
+}
+
+async function load() {
+  setStatus('evaluation.loading');
+  const query = new URLSearchParams(Object.entries(filters).filter(([, value]) => value)).toString();
+  try {
+    const res = await fetch(`/api/evaluation${query ? `?${query}` : ''}`, { headers: { 'X-Lang': getLang() } });
+    if (res.status === 403) {
+      setStatus('evaluation.noAccess');
+    } else if (res.status === 409) {
+      setStatus(null);
+      $('eval-disabled').hidden = false;
+    } else if (!res.ok) {
+      setStatus('evaluation.loadFailed');
+    } else {
+      data = await res.json();
+      setStatus(null);
+      contentEl.hidden = false;
+      renderFilters();
+      render();
+    }
+  } catch {
+    setStatus('evaluation.loadFailed');
+  }
+}
+
 document.title = t('evaluation.pageTitle');
 document.addEventListener('i18n:changed', () => {
   document.title = t('evaluation.pageTitle');
   setStatus(statusKey);
-  if (data) render();
+  if (data) { renderFilters(); render(); }
 });
 
-setStatus('evaluation.loading');
-try {
-  const res = await fetch('/api/evaluation', { headers: { 'X-Lang': getLang() } });
-  if (res.status === 403) {
-    setStatus('evaluation.noAccess');
-  } else if (res.status === 409) {
-    setStatus(null);
-    $('eval-disabled').hidden = false;
-  } else if (!res.ok) {
-    setStatus('evaluation.loadFailed');
-  } else {
-    data = await res.json();
-    setStatus(null);
-    contentEl.hidden = false;
-    render();
-  }
-} catch {
-  setStatus('evaluation.loadFailed');
-}
+await load();

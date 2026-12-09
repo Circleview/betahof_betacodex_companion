@@ -94,6 +94,9 @@ const ACTION_LABEL_KEYS = {
   source_link_manually_verified: 'changelog.actionSourceLinkManuallyVerified',
   source_image_shown: 'changelog.actionSourceImageShown',
   source_image_hidden: 'changelog.actionSourceImageHidden',
+  prompt_adopt: 'changelog.actionPromptAdopt',
+  prompt_current: 'changelog.actionPromptCurrent',
+  prompt_live: 'changelog.actionPromptLive',
 };
 
 const FIELD_LABEL_KEYS = {
@@ -297,7 +300,7 @@ function buildEntryElement(entry) {
   const entityIcon = document.createElement('span');
   entityIcon.className = 'changelog-entity-icon';
   entityIcon.innerHTML = entry.entity_type === 'author' ? AUTH_ICON : DOCUMENT_ICON;
-  const entityTooltip = t(entry.entity_type === 'author' ? 'changelog.entityAuthorTooltip' : 'changelog.entitySourceTooltip');
+  const entityTooltip = t({ author: 'changelog.entityAuthorTooltip', prompt: 'changelog.entityPromptTooltip' }[entry.entity_type] || 'changelog.entitySourceTooltip');
   entityIcon.title = entityTooltip;
   entityIcon.setAttribute('aria-label', entityTooltip);
   header.appendChild(entityIcon);

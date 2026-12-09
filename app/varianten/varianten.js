@@ -5,7 +5,8 @@ import { initAuth } from '/auth.js';
 import { renderMarkdown } from '/markdown.js';
 import { createAutosize } from '/autosize-input.js';
 import { makeCitationsClickable } from '/question-sources.js';
-import { answerHtml, createRunGuard, formatCost, formatTotalCost, isSubmitShortcut, safeHref, safeImageSrc, splitAtImageMarker } from '/varianten/varianten-render.js';
+import { panelFor } from '/varianten/varianten-feintuning.js?v=9f755652';
+import { answerHtml, createRunGuard, el, formatCost, formatTotalCost, isSubmitShortcut, safeHref, safeImageSrc, splitAtImageMarker } from '/varianten/varianten-render.js?v=9f755652';
 
 await initI18n();
 await initAuth();
@@ -69,13 +70,6 @@ const propsToggle = document.getElementById('vr-props-toggle');
 const runs = createRunGuard();
 const columnCache = {};
 const state = { runId: 0, question: '', title: '', showProps: false, cols: {} };
-
-function el(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
 
 function statusText(status) {
   return STATUS_LABELS()[status] || status;
@@ -203,6 +197,9 @@ function columnNode(variant) {
     });
     article.append(links);
   }
+  // Idee 9f755652: Feedback-Feld je Karte; Frage und Antwort gibt es erst, wenn die Antwort da ist.
+  const answered = col.data && col.data.answer && !col.data.error;
+  article.append(panelFor(variant, answered ? { question: state.question, answer: col.data.answer, promptVersion: col.data.prompt_version ?? null } : null));
   const props = el('div', 'vr-props');
   props.hidden = !state.showProps;
   props.append(el('span', 'vr-sources-title', t('varianten.propsTitle')));

@@ -181,7 +181,7 @@ def test_http_roles(http):
 def test_http_admin_ok_only_variants(http, monkeypatch):
     login(http, "admin@example.org", users.SYSTEM_ADMIN)
     body = http.get("/api/evaluation").json()
-    assert set(body) == {"variants"}
+    assert set(body) == {"variants", "prompt_versions"}
     assert set(body["variants"]) == {"a", "b", "c"}
 
 
@@ -234,3 +234,41 @@ def test_one_point_per_conversation_with_mean_user_rating_of_all_turns():
     out = evaluation.aggregate([unrated, follow, first])
     assert out["a"]["bubbles"] == [{"u": 3.5, "rank": 1, "count": 1}]
     assert out["a"]["usefulness"]["n"] == 1 and out["a"]["rank"]["n"] == 1
+
+
+# --- Idee 9f755652: Filter nach Version der Anweisung ---
+
+def _logged(prompts, rating=4, variant="A"):
+    e = question_log.log_question("Frage")
+    question_log.set_answer(e, "Antwort", served=variant.lower(), prompts=prompts)
+    question_log.set_rating(e, rating)
+
+
+def _usefulness_n(body, key="a"):
+    return body["variants"][key]["usefulness"]["n"]
+
+
+def test_filter_keeps_only_matching_entries_and_drops_entries_without_prompts(http):
+    login(http, "admin@example.org", users.SYSTEM_ADMIN)
+    _logged({"a": 1})
+    _logged({"a": 2})
+    _logged({"a": 2})
+    _logged(None)  # Altdaten
+    assert _usefulness_n(http.get("/api/evaluation").json()) == 4
+    assert _usefulness_n(http.get("/api/evaluation?a=2").json()) == 2
+    assert _usefulness_n(http.get("/api/evaluation?a=1").json()) == 1
+
+
+def test_filter_repo_matches_none_and_prompt_versions_are_listed(http):
+    login(http, "admin@example.org", users.SYSTEM_ADMIN)
+    _logged({"a": None})
+    _logged({"a": 3})
+    body = http.get("/api/evaluation?a=repo").json()
+    assert _usefulness_n(body) == 1
+    assert {o["value"] for o in body["prompt_versions"]["a"]} == {"repo", 3}
+    assert body["prompt_versions"]["b"] == []
+
+
+def test_filter_rejects_garbage(http):
+    login(http, "admin@example.org", users.SYSTEM_ADMIN)
+    assert http.get("/api/evaluation?a=../x").status_code == 422

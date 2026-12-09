@@ -1,7 +1,7 @@
 import pytest
 from unittest.mock import MagicMock, patch
 
-from app import llm
+from app import llm, prompt_tuning
 
 
 def _fake_client(response_text):
@@ -772,16 +772,8 @@ def test_voice_file_limits_and_forbidden_content():
     # 5000 statt 4000 (2026-11-15, Idee a6d28556): Die Wortwahl-Regel wirkt nur
     # mit Vorher/Nachher-Beispielen; rund 150 Token mehr je Anfrage.
     # 6500 (Idee c3c4dd9a): drei Regeln DE+EN, rund 350 Token mehr je Anfrage.
-    assert len(text) <= 6500
-    for forbidden in (
-        "---QUOTES---",
-        "Die vorliegende Quellenlage gibt darauf keine Antwort",
-        "The available sources do not answer this",
-        llm.CREATIVE_LINK_PLACEHOLDER,
-        "Silke",
-        "Hermann",
-    ):
-        assert forbidden not in text
+    # Grenzen und verbotene Inhalte: eine Quelle in prompt_tuning.check_rules (gilt auch für gespeicherte Versionen)
+    assert prompt_tuning.check_rules("a", text) == []
 
 
 @pytest.mark.parametrize("lang", ["de", "en"])
