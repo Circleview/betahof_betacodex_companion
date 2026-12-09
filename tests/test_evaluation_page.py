@@ -28,8 +28,8 @@ def test_used_i18n_keys_exist_in_both_languages():
 
 def test_fixed_notices_are_bilingual():
     de, en = _i18n("de"), _i18n("en")
-    assert "nur für die ausgespielte Variante A" in de["evaluation.onlyANote"]
-    assert "only for the served variant A" in en["evaluation.onlyANote"]
+    assert "A, B oder C" in de["evaluation.servedNote"] and "onlyANote" not in de
+    assert "A, B or C" in en["evaluation.servedNote"] and "onlyANote" not in en
     assert de["index.viewEvaluation"] == "Auswertung" and en["index.viewEvaluation"] == "Evaluation"
     assert "Beta-Kodex" in de["evaluation.pageTitle"] and "BetaCodex" in en["evaluation.pageTitle"]
 

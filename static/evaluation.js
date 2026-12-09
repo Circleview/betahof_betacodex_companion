@@ -223,7 +223,7 @@ function render() {
   const notices = $('eval-notices');
   notices.replaceChildren();
   const add = (key) => { const li = document.createElement('li'); li.textContent = t(key); notices.appendChild(li); };
-  add('evaluation.onlyANote');
+  add('evaluation.servedNote');
   const any = hasData(data);
   $('eval-empty').hidden = any;
   $('eval-charts').hidden = !any;
