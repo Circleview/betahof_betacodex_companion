@@ -20,6 +20,7 @@ from app import (
     prompt_tuning,
     question_log,
     ratelimit,
+    source_tracking,
     tts,
     usage,
     users,
@@ -36,6 +37,7 @@ from app.models import (
     MessageOut,
     QuestionIn,
     SpeechIn,
+    TrackIn,
 )
 
 from app import main
@@ -584,6 +586,12 @@ def ask(question: QuestionIn, request: Request, x_lang: str = Header(default=i18
     # nachträgt, sobald sie feststeht (Nutzerwunsch, Livegang-Vorbereitung
     # 2026-09-10, siehe question_log.set_answer).
     should_log_question_events = _should_log_question_event(request)
+    # Idee ec21da55: neue Gast-/Embed-Konversationen je Tag zählen (anonym, Fehler nie fatal).
+    if question.is_first_message and not main._get_current_user_email(request):
+        try:
+            source_tracking.record("conversation")
+        except Exception:
+            logging.getLogger(__name__).warning("source_tracking conversation failed", exc_info=True)
     log_id = None
     rating_on = answer_rating_enabled()
     # Idee 6293338a: ausgespielte Variante je Konversation (a/b/c); ohne Log (Dev, Systemadmin) immer A.
@@ -981,6 +989,21 @@ def synthesize_speech(payload: SpeechIn, request: Request, x_lang: str = Header(
     # Kostenmessung (2026-09-26): Google TTS rechnet je Zeichen ab.
     usage.track_service("tts", "google-tts-chirp3-hd", len(text), main._get_current_user_email(request))
     return Response(content=audio, media_type="audio/mpeg")
+
+
+@router.post("/api/track", status_code=204)
+def track_source_event(payload: TrackIn, request: Request):
+    # Idee ec21da55: anonymer Klick-Zähler; Angemeldete zählen nie. Die IP dient nur dem
+    # Rate-Limit im Arbeitsspeicher; der Access-Log verwirft diesen Pfad (main._HideSearchQuery).
+    # Angemeldete zuerst: sie zählen nie und verbrauchen kein Limit der (geteilten) Gast-IP.
+    if main._get_current_user_email(request):
+        return Response(status_code=204)
+    ip = request.client.host if request.client else "unknown"
+    # 60/min: viele Gäste können hinter einer IP (NAT) sitzen.
+    if ratelimit.is_rate_limited(f"track-ip:{ratelimit.ip_key(ip)}", max_requests=60, window_seconds=60):
+        raise HTTPException(429, i18n.get_message("rate_limited", request.headers.get("x-lang", i18n.DEFAULT_LANG)))
+    source_tracking.record(payload.event)
+    return Response(status_code=204)
 
 
 @router.post("/api/feedback", response_model=MessageOut)

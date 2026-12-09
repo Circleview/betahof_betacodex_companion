@@ -1,5 +1,6 @@
 from typing import Annotated, Literal, Optional
 
+from app import source_tracking
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StrictInt, field_validator
 
 
@@ -622,3 +623,9 @@ class VariantenIn(BaseModel):
         if not v:
             raise ValueError("leere Frage")
         return v
+
+
+class TrackIn(BaseModel):
+    # Idee ec21da55: nur die Klickart, nie eine Quelle; "conversation" zählt der Server selbst.
+    model_config = ConfigDict(extra="forbid")
+    event: Literal[*source_tracking.EVENTS]

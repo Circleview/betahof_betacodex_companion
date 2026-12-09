@@ -297,11 +297,48 @@ async function load() {
   }
 }
 
+// ---- Quellen-Nutzung (Idee ec21da55) --------------------------------------
+let tracking = null;
+function renderTracking() {
+  if (!tracking) return;
+  const rows = $('eval-tracking-rows');
+  rows.replaceChildren();
+  const conv = tracking.counts.conversation;
+  const addRow = (label, period, total, per100) => {
+    const tr = document.createElement('tr');
+    [label, fmt(period, 0), fmt(total, 0), per100].forEach((text, i) => {
+      const td = document.createElement('td');
+      td.textContent = text;
+      if (i) td.className = 'eval-num';
+      tr.appendChild(td);
+    });
+    rows.appendChild(tr);
+  };
+  for (const [event, c] of Object.entries(tracking.counts)) {
+    if (event === 'conversation') continue;
+    addRow(t(`evaluation.tracking.event.${event}`), c.period, c.total, conv.period && !event.startsWith('list_') ? fmt((c.period / conv.period) * 100, 1) : '–');
+  }
+  addRow(t('evaluation.tracking.conversations'), conv.period, conv.total, '');
+  $('eval-tracking').hidden = false;
+}
+
+async function loadTracking() {
+  try {
+    const res = await fetch('/api/source-tracking', { headers: { 'X-Lang': getLang() } });
+    if (!res.ok) return; // 403 zeigt die Seite ohnehin über /api/evaluation
+    tracking = await res.json();
+    renderTracking();
+  } catch {
+    // Zählung ist Beiwerk: Fehler bleibt still, Abschnitt bleibt verborgen.
+  }
+}
+
 document.title = t('evaluation.pageTitle');
 document.addEventListener('i18n:changed', () => {
   document.title = t('evaluation.pageTitle');
   setStatus(statusKey);
   if (data) { renderFilters(); render(); }
+  renderTracking();
 });
 
-await load();
+await Promise.all([load(), loadTracking()]);

@@ -30,6 +30,7 @@ from app import (
     ratelimit,
     source_discovery,
     source_suggestions,
+    source_tracking,
     summarization,
     terms,
     transcription_hints,
@@ -5673,8 +5674,8 @@ def _embed_script_paths() -> set[str]:
             continue
         found.add(path)
         source = (static_dir / path.lstrip("/")).read_text(encoding="utf-8")
-        todo += re.findall(r"""from\s+['"](/[^'"?]+\.js)['"]""", source)
-        todo += re.findall(r"""import\(\s*['"](/[^'"?]+\.js)['"]\s*\)""", source)
+        todo += re.findall(r"""from\s+['"](/[^'"?]+\.js)(?:\?[^'"]*)?['"]""", source)
+        todo += re.findall(r"""import\(\s*['"](/[^'"?]+\.js)(?:\?[^'"]*)?['"]\s*\)""", source)
     return found
 
 
@@ -5705,7 +5706,7 @@ def test_embed_api_dependencies_exempt_from_early_access(anon_client, monkeypatc
     # /api/ask, /api/speech und /api/answer-feedback sind POST-only - ein GET
     # darauf erreicht bei tatsächlichem Durchlassen trotzdem das FastAPI-
     # Routing (404/405 statt der immer-200 Gate-Seite mit Formular).
-    for path in ("/api/ask", "/api/speech", "/api/answer-feedback"):
+    for path in ("/api/ask", "/api/speech", "/api/answer-feedback", "/api/track"):
         response = anon_client.get(path)
         assert 'id="early-access-form"' not in response.text, path
 
@@ -11321,3 +11322,152 @@ def test_user_admin_cannot_delete_antwort_pruefer_account(anon_client):
 
     assert anon_client.delete("/api/auth/users/rev@test.local").status_code == 403
     assert users.get_user("rev@test.local") is not None
+
+
+# Idee ec21da55: anonymes Quellen-Tracking (nur Gäste, nur Tageszähler).
+
+
+def _tracking_days():
+    return json.loads(source_tracking.FILE.read_text()) if source_tracking.FILE.exists() else {}
+
+
+def _tracking_total(event):
+    return sum(day.get(event, 0) for day in _tracking_days().values())
+
+
+def test_track_counts_guest_event_per_day(anon_client):
+    assert anon_client.post("/api/track", json={"event": "cite_open"}).status_code == 204
+    assert _tracking_total("cite_open") == 1
+    assert anon_client.post("/api/track", json={"event": "cite_open"}).status_code == 204
+    assert _tracking_total("cite_open") == 2
+    assert len(_tracking_days()) == 1
+
+
+@pytest.mark.parametrize("role", [None, users.QUELLEN_PFLEGER, users.USER_ADMIN, users.SYSTEM_ADMIN, users.ANTWORT_PRUEFER])
+def test_track_ignores_logged_in_users(anon_client, role):
+    login(anon_client, "angemeldet@test.local", role or users.QUELLEN_PFLEGER)
+    assert anon_client.post("/api/track", json={"event": "cite_open"}).status_code == 204
+    assert _tracking_days() == {}
+
+
+@pytest.mark.parametrize(
+    "body",
+    [{"event": "gibtsnicht"}, {"event": "conversation"}, {}, {"event": "cite_open", "source_id": "x"}],
+)
+def test_track_rejects_invalid_bodies(anon_client, body):
+    assert anon_client.post("/api/track", json=body).status_code == 422
+    assert _tracking_days() == {}
+
+
+def test_track_rate_limit_61st_call_per_minute(anon_client):
+    for _ in range(60):
+        assert anon_client.post("/api/track", json={"event": "list_summary"}).status_code == 204
+    assert anon_client.post("/api/track", json={"event": "list_summary"}).status_code == 429
+    assert _tracking_total("list_summary") == 60
+
+
+def test_track_logged_in_users_are_not_rate_limited(anon_client):
+    # Session zuerst prüfen: Angemeldete verbrauchen kein Limit der Gast-IP.
+    login(anon_client, "angemeldet@test.local", users.QUELLEN_PFLEGER)
+    for _ in range(61):
+        assert anon_client.post("/api/track", json={"event": "cite_open"}).status_code == 204
+
+
+def test_tracking_file_holds_only_dates_and_event_names(anon_client):
+    anon_client.post("/api/track", json={"event": "cite_author"})
+    data = _tracking_days()
+    assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", next(iter(data)))
+    assert {e for day in data.values() for e in day} <= set(source_tracking.COUNTER_EVENTS)
+    raw = source_tracking.FILE.read_text()
+    assert "testclient" not in raw and "@" not in raw and "source_id" not in raw
+
+
+def test_tracking_deletes_days_older_than_730_days(anon_client):
+    source_tracking.FILE.write_text(json.dumps({"2000-01-01": {"cite_open": 5}, "2999-01-01": {"cite_open": 1}}))
+    anon_client.post("/api/track", json={"event": "cite_open"})
+    days = _tracking_days()
+    assert "2000-01-01" not in days
+    assert "2999-01-01" in days
+
+
+def test_tracking_corrupt_file_restarts_at_zero_and_logs_warning(anon_client, caplog):
+    source_tracking.FILE.write_text("{kaputt")
+    assert anon_client.post("/api/track", json={"event": "cite_open"}).status_code == 204
+    assert not list(source_tracking.FILE.parent.glob("*.corrupt"))
+    assert _tracking_total("cite_open") == 1
+    assert any("source_tracking" in r.getMessage() for r in caplog.records)
+
+
+def _ask_first(client_, first=True):
+    return client_.post("/api/ask", json={"question": "Was ist der BetaCodex?", "is_first_message": first})
+
+
+def test_ask_counts_guest_conversation_only_on_first_message(anon_client):
+    _ask_first(anon_client)
+    assert _tracking_total("conversation") == 1
+    _ask_first(anon_client, first=False)
+    assert _tracking_total("conversation") == 1
+
+
+def test_ask_does_not_count_logged_in_conversation(anon_client):
+    login(anon_client, "angemeldet@test.local", users.QUELLEN_PFLEGER)
+    _ask_first(anon_client)
+    assert _tracking_total("conversation") == 0
+
+
+def test_ask_survives_tracking_failure(anon_client, monkeypatch):
+    def boom(event):
+        raise OSError("platte voll")
+
+    monkeypatch.setattr(source_tracking, "record", boom)
+    assert _ask_first(anon_client).status_code != 500
+
+
+def test_access_log_filter_drops_track_but_keeps_other_paths():
+    import logging
+
+    def rec(path):
+        return logging.LogRecord("uvicorn.access", logging.INFO, "", 0, '%s - "%s %s HTTP/%s" %d', ("1.2.3.4", "POST", path, "1.1", 204), None)
+
+    f = main_module._HideSearchQuery()
+    assert f.filter(rec("/api/track")) is False
+    assert f.filter(rec("/api/ask")) is True
+
+
+def test_track_endpoint_and_script_reachable_with_early_access(anon_client, monkeypatch):
+    monkeypatch.setenv("EARLY_ACCESS_PASSWORD", "geheim123")
+    assert anon_client.post("/api/track", json={"event": "cite_open"}).status_code == 204
+    response = anon_client.get("/source-tracking.js")
+    assert response.status_code == 200 and "early-access-form" not in response.text
+
+
+def test_source_tracking_summary_requires_system_admin(anon_client):
+    assert anon_client.get("/api/source-tracking").status_code == 403
+    login(anon_client, "pfleger@test.local", users.QUELLEN_PFLEGER)
+    assert anon_client.get("/api/source-tracking").status_code == 403
+
+
+def test_source_tracking_summary_for_system_admin_even_with_variants_off(admin_client, monkeypatch):
+    monkeypatch.delenv("ANSWER_VARIANTS_ENABLED", raising=False)
+    source_tracking.record("cite_open")
+    source_tracking.record("conversation")
+    source_tracking.record("conversation")
+    response = admin_client.get("/api/source-tracking")
+    assert response.status_code == 200
+    counts = response.json()["counts"]
+    assert counts["cite_open"] == {"period": 1, "total": 1}
+    assert counts["conversation"] == {"period": 2, "total": 2}
+    assert set(counts) == set(source_tracking.COUNTER_EVENTS)
+
+
+def test_privacy_pages_describe_anonymous_source_tracking():
+    static = Path(main_module.STATIC_DIR)
+    de = (static / "datenschutz.html").read_text(encoding="utf-8")
+    en = (static / "privacy.html").read_text(encoding="utf-8")
+    de, en = " ".join(de.split()), " ".join(en.split())  # Zeilenumbrüche im HTML ignorieren
+    for text, needles in (
+        (de, ("Nutzungsstatistik der Quellen", "keine IP-Adresse", "kein Cookie", "Zähl-Aufrufe", "normale Fragen-Anfrage", "gekürzter IP-Adresse", "730 Tagen", "Art. 6 Abs. 1 lit. f")),
+        (en, ("Source usage statistics", "no IP address", "no cookie", "counting requests", "normal question request", "shortened IP address", "730 days", "Art. 6(1)(f)")),
+    ):
+        for needle in needles:
+            assert needle in text, needle

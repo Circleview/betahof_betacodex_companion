@@ -1,6 +1,6 @@
 import pytest
 
-from app import extraction, image_review, llm, prompt_tuning, source_discovery, summarization, usage, vectorstore
+from app import extraction, image_review, llm, prompt_tuning, source_discovery, source_tracking, summarization, usage, vectorstore
 
 
 # 2026-09-26: Kostenmessung läuft an allen Claude-/TTS-/Transkriptions-
@@ -11,6 +11,12 @@ def _isolate_usage_log(tmp_path, monkeypatch):
     monkeypatch.setattr(usage, "USAGE_FILE", tmp_path / "usage_log.json")
     monkeypatch.setattr(usage, "FX_FILE", tmp_path / "fx_rate.json")
     monkeypatch.setattr(usage, "_fetch_ecb_rate", lambda: (0.9, "2026-01-01"))
+
+
+# Idee ec21da55: Quellen-Zähler nie in die echte data/ schreiben.
+@pytest.fixture(autouse=True)
+def _isolate_source_tracking(tmp_path, monkeypatch):
+    monkeypatch.setattr(source_tracking, "FILE", tmp_path / "source_tracking.json")
 
 
 @pytest.fixture(scope="session", autouse=True)

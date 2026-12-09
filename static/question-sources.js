@@ -1,3 +1,4 @@
+import { areaOf } from '/source-tracking.js?v=ec21da55';
 import { t, getLang } from '/i18n.js';
 import { renderMarkdown } from '/markdown.js';
 import { hasRole } from '/auth.js';
@@ -170,8 +171,10 @@ async function fetchSource(sourceId) {
 // neuen Tab - neue Tabs auf die eigene Domain fängt eine installierte App
 // (manifest.json) ab und öffnet sie im App-Fenster. Geschützte Volltexte
 // liefert der Server ohne Pfleger-Rolle leer (GET /api/sources/{id}).
-async function openSourceViewDialog(sourceId) {
+async function openSourceViewDialog(sourceId, trackArea) {
   const { dialog, status } = openSourceDialog(t('common.viewSource'));
+  // Idee ec21da55: Original-Link im Lese-Dialog zählt zum Bereich, aus dem er geöffnet wurde.
+  dialog.dataset.trackArea = trackArea;
   try {
     const s = await fetchSource(sourceId);
     status.remove();
@@ -386,7 +389,7 @@ function appendViewSourceLink(container, sourceId) {
   a.addEventListener('click', (e) => {
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
-    openSourceViewDialog(sourceId);
+    openSourceViewDialog(sourceId, areaOf(a));
   });
   container.appendChild(a);
   attachConversationHandoff(a);

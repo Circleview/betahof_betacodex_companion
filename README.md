@@ -422,6 +422,15 @@ Andere MCP-Clients brauchen die Adresse `https://companion.betahof.com/mcp`
   Nützlichkeit (Bewertung 1–5) zählt bei der ausgespielten Variante (A, B oder C). API:
   `GET /api/evaluation` (403 ohne Rolle), Aggregation in `app/evaluation.py`.
   Das Mehr-Menü der Navigation greift, sobald die Leiste nicht in eine Zeile passt.
+- Quellen-Tracking (Idee ec21da55): zählt anonym, welche Quellen-Aktionen
+  Gäste im Chat und Embed nutzen (Quellenangabe, Kurzbeschreibung, Original,
+  Autor:in, je Chat/Verwendete Quellen/Quellenliste) und wie viele neue
+  Gast-Konversationen beginnen. Nur Tageszähler je Klickart in
+  `data/source_tracking.json` (730 Tage), keine IP, Quelle oder Konto;
+  Angemeldete zählen nie; `POST /api/track` (60/Min je IP, nicht im
+  Access-Log). Auswertung als Tabelle auf `evaluation.html` über
+  `GET /api/source-tracking` (nur System-Admin, unabhängig vom
+  Varianten-Schalter). Code: `app/source_tracking.py`, `static/source-tracking.js`.
 - Antwort-Varianten im Hintergrund (Idee bcf23cb8, gleicher Schalter
   `ANSWER_VARIANTS_ENABLED`): Zu jeder geloggten Frage (erste und Folgefragen)
   erzeugt ein Hintergrundlauf nach der gespeicherten Chat-Antwort auch die nicht ausgespielten
@@ -811,6 +820,7 @@ Commit-/Tag-Nachrichten in Git.
 
 | Version | Wesentliche Änderungen |
 |---|---|
+| v0.115.0 | **Anonyme Quellen-Statistik** (Idee ec21da55): Der Chat zählt anonym, wie oft Gäste (Chat und Embed) Quellen nutzen – Zitat [n] aufklappen, darin Autor:in oder Originalquelle öffnen; in „Verwendete Quellen“ Kurzbeschreibung, Original oder Autor:in; in der Quellenliste Kurzbeschreibung, Original oder Autorenfilter. Gespeichert werden nur Tageszähler je Klickart in `data/source_tracking.json` (keine IP, Frage, Quelle oder Konto, kein Cookie; 730 Tage), dazu als Bezugsgröße neue Gast-Konversationen. Angemeldete zählen nie. Neuer Endpunkt `POST /api/track` (Whitelist, 60/min je IP, nicht im Access-Log), Auswertung für System-Admins auf `/evaluation.html` (`GET /api/source-tracking`, Spalte „je 100 Konversationen“). Datenschutzerklärung DE/EN ergänzt. **Warum:** sehen, ob die Quellenangaben überhaupt genutzt werden. 2962 pytest, 73 Node-Tests. |
 | v0.114.2 | **Versionstext sichtbar, C ohne Systemanweisung** (Idee 9f755652): In der Versionsliste klappt „Text von vN anzeigen“ den gespeicherten Wortlaut jeder Version auf (bleibt beim Neuzeichnen offen). Variante C schickt keine Systemanweisung mehr (reine Standardantwort mit Websuche und Sprachhinweis; im Chat nur der Themen-Check); `app/prompts/variante_c*.md` bleibt liegen, der Link „Skill C“ entfällt. |
 | v0.114.1 | **Feintuning nachgeschärft** (Idee 9f755652): Feedback-Feld wächst beim Tippen mit, Cmd/Strg+Enter speichert (Tooltip am Knopf). Variante B zeigt auf /varianten Web-Quellen wie im Chat als aufklappbare `[n]`. Gegenprobe zeigt alte und neue Antwort nebeneinander, mit Markdown, ohne wiederholtes Feedback. Frühere Version als neue Version wiederherstellbar. Eingearbeitetes Feedback zugeklappt; „Überarbeitung vorschlagen“ gesperrt, solange ein Vorschlag offen ist. **C wird nicht mehr feinjustiert** (unverfälschtes Modell): kein Feedback-Feld, Routen antworten 422, C liest immer die Repo-Dateien (gespeicherte C-Versionen wirken nicht mehr). 2931 pytest, 62 Node-Tests. |
 | v0.114.0 | **Varianten-Feintuning per Feedback** (Idee 9f755652): Auf /varianten Feedback je Antwort A/B/C; „Überarbeitung vorschlagen“ lässt Opus die Anweisung überarbeiten (Diff alt/neu, Umsetzung je Feedback, Schutzregeln geprüft); Übernehmen erzeugt eine neue Version (zuerst nur /varianten), „Im Chat live schalten“ und „Zurück auf vN“ mit Änderungslog-Eintrag; Gegenprobe stellt die Fragen neu. Fragen-Log zeigt die Prompt-Version je Variante, Auswertung filtert danach. B heißt „Offen mit Inhaltsgrenzen“. Feedback nach zwei Jahren gelöscht; Datenschutzerklärung DE/EN angepasst. |

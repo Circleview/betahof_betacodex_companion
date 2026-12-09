@@ -304,6 +304,10 @@ class _HideSearchQuery(logging.Filter):
 
     def filter(self, record: logging.LogRecord) -> bool:
         args = record.args
+        # Idee ec21da55: Klick-Zähler nie ins Access-Log (kein Zeitstempel + IP je Klick).
+        if isinstance(args, tuple) and len(args) > 2 and isinstance(args[2], str) \
+                and args[2].split("?", 1)[0] == "/api/track":
+            return False
         if isinstance(args, tuple) and len(args) > 2 and isinstance(args[2], str) \
                 and args[2].startswith("/api/sources/search"):
             record.args = (*args[:2], args[2].split("?", 1)[0], *args[3:])
@@ -410,6 +414,7 @@ _EARLY_ACCESS_EXEMPT_PATHS = {
     "/answer-feedback.js",
     "/answer-rating.js",
     "/question-sources.js",
+    "/source-tracking.js",
     "/source-edit.js",
     "/source-images-panel.js",
     "/api/ask",
@@ -419,6 +424,7 @@ _EARLY_ACCESS_EXEMPT_PATHS = {
     "/api/speech",
     "/api/answer-feedback",
     "/api/answer-rating",
+    "/api/track",
     # Fix (2026-08-02): ohne diese Ausnahme griff die Sperre auch hier - der
     # Magic-Link-Token in der URL wurde nie geprüft, stattdessen bekam jede
     # Person ohne Early-Access-Cookie (also praktisch jeder erste Klick auf

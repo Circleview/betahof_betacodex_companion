@@ -1,6 +1,7 @@
 // Autor:innen der Quellenseite: Liste, Profil-Ansicht und -Bearbeitung.
 // Aus import.js herausgezogen (Idee 313ad93d).
 import { t, getLang } from '/i18n.js';
+import { track } from '/source-tracking.js?v=ec21da55';
 import {
   EXTERNAL_LINK_ICON,
   jsonHeaders,
@@ -348,7 +349,10 @@ function buildAuthorListItem(a) {
   authorBtn.type = 'button';
   authorBtn.className = 'link-button';
   authorBtn.textContent = a.name;
-  authorBtn.addEventListener('click', () => filterByAuthor(a.name));
+  authorBtn.addEventListener('click', () => {
+    track('list_author_filter');
+    filterByAuthor(a.name);
+  });
   li.appendChild(authorBtn);
   const countKey = a.source_count === 1 ? 'common.sourceCountOne' : 'common.sourceCountMany';
   li.append(` (${t(countKey, { count: a.source_count })})`);

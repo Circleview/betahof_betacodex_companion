@@ -4453,7 +4453,7 @@ def test_view_source_link_opens_reader_dialog_instead_of_new_tab():
     landete bei installierter App im App-Fenster."""
     js_source = _question_js_source()
     link_match = re.search(r"function appendViewSourceLink.*?\n\}", js_source, re.S)
-    assert link_match and "openSourceViewDialog(sourceId)" in link_match.group(0)
+    assert link_match and "openSourceViewDialog(sourceId, " in link_match.group(0)
     assert "e.preventDefault()" in link_match.group(0)
     reader_match = re.search(r"function buildSourceReader.*?\n\}", js_source, re.S)
     assert reader_match, "buildSourceReader wurde nicht gefunden."
@@ -6528,3 +6528,50 @@ def test_question_log_appends_prompt_versions_per_variant():
     assert _run_question_log_version({"prompts": {"a": None, "c": 3}})[0]["text"] == "A Repo · C v3"
     assert _run_question_log_version({"version": "v1", "prompts": {"a": 2}})[0]["text"] == "v1 · A v2"
     assert _run_question_log_version({"prompts": {}}) == []
+
+
+# Idee ec21da55: Quellen-Tracking - Zählpunkte an den richtigen Stellen.
+def _function_body(source: str, name: str) -> str:
+    start = re.search(rf"(?:async\s+)?function\s+{name}\s*\(", source).start()
+    nxt = re.search(r"\n(?:export\s+)?(?:async\s+)?function\s", source[start + 1:])
+    return source[start : start + 1 + nxt.start()] if nxt else source[start:]
+
+
+def test_tracking_list_author_filter_counted_in_buttons_not_in_filter_by_author():
+    list_js = (STATIC_DIR / "import-list.js").read_text()
+    authors_js = (STATIC_DIR / "import-authors.js").read_text()
+    assert "list_author_filter" in list_js and "list_author_filter" in authors_js
+    # Deep-Link ?author= läuft über filterByAuthor und darf nicht zählen.
+    assert "track(" not in _function_body(list_js, "filterByAuthor")
+
+
+def test_tracking_list_summary_only_when_expanding():
+    list_js = (STATIC_DIR / "import-list.js").read_text()
+    m = re.search(r"expandedSourceIds\.add\(s\.id\);(.*?)\}", list_js, flags=re.S)
+    assert m and "list_summary" in m.group(1)
+    assert list_js.count("list_summary") == 1
+
+
+def test_tracking_no_toggle_listener_and_none_in_make_citations_clickable():
+    assert "'toggle'" not in (STATIC_DIR / "source-tracking.js").read_text()
+    assert "track" not in _function_body((STATIC_DIR / "question-sources.js").read_text(), "makeCitationsClickable")
+
+
+def test_tracking_installed_in_chat_and_import_page_with_version_query():
+    for name in ("question.js", "import.js"):
+        text = (STATIC_DIR / name).read_text()
+        assert "from '/source-tracking.js?v=ec21da55'" in text
+        assert "installSourceTracking();" in text
+
+
+def test_tracking_reader_dialog_carries_area():
+    text = (STATIC_DIR / "question-sources.js").read_text()
+    assert "dataset.trackArea" in text
+    # Auge in der Sidebar (#sidebar-sources-list) gehört zu "used", nicht zu "cite".
+    assert "openSourceViewDialog(sourceId, areaOf(a))" in text
+    assert "#sidebar-sources-list" in (STATIC_DIR / "source-tracking.js").read_text()
+
+
+def test_tracking_default_defer_is_not_called_as_method():
+    # setTimeout als Objekt-Methode (env.defer(...)) wirft im Browser "Illegal invocation".
+    assert "defer: (fn) => setTimeout(fn, 0)" in (STATIC_DIR / "source-tracking.js").read_text()
