@@ -365,3 +365,27 @@ def test_changelog_labels_the_prompt_actions():
     js = (Path(__file__).resolve().parent.parent / "static/changelog.js").read_text(encoding="utf-8")
     for action in ("prompt_adopt", "prompt_current", "prompt_live"):
         assert action in js
+
+
+def test_measurement_script_flags_missing_feedback_and_rule_violations(monkeypatch):
+    import importlib.util
+    from pathlib import Path
+
+    spec = importlib.util.spec_from_file_location(
+        "feintuning_messung", Path(__file__).resolve().parent.parent / "tools" / "feintuning_messung.py")
+    tool = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tool)
+    seen = []
+
+    def fake_call(port, path, body=None):
+        if path.endswith("/feedback"):
+            seen.append(f"id{len(seen)}")
+            return 200, {"id": seen[-1]}
+        return 200, {"prompt": "Gut. ---QUOTES--- schlecht", "umsetzung": [{"feedback_id": "id0", "satz": "x"}],
+                     "cost_usd": 0.1, "seconds": 1}
+
+    monkeypatch.setattr(tool, "call", fake_call)
+    body, problems = tool.check("a", 1)
+    assert body and any("---QUOTES---" in p for p in problems)
+    assert [p for p in problems if "fehlt in umsetzung" in p] == [
+        "Feedback id1 fehlt in umsetzung", "Feedback id2 fehlt in umsetzung"]
