@@ -675,5 +675,5 @@ def prompt_suggest(k: Variant, request: Request):
     ids = [f["id"] for f in feedback]
     umsetzung = [{"feedback_id": u["feedback_id"], "satz": u["satz"][:500]} for u in inp.get("umsetzung") or []
                  if isinstance(u, dict) and u.get("feedback_id") in ids and isinstance(u.get("satz"), str)]
-    return {**{x: inp[x] for x in keys}, "umsetzung": umsetzung, "feedback_ids": ids, "base_v": st.get("current") or 0,
+    return {**{x: inp[x] for x in keys}, "umsetzung": umsetzung, "feedback_ids": ids, "base_v": st.get("current") or 0, "base": base,
             "seconds": round(_now() - started, 1), **_with_cost(usage_dict)}

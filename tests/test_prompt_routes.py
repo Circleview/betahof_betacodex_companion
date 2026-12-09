@@ -203,6 +203,7 @@ def test_vorschlag_returns_text_and_umsetzung_and_books_cost(env):
     body = res.json()
     assert body["prompt"] == OK_VOICE and body["feedback_ids"] == [fid] and body["base_v"] == 0
     assert body["umsetzung"] == [{"feedback_id": fid, "satz": "Kürzer gemacht."}]
+    assert body["base"] == llm.load_stimme()  # Grundlage des Diffs: ohne gespeicherte Version der Repo-Text
     assert body["cost_eur"] > 0
     call = env.claude.calls[0]
     assert call["model"] == routes_varianten.MODEL_C and call["max_tokens"] == 16000
@@ -223,7 +224,7 @@ def test_vorschlag_uses_current_text_as_base_and_reports_base_v(env):
     _fb(env, "a")
     env.claude.next_stream = FakeStream(_tool_msg({"prompt": OK_VOICE, "umsetzung": []}))
     body = _vorschlag(env).json()
-    assert body["base_v"] == 2
+    assert body["base_v"] == 2 and body["base"] == "Stimme zwei."
     assert "Stimme zwei." in json.dumps(env.claude.calls[0]["messages"], ensure_ascii=False)
 
 
@@ -309,3 +310,36 @@ def test_budget_ignores_admin_runs_with_email_but_counts_rollout_entries(env):
     assert varianten_rollout._budget_ok(now) is True
     jsonstore.save(usage.USAGE_FILE, [{"ts": ts, "channel": "varianten_b", "cost_eur": 10.0, "cost_usd": 10.0, "email": None}])
     assert varianten_rollout._budget_ok(now) is False
+
+
+# --- Seite: Datei, i18n, Fremdtext nur als Text ---
+
+_VR = routes_varianten.VARIANTEN_DIR
+
+
+def test_feintuning_script_is_served_and_page_busts_cache(env):
+    res = env.client.get("/varianten/varianten-feintuning.js")
+    assert res.status_code == 200 and "javascript" in res.headers["content-type"]
+    assert "?v=9f755652" in (_VR / "varianten.html").read_text(encoding="utf-8")
+
+
+def test_all_i18n_keys_of_feintuning_exist_in_both_languages_and_names_are_set():
+    import re
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent
+    de = json.loads((root / "static/i18n/de.json").read_text(encoding="utf-8"))
+    en = json.loads((root / "static/i18n/en.json").read_text(encoding="utf-8"))
+    js = (_VR / "varianten-feintuning.js").read_text(encoding="utf-8")
+    used = set(re.findall(r"""['"](varianten\.fb\w+)['"]""", js))
+    assert len(used) > 30
+    for key in used | {"changelog.actionPromptAdopt", "changelog.actionPromptCurrent", "changelog.actionPromptLive",
+                       "changelog.entityPromptTooltip"}:
+        assert key in de and key in en, key
+    assert de["varianten.nameB"] == "Offen mit Inhaltsgrenzen" and en["varianten.nameB"] == "Open within content limits"
+
+
+def test_feintuning_script_never_writes_markup_or_uses_popups():
+    js = (_VR / "varianten-feintuning.js").read_text(encoding="utf-8")
+    for forbidden in ("innerHTML", "insertAdjacentHTML", "confirm(", "alert(", "document.write"):
+        assert forbidden not in js, forbidden

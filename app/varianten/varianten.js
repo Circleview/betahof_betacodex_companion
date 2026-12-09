@@ -5,7 +5,8 @@ import { initAuth } from '/auth.js';
 import { renderMarkdown } from '/markdown.js';
 import { createAutosize } from '/autosize-input.js';
 import { makeCitationsClickable } from '/question-sources.js';
-import { answerHtml, createRunGuard, formatCost, formatTotalCost, isSubmitShortcut, safeHref, safeImageSrc, splitAtImageMarker } from '/varianten/varianten-render.js';
+import { panelFor } from '/varianten/varianten-feintuning.js?v=9f755652';
+import { answerHtml, createRunGuard, formatCost, formatTotalCost, isSubmitShortcut, safeHref, safeImageSrc, splitAtImageMarker } from '/varianten/varianten-render.js?v=9f755652';
 
 await initI18n();
 await initAuth();
@@ -203,6 +204,9 @@ function columnNode(variant) {
     });
     article.append(links);
   }
+  // Idee 9f755652: Feedback-Feld je Karte; Frage und Antwort gibt es erst, wenn die Antwort da ist.
+  const answered = col.data && col.data.answer && !col.data.error;
+  article.append(panelFor(variant, answered ? { question: state.question, answer: col.data.answer } : null));
   const props = el('div', 'vr-props');
   props.hidden = !state.showProps;
   props.append(el('span', 'vr-sources-title', t('varianten.propsTitle')));

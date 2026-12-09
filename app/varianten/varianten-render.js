@@ -85,3 +85,32 @@ export function createRunGuard() {
 export function isSubmitShortcut(e) {
   return e.key === 'Enter' && Boolean(e.shiftKey || e.metaKey || e.ctrlKey) && !e.isComposing;
 }
+
+// Idee 9f755652: Zeilen-Diff (längste gemeinsame Teilfolge) für den Vorschlag der Anweisung.
+// Liefert [{type: 'same' | 'del' | 'add', text}]; alt = same + del, neu = same + add. Nur Rohtext.
+// Texte sind höchstens 20000 Zeichen: das Tabellenfeld bleibt klein.
+export function lineDiff(oldText, newText) {
+  const a = oldText === '' ? [] : String(oldText).split('\n');
+  const b = newText === '' ? [] : String(newText).split('\n');
+  const w = b.length + 1;
+  const lcs = new Uint32Array((a.length + 1) * w);
+  for (let i = a.length - 1; i >= 0; i--) {
+    for (let j = b.length - 1; j >= 0; j--) {
+      lcs[i * w + j] = a[i] === b[j] ? lcs[(i + 1) * w + j + 1] + 1 : Math.max(lcs[(i + 1) * w + j], lcs[i * w + j + 1]);
+    }
+  }
+  const ops = [];
+  let i = 0;
+  let j = 0;
+  while (i < a.length || j < b.length) {
+    if (i < a.length && j < b.length && a[i] === b[j]) {
+      ops.push({ type: 'same', text: a[i++] });
+      j++;
+    } else if (i < a.length && (j === b.length || lcs[(i + 1) * w + j] >= lcs[i * w + j + 1])) {
+      ops.push({ type: 'del', text: a[i++] });
+    } else {
+      ops.push({ type: 'add', text: b[j++] });
+    }
+  }
+  return ops;
+}
