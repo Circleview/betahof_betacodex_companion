@@ -654,3 +654,62 @@ def test_budget_counts_the_channel_varianten_a(env, monkeypatch):
     monkeypatch.setenv("VARIANTEN_EUR_TAG", "0.5")
     _usage_entries(("2026-03-15T01:00:00+00:00", "varianten_a", 0.5))
     assert rollout._budget_ok(NOW) is False
+
+
+# --- Eigener Verlauf je Variante (Nutzerwunsch 2026-12-09: drei vollständige Konversationen) ---
+
+CID = "11111111-2222-4333-8444-555555555555"
+
+
+def turn(text, variants=None, status="ok", first=True):
+    entry_id = question_log.log_question(text, conversation_id=CID, first=first, variant="A")
+    question_log.set_answer(entry_id, (variants or {}).get("a", "A zu " + text), served="a",
+                            meta={"a": {"status": "ok"}})
+    if variants:
+        rest = {k: v for k, v in variants.items() if k != "a"}
+        question_log.set_variants(entry_id, rest, meta={k: {"status": status} for k in rest})
+    return entry_id
+
+
+def test_each_variant_continues_its_own_conversation_from_the_log(env):
+    turn("Erste Frage?", {"a": "A1", "b": "B1", "c": "C1"})
+    follow = turn("Folgefrage?", first=False)
+    run(follow, history=[{"question": "Erste Frage?", "answer": "A1"}], question="Folgefrage?")
+    hist = {call[0]: call[4] for call in env.calls}
+    assert hist["b"] == [{"question": "Erste Frage?", "answer": "B1"}]
+    assert hist["c"] == [{"question": "Erste Frage?", "answer": "C1"}]
+
+
+def test_variant_without_its_earlier_answer_gets_no_history_status_and_no_call(env):
+    first = turn("Erste Frage?", {"a": "A1", "b": "B1"})
+    question_log.set_variants(first, {}, meta={"c": {"status": "error"}})
+    follow = turn("Folgefrage?", first=False)
+    e = run(follow, question="Folgefrage?")
+    assert [c[0] for c in env.calls] == ["b"]
+    assert e["variant_meta"]["c"]["status"] == "no_history" and "c" not in e.get("variants", {})
+
+
+def test_turns_of_one_conversation_run_in_order_with_the_earlier_result(env):
+    env.gate = threading.Event()
+    first = turn("Erste Frage?")
+    follow = turn("Folgefrage?", first=False)
+    rollout.start(first, "Erste Frage?", [], "de", "bc")
+    assert wait_for(lambda: any(c[0] == "b" for c in env.calls))
+    rollout.start(follow, "Folgefrage?", [], "de", "bc")
+    time.sleep(0.3)
+    assert [c[1] for c in env.calls] == ["Erste Frage?"]  # zweiter Worker wartet auf die erste Runde
+    env.gate.set()
+    idle()
+    b_follow = [c for c in env.calls if c[0] == "b" and c[1] == "Folgefrage?"]
+    assert b_follow and b_follow[0][4] == [{"question": "Erste Frage?", "answer": "Text B"}]
+
+
+def test_entry_without_conversation_keeps_the_passed_history(env):
+    run(new_entry())
+    assert env.calls[0][4] == HIST
+
+
+def test_variant_history_uses_the_same_limits_as_a():
+    many = [{"question": f"F{i}", "answer": f"A{i}"} for i in range(12)]
+    messages = routes_varianten._history_messages(many)
+    assert len(messages) == 24 and messages[0]["content"] == "F0"  # nicht mehr nur 3 Runden
