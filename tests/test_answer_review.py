@@ -20,6 +20,8 @@ def _isolate(tmp_path, monkeypatch):
     monkeypatch.setattr(users, "USERS_FILE", tmp_path / "users.json")
     monkeypatch.setenv("ANSWER_VARIANTS_ENABLED", "true")
     monkeypatch.setattr(ratelimit, "_request_log", {})
+    # Ruhezeit aus: die meisten Tests rechnen mit festem T0 vor dem echten Zeitstempel der Einträge.
+    monkeypatch.setattr(question_log, "REVIEW_QUIET", timedelta.min)
 
 
 def seed(text="Frage", variants=("Antwort AAA", "Antwort BBB", "Antwort CCC"), event_types=None, first=True):
@@ -128,9 +130,9 @@ def test_next_hides_variant_identity():
     dumped = json.dumps(result)
     assert "order" not in dumped and "variant" not in dumped
     assert not {"a", "b", "c"} & set(result) and "a@x" not in dumped
-    assert sorted(a["slot"] for a in result["answers"]) == [1, 2, 3]
-    assert {a["text"] for a in result["answers"]} == {"Antwort AAA", "Antwort BBB", "Antwort CCC"}
-    assert all(set(a) == {"slot", "text"} for a in result["answers"])
+    assert sorted(a["slot"] for a in result["turns"][0]["answers"]) == [1, 2, 3]
+    assert {a["text"] for a in result["turns"][0]["answers"]} == {"Antwort AAA", "Antwort BBB", "Antwort CCC"}
+    assert all(set(a) == {"slot", "text"} for a in result["turns"][0]["answers"])
 
 
 def test_order_is_shuffled_across_entries():
@@ -152,7 +154,7 @@ def test_own_incomplete_review_comes_back_first():
     question_log.save_review(first, "a@x", {2: 1}, set(), now=T0)
     again = nxt("a@x")
     assert again["entry_id"] == first and again["ranks"] == {"2": 1} and again["bad"] == []
-    assert [a["text"] for a in again["answers"]] == [a["text"] for a in one["answers"]]
+    assert [a["text"] for a in again["turns"][0]["answers"]] == [a["text"] for a in one["turns"][0]["answers"]]
 
 
 def test_entries_without_reviews_first_then_oldest_first():
@@ -233,7 +235,7 @@ def test_partial_ranks_ok_and_overwrite_and_mapping_via_order():
     assert question_log.save_review(entry_id, "a@x", {2: 1}, set(), now=T0) == "ok"
     assert question_log.save_review(entry_id, "a@x", {3: 1, 1: 2}, {2}, now=T0) == "ok"
     review = raw(entry_id)["reviews"]["a@x"]
-    texts = {a["slot"]: a["text"] for a in shown["answers"]}
+    texts = {a["slot"]: a["text"] for a in shown["turns"][0]["answers"]}
     order = review["order"]
     by_letter = {"a": "Antwort AAA", "b": "Antwort BBB", "c": "Antwort CCC"}
     assert by_letter[order[0]] == texts[1] and by_letter[order[2]] == texts[3]
@@ -478,7 +480,7 @@ def test_reviewer_next_has_exactly_the_blind_fields(http):
     reviewer(http)
     seed()
     body = http.post("/api/answer-review/next").json()
-    assert set(body) == {"entry_id", "text", "title", "answers", "ranks", "bad"}
+    assert set(body) == {"entry_id", "text", "title", "turns", "ranks", "bad"}
     dumped = json.dumps(body)
     assert "@" not in dumped and "conversation_id" not in dumped
 
@@ -564,3 +566,45 @@ def test_clean_title_keeps_first_line_without_markdown():
     assert clean_title("Umstellung auf Beta im Konzern\n\n**Wo anfangen:** 1. **P") == "Umstellung auf Beta im Konzern"
     assert clean_title('**„Beta im Konzern“**') == "Beta im Konzern"
     assert clean_title("  \n") is None
+
+
+# --- Ganze Konversationen (drei vollständige Gespräche vergleichen) ---
+
+
+def seed_conversation(cid="k1", rounds=2, ok=True):
+    ids = []
+    for i in range(rounds):
+        entry_id = question_log.log_question(f"Frage {i + 1}", conversation_id=cid, first=i == 0)
+        question_log.set_variants(
+            entry_id, {k: f"Runde {i + 1} {k.upper() * 3}" for k in "abc"},
+            meta={k: {"status": "ok" if ok or i == 0 else "no_history"} for k in "abc"},
+        )
+        ids.append(entry_id)
+    return ids
+
+
+def test_conversation_is_one_review_with_all_turns_in_the_same_slot_order():
+    first, follow = seed_conversation()
+    view = nxt("a@x")
+    assert view["entry_id"] == first and view["text"] == "Frage 1"
+    assert [t["question"] for t in view["turns"]] == ["Frage 1", "Frage 2"]
+    for slot in range(3):
+        letter = view["turns"][0]["answers"][slot]["text"][-3:]
+        assert view["turns"][1]["answers"][slot]["text"] == f"Runde 2 {letter}"
+    order = raw(first)["reviews"]["a@x"]["order"]
+    assert view["turns"][0]["answers"][0]["text"].endswith(order[0].upper() * 3)
+    assert "reviews" not in raw(follow)
+    assert nxt("b@x")["entry_id"] == first  # Folgefrage ist nie eine eigene Bewertung
+
+
+def test_conversation_with_a_failed_turn_is_not_reviewable():
+    seed_conversation(ok=False)
+    assert nxt("a@x") is None
+
+
+def test_conversation_waits_30_minutes_after_the_last_question(monkeypatch):
+    monkeypatch.setattr(question_log, "REVIEW_QUIET", timedelta(minutes=30))
+    seed_conversation()
+    last = datetime.fromisoformat(question_log.list_entries()[0]["timestamp"])
+    assert nxt("a@x", now=last + timedelta(minutes=29)) is None
+    assert nxt("a@x", now=last + timedelta(minutes=30))["entry_id"]

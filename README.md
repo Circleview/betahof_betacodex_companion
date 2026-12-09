@@ -391,8 +391,12 @@ Andere MCP-Clients brauchen die Adresse `https://companion.betahof.com/mcp`
   (B ohne Zitate: bester lokaler Satz; im Hintergrund-Rollout keine Highlights).
 - Antwortbewertung (`answer-review.html`, nur Antwort-Qualitätsprüfer:innen und System-Admins, Schalter
   `ANSWER_VARIANTS_ENABLED`, Standard aus): Admins bewerten Antworten aus dem
-  Fragen-Log blind (ohne Variantenname) per Rang und Mülleimer. Jede Antwort
-  bekommt höchstens 2 Bewertungen; Zurückstellen sperrt sie 3 Tage für die
+  Fragen-Log blind (ohne Variantenname) per Rang und Mülleimer, und zwar ganze
+  Konversationen: jede Variante führt ihr eigenes Gespräch, die Prüfer:innen sehen
+  alle Runden je Variante nebeneinander. Bewertbar erst, wenn jede Runde A, B und C
+  mit Status ok hat und seit 30 Minuten keine Frage mehr kam; die Bewertung steht
+  am ersten Eintrag. Die Auswertung zählt je Konversation einen Punkt (Nutzernote =
+  Ø aller Runden). Jede Konversation bekommt höchstens 2 Bewertungen; Zurückstellen sperrt sie 3 Tage für die
   eigene Person, höchstens 2-mal; eine Reservierung hält 7 Tage. API:
   `/api/answer-review/*`. Hinweis: Admins sehen im Fragen-Log die ausgespielte
   Antwort, daher ist die Blindheit nicht vollständig. Das Mehr-Menü der

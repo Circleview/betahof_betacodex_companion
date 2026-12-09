@@ -151,7 +151,7 @@ def test_a_written_after_b_and_c_still_gives_a_b_c(env):
     question_log.set_answer(entry_id, "Antwort A", served="a", meta={"a": {"status": "ok"}})
     e = entry(entry_id)
     assert e["variants"] == {"b": "Text B", "c": "Text C", "a": "Antwort A"}
-    assert question_log._reviewable(e) is True
+    assert question_log._variants_ok(e) is True
 
 
 # --- F2: Text nur bei Status ok ---

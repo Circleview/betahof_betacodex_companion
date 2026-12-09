@@ -7091,3 +7091,34 @@ details a {
   margin-right: 0.4rem;
   background: var(--eval-color);
 }
+
+/* Ganze Konversation je Variante: Runden untereinander, ab Runde 2 die volle Folgefrage. */
+.review-card-body:has(.review-turn) {
+  height: min(70vh, 640px);
+  padding-top: 0;
+}
+
+.review-turn {
+  margin: 0; /* globales section { margin-bottom: 3rem } nicht übernehmen */
+  padding: 1rem 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.review-turn:last-child {
+  border-bottom: none;
+}
+
+.review-turn-label {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.review-turn-question {
+  margin: 0.4rem 0 0.6rem;
+  font-weight: 600;
+  line-height: 1.5;
+}

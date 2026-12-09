@@ -14,8 +14,10 @@
 Antwortbewertung (Idee 6c29251b), nur bei ANSWER_VARIANTS_ENABLED befüllt:
 - "variants": {"a": str, "b": str, "c": str} - drei Antwortvarianten zur
   selben Frage; "answer" bleibt die tatsächlich ausgespielte Antwort.
-  Bewertbar nur, wenn alle drei nicht leer sind, event_types
-  "first_question" enthält und nicht "no_answer". Beim Schreiben wie "answer"
+  Bewertet wird die ganze Konversation am Eintrag mit "first_question":
+  jede Runde (Erst- und Folgefragen derselben conversation_id) braucht
+  alle drei Varianten mit Status ok, und seit 30 Minuten (REVIEW_QUIET)
+  kam keine neue Frage. "reviews" steht nur am ersten Eintrag. Beim Schreiben wie "answer"
   gekürzt (20000 Zeichen) und von Bildmarkern befreit (set_variants);
   next_for_review kürzt nicht neu.
 - "reviews": {prüfer_email_normalisiert: {...}} - Bewertungen blinder
@@ -347,6 +349,7 @@ RESERVATION_DAYS = 7
 SKIP_PAUSE_DAYS = 3
 MAX_SKIPS = 2
 _SLOTS = (1, 2, 3)
+REVIEW_QUIET = timedelta(minutes=30)  # Konversation gilt als fertig, wenn so lange keine Frage mehr kam
 
 
 def set_variants(entry_id: str, variants: dict[str, str], meta: dict[str, dict] | None = None) -> bool:
@@ -385,17 +388,40 @@ def _now(now: datetime | None) -> datetime:
     return now or datetime.now(timezone.utc)
 
 
-def _reviewable(entry: dict) -> bool:
+def _variants_ok(entry: dict) -> bool:
     variants = entry.get("variants")
-    types = entry.get("event_types", [])
     meta = entry.get("variant_meta")
     # Idee 6293338a: Absagen von A zählen mit; ein Teiltext (Meta nicht "ok") nie. Alteinträge ohne Meta bleiben.
     meta_ok = not meta or all((meta.get(k) or {}).get("status") == "ok" for k in "abc")
     return (
         isinstance(variants, dict)
         and all(isinstance(variants.get(k), str) and variants[k].strip() for k in "abc")
-        and "first_question" in types
         and meta_ok
+    )
+
+
+def _turns(entries: list[dict]) -> dict[str, list[dict]]:
+    """Runden je Konversation (Erst- und Folgefragen nach Zeit), Schlüssel = ID des ersten Eintrags.
+    Einträge ohne conversation_id sind eine Konversation mit einer Runde."""
+    groups: dict[str, list[dict]] = {}
+    for e in entries:
+        if {"first_question", "follow_up"} & set(e.get("event_types", [])):
+            groups.setdefault(e.get("conversation_id") or e["id"], []).append(e)
+    out = {}
+    for group in groups.values():
+        group.sort(key=lambda e: e.get("timestamp", ""))
+        out[group[0]["id"]] = group
+    return out
+
+
+def _reviewable(entry: dict, turns: list[dict] | None, now: datetime) -> bool:
+    """Bewertet wird die ganze Konversation am ersten Eintrag: jede Runde mit A, B und C "ok",
+    seit REVIEW_QUIET keine neue Frage."""
+    return (
+        bool(turns)
+        and "first_question" in entry.get("event_types", [])
+        and all(_variants_ok(t) for t in turns)
+        and now - datetime.fromisoformat(turns[-1]["timestamp"]) >= REVIEW_QUIET
     )
 
 
@@ -426,13 +452,16 @@ def _may_get_again(review: dict, now: datetime) -> bool:
     )
 
 
-def _view(entry: dict, review: dict) -> dict:
+def _view(entry: dict, review: dict, turns: list[dict]) -> dict:
     letters = review["order"]
     return {
         "entry_id": entry["id"],
         "text": entry["text"],
         "title": entry.get("review_title"),
-        "answers": [{"slot": i + 1, "text": entry["variants"][letters[i]]} for i in range(3)],
+        "turns": [
+            {"question": t["text"], "answers": [{"slot": i + 1, "text": t["variants"][letters[i]]} for i in range(3)]}
+            for t in turns
+        ],
         "ranks": dict(review.get("ranks", {})),
         "bad": list(review.get("bad", [])),
     }
@@ -449,15 +478,15 @@ def next_for_review(email: str, now: datetime | None = None):
         entries = _writable()
         if entries is None:
             return "unavailable"
-        mine = [e for e in entries if _reviewable(e) and (e.get("reviews", {}).get(email) or {}).get("order")]
+        turns = _turns(entries)
+        ready = [e for e in entries if _reviewable(e, turns.get(e["id"]), now)]
+        mine = [e for e in ready if (e.get("reviews", {}).get(email) or {}).get("order")]
         for entry in mine:
             review = entry["reviews"][email]
             if not _complete(review) and _others_complete(entry, email) < REVIEWS_PER_ENTRY:
-                return _view(entry, review)
+                return _view(entry, review, turns[entry["id"]])
         best = None
-        for entry in entries:
-            if not _reviewable(entry):
-                continue
+        for entry in ready:
             reviews = entry.get("reviews", {})
             if email in reviews and not _may_get_again(reviews[email], now):
                 continue
@@ -477,7 +506,7 @@ def next_for_review(email: str, now: datetime | None = None):
         if old.get("skips"):
             review["skips"] = old["skips"]
         entry["reviews"][email] = review
-        return _view(entry, review) if _try_save(entries) else "unavailable"
+        return _view(entry, review, turns[entry["id"]]) if _try_save(entries) else "unavailable"
 
 
 def save_review(entry_id: str, email: str, ranks: dict[int, int], bad: set[int], now: datetime | None = None) -> str:
