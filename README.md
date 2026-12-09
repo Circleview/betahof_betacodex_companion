@@ -384,9 +384,9 @@ Andere MCP-Clients brauchen die Adresse `https://companion.betahof.com/mcp`
   A, B und C nebeneinander, ohne Fragen-Log. Hängt nicht am Schalter
   `ANSWER_VARIANTS_ENABLED` (Idee f015abbc): Admins feintunen die Varianten
   isoliert in Produktion, bevor das Experiment für alle startet.
-  Der System-Prompt von C liegt in `app/prompts/variante_c.md` (DE) und
-  `variante_c.en.md` (EN, nach der Sprache der Frage) und wird bei jedem Aufruf
-  frisch gelesen; die Seite verlinkt ihn als „Skill C“. In A und B klappt
+  C ist die reine Standardantwort des Modells: ohne Systemanweisung, nur mit
+  Websuche und Sprachhinweis; im Chat kommt der Themen-Check dazu. Die Dateien
+  `app/prompts/variante_c*.md` bleiben liegen, werden aber nicht gelesen. In A und B klappt
   ein Klick auf [n] die Quelle mit markierter Belegstelle auf wie im Chat
   (B ohne Zitate: bester lokaler Satz; im Hintergrund-Rollout keine Highlights).
 - Feintuning der Anweisungen (Idee 9f755652, `/varianten`, nur System-Admins): Je Karte steht ein
@@ -397,7 +397,7 @@ Andere MCP-Clients brauchen die Adresse `https://companion.betahof.com/mcp`
   `data/prompt_feedback.json` (Löschung nach `QUESTION_LOG_RETENTION_DAYS`); Logik in
   `app/prompt_tuning.py`, Routen unter `/api/varianten/prompt/{a|b}` und `/api/varianten/feedback`.
   A versioniert nur die Stimme, B ohne `tonalitaet.md`. C wird nie feinjustiert (unverfälschtes Modell):
-  kein Feedback-Feld, die Routen antworten mit 422, C liest immer `app/prompts/variante_c*.md`. Übernehmen und Live-Schalten
+  kein Feedback-Feld, die Routen antworten mit 422, C sendet keine Systemanweisung. Übernehmen und Live-Schalten
   prüfen die Schutzregeln (422) und stehen im Änderungslog. Die Gegenprobe stellt bis zu 5 Fragen mit
   Feedback neu und zeigt alte und neue Antwort nebeneinander (Markdown). „Als vN wiederherstellen“ legt eine
   frühere Version als neue Version an. Eingearbeitetes Feedback steht zugeklappt; Cmd/Strg+Enter speichert Feedback. Admin-Läufe zählen nicht ins Rollout-Budget. Messung des Vorschlags (kostenpflichtig):
@@ -811,6 +811,7 @@ Commit-/Tag-Nachrichten in Git.
 
 | Version | Wesentliche Änderungen |
 |---|---|
+| v0.114.2 | **Versionstext sichtbar, C ohne Systemanweisung** (Idee 9f755652): In der Versionsliste klappt „Text von vN anzeigen“ den gespeicherten Wortlaut jeder Version auf (bleibt beim Neuzeichnen offen). Variante C schickt keine Systemanweisung mehr (reine Standardantwort mit Websuche und Sprachhinweis; im Chat nur der Themen-Check); `app/prompts/variante_c*.md` bleibt liegen, der Link „Skill C“ entfällt. |
 | v0.114.1 | **Feintuning nachgeschärft** (Idee 9f755652): Feedback-Feld wächst beim Tippen mit, Cmd/Strg+Enter speichert (Tooltip am Knopf). Variante B zeigt auf /varianten Web-Quellen wie im Chat als aufklappbare `[n]`. Gegenprobe zeigt alte und neue Antwort nebeneinander, mit Markdown, ohne wiederholtes Feedback. Frühere Version als neue Version wiederherstellbar. Eingearbeitetes Feedback zugeklappt; „Überarbeitung vorschlagen“ gesperrt, solange ein Vorschlag offen ist. **C wird nicht mehr feinjustiert** (unverfälschtes Modell): kein Feedback-Feld, Routen antworten 422, C liest immer die Repo-Dateien (gespeicherte C-Versionen wirken nicht mehr). 2931 pytest, 62 Node-Tests. |
 | v0.114.0 | **Varianten-Feintuning per Feedback** (Idee 9f755652): Auf /varianten Feedback je Antwort A/B/C; „Überarbeitung vorschlagen“ lässt Opus die Anweisung überarbeiten (Diff alt/neu, Umsetzung je Feedback, Schutzregeln geprüft); Übernehmen erzeugt eine neue Version (zuerst nur /varianten), „Im Chat live schalten“ und „Zurück auf vN“ mit Änderungslog-Eintrag; Gegenprobe stellt die Fragen neu. Fragen-Log zeigt die Prompt-Version je Variante, Auswertung filtert danach. B heißt „Offen mit Inhaltsgrenzen“. Feedback nach zwei Jahren gelöscht; Datenschutzerklärung DE/EN angepasst. |
 | v0.113.0 | **Drei vollständige Konversationen vergleichen**: Jede Antwort-Variante führt ihr eigenes Gespräch (Verlauf aus dem Fragen-Log mit ihren eigenen früheren Antworten, wie A bis 50 Runden/200 KB; Runden einer Konversation laufen nacheinander; fehlt eine frühere Antwort, endet das Gespräch der Variante mit Status „ohne Verlauf“). Die Antwortbewertung zeigt ganze Konversationen als „Variante 1/2/3“ mit allen Runden (Runde 1 ohne Frage, Folgefragen voll, Überschrift „Die Frage: …“); bewertbar erst, wenn jede Runde A/B/C ok hat und 30 Minuten keine Frage kam. Lange Fragen bekommen eine Kurzüberschrift (Haiku). Auswertung: ein Punkt je Konversation (Nutzernote = Ø aller Runden), Legende der gestrichelten Linien (Ø, σ), Kosten je Sieg über alle Runden. Datenschutzerklärung DE/EN angepasst. |

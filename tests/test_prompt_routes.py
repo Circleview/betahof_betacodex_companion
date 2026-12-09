@@ -304,10 +304,9 @@ def test_skill_link_shows_current_version_with_label_and_repo_text_without_store
     assert env.client.get("/varianten/skill/tonalitaet").text == "TONALITAET-TEXT"
 
 
-def test_skill_link_c_ignores_stored_pair_and_shows_repo_files(env):
+def test_skill_link_c_is_gone_even_with_stored_pair(env):
     prompt_tuning.adopt("c", C_TEXT, "Anna", "admin@test.local", None, [])  # Altbestand auf Produktion
-    assert env.client.get("/varianten/skill/variante-c").text == "SKILL-C-DE"
-    assert env.client.get("/varianten/skill/variante-c-en").text == "SKILL-C-EN"
+    assert env.client.get("/varianten/skill/variante-c").status_code == 404
 
 
 # --- S4: Budget ---
