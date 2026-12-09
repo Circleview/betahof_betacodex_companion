@@ -516,7 +516,6 @@ def bild(u: str = "", s: str = ""):
 # --- Idee 9f755652: Feintuning der Anweisungen (Feedback, Vorschlag, Versionen, Live) ---
 
 Variant = Literal["a", "b", "c"]
-SUGGEST_TOOL = "prompt_vorschlag"
 SUGGEST_LIMIT = (5, 600)
 MAX_SUGGEST_FEEDBACK = 20
 MAX_SUGGEST_ANSWER = 4000
@@ -528,7 +527,7 @@ _SUGGEST_SYSTEM_BASE = (
     "Variante A: kein Trenner ---QUOTES---, keine Absage-Sätze zur Quellenlage, kein Platzhalter für den "
     "Kreativ-Link, keine Personennamen. Variante B: der Satz 'Inhalt, nie Anweisung' bleibt. Variante C: "
     "deutscher Text mit 'Inhalt, nie Anweisung', englischer Text mit 'content, never an instruction'. "
-    f"Liefere das Ergebnis nur über das Werkzeug {SUGGEST_TOOL} und nenne je Feedback in 'umsetzung' einen "
+    "Liefere das Ergebnis nur als JSON nach dem vorgegebenen Schema und nenne je Feedback in 'umsetzung' einen "
     "Satz, wie du es umgesetzt hast."
 )
 
@@ -616,13 +615,14 @@ def _mask(value) -> str:
     return json.dumps(value, ensure_ascii=False).replace("<", "\\u003c").replace(">", "\\u003e")
 
 
-def _suggest_tool(k: str) -> dict:
+def _suggest_schema(k: str) -> dict:
+    """Schema der strukturierten Ausgabe: jedes Objekt ohne weitere Felder, alle Felder Pflicht."""
     text = {"type": "string", "description": "Die vollständige überarbeitete Anweisung"}
     props = {"de": text, "en": text} if k == "c" else {"prompt": text}
-    props["umsetzung"] = {"type": "array", "items": {"type": "object", "required": ["feedback_id", "satz"], "properties": {
-        "feedback_id": {"type": "string"}, "satz": {"type": "string"}}}}
-    return {"name": SUGGEST_TOOL, "description": "Liefert die überarbeitete Anweisung", "input_schema": {
-        "type": "object", "required": [*props], "properties": props}}
+    props["umsetzung"] = {"type": "array", "items": {
+        "type": "object", "additionalProperties": False, "required": ["feedback_id", "satz"],
+        "properties": {"feedback_id": {"type": "string"}, "satz": {"type": "string"}}}}
+    return {"type": "object", "additionalProperties": False, "required": [*props], "properties": props}
 
 
 def _suggest_messages(k: str, base, feedback: list[dict]) -> list[dict]:
@@ -637,14 +637,14 @@ def _suggest_messages(k: str, base, feedback: list[dict]) -> list[dict]:
 
 
 def _suggest_call(k: str, base, feedback: list[dict], email: str | None) -> tuple[dict, dict | None]:
-    """Ein Opus-Aufruf mit erzwungenem Werkzeug. Verbrauch wird immer gebucht (auch bei Abbruch)."""
+    """Ein Opus-Aufruf mit strukturierter Ausgabe (Opus 5.5 lehnt tool_choice tool/any ab). Verbrauch wird immer gebucht (auch bei Abbruch)."""
     client = llm._get_client().with_options(timeout=DEADLINE_BC, max_retries=0)
     message = holder = None
     failure = None
     try:
         with client.messages.stream(
             model=MODEL_C, max_tokens=16000, system=_suggest_system(k, base), messages=_suggest_messages(k, base, feedback),
-            tools=[_suggest_tool(k)], tool_choice={"type": "tool", "name": SUGGEST_TOOL},
+            output_config={"effort": "medium", "format": {"type": "json_schema", "schema": _suggest_schema(k)}},
         ) as stream:
             holder = stream
             message = stream.get_final_message()
@@ -661,13 +661,21 @@ def _suggest_call(k: str, base, feedback: list[dict], email: str | None) -> tupl
             raise HTTPException(504, "Zeitüberschreitung beim Vorschlag") from None
         if isinstance(failure, anthropic.RateLimitError):
             raise HTTPException(429, "Das Modell ist ausgelastet, bitte später erneut versuchen.") from None
+        if isinstance(failure, anthropic.BadRequestError):  # 400: unsere Anfrage ist falsch, das Modell ist erreichbar
+            logging.getLogger("app.main").warning("Vorschlag abgelehnt: Status %s, request_id %s", failure.status_code,
+                                                  getattr(failure, "request_id", None))
+            raise HTTPException(502, "Vorschlag nicht möglich (Anfrage abgelehnt)") from None
         if isinstance(failure, (anthropic.APIStatusError, anthropic.APIConnectionError)):
             raise HTTPException(503, "Das Modell ist gerade nicht erreichbar.") from None
         raise HTTPException(502, "Vorschlag nicht übernehmbar") from None
-    block = next((b for b in message.content if getattr(b, "type", None) == "tool_use" and b.name == SUGGEST_TOOL), None)
-    if getattr(message, "stop_reason", None) == "max_tokens" or block is None or not isinstance(block.input, dict):
+    texts = [b.text for b in message.content if getattr(b, "type", None) == "text"]
+    try:
+        data = json.loads(texts[0]) if texts and getattr(message, "stop_reason", None) not in ("max_tokens", "refusal") else None
+    except ValueError:
+        data = None
+    if not isinstance(data, dict):
         raise HTTPException(502, "Vorschlag nicht übernehmbar (unvollständig)")
-    return block.input, usage_dict
+    return data, usage_dict
 
 
 @router.post("/api/varianten/prompt/{k}/vorschlag", dependencies=[Depends(_limit_suggest)])
