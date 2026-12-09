@@ -685,6 +685,7 @@
   "questionLog.variantStatus.error": "error",
   "questionLog.variantStatus.timeout": "timeout",
   "questionLog.variantStatus.no_topic": "off topic",
+  "questionLog.variantStatus.no_history": "no history (earlier answer missing)",
   "questionLog.variantStatus.no_text": "no text",
   "questionLog.variantStatus.max_tokens": "length limit",
   "questionLog.variantStatus.refusal": "refused",

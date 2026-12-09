@@ -143,15 +143,16 @@
   variants (A, B or C) you see as the answer; a new conversation is drawn
   anew, within a conversation the variant stays the same. With A, the model
   answers your question using matching source excerpts. With B, Anthropic
-  PBC additionally receives your question, up to the last three
-  conversation turns (earlier questions with their answers) and matching
+  PBC additionally receives your question, the previous conversation
+  turns (up to 50 earlier questions with their answers) and matching
   source excerpts; the model may use Anthropic's web search. With C, your
-  question and up to the last three conversation turns go to a model of
+  question and the previous conversation turns (up to 50) go to a model of
   Anthropic PBC without any source excerpts; it may answer using Anthropic's
   web search. If the model finds no relation to the topic with C, or a call
   fails before any text appears, A answers instead. In addition, we have
   two further answer variants generated in the background and stored in
-  the question log; they are not shown to you and are used to compare
+  the question log; each continues the conversation with your questions
+  and its own earlier answers. They are not shown to you and are used to compare
   answer quality. Usage of B and C is recorded without any link to an
   account. In the question log we store the code of the variant shown (A, B
   or C), the stored answers of all variants and, for each variant, the

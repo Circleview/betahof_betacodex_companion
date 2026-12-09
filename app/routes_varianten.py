@@ -225,14 +225,16 @@ def _titles(content) -> dict[str, str]:
 
 
 def _history_messages(history) -> list[dict]:
-    """Idee bcf23cb8: die letzten Turns (wie die Umformulierung im Chat) als
-    abwechselnde user/assistant-Nachrichten; Turns ohne Frage oder Antwort
-    entfallen (die API lehnt leere Nachrichten ab)."""
+    """Verlauf als abwechselnde user/assistant-Nachrichten mit denselben Grenzen
+    wie A (retrieval._trim_history: 50 Runden, 200 KB; Nutzerwunsch 2026-12-09,
+    vorher nur 3 Runden). Turns ohne Frage oder Antwort entfallen (die API lehnt
+    leere Nachrichten ab)."""
+    from app.retrieval import _trim_history
+
+    turns = [{"question": (t.get("question") or ""), "answer": (t.get("answer") or "")} for t in history or []]
     messages = []
-    for turn in list(history or [])[-main.ASK_REWRITE_HISTORY_TURNS:]:
-        question, answer = (turn.get("question") or "").strip(), (turn.get("answer") or "").strip()
-        if question and answer:
-            messages += [{"role": "user", "content": question}, {"role": "assistant", "content": answer}]
+    for turn in _trim_history(turns):
+        messages += [{"role": "user", "content": turn["question"].strip()}, {"role": "assistant", "content": turn["answer"].strip()}]
     return messages
 
 

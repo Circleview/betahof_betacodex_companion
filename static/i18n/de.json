@@ -685,6 +685,7 @@
   "questionLog.variantStatus.error": "Fehler",
   "questionLog.variantStatus.timeout": "Zeitüberschreitung",
   "questionLog.variantStatus.no_topic": "kein Themenbezug",
+  "questionLog.variantStatus.no_history": "ohne Verlauf (frühere Antwort fehlt)",
   "questionLog.variantStatus.no_text": "ohne Text",
   "questionLog.variantStatus.max_tokens": "Länge erreicht",
   "questionLog.variantStatus.refusal": "abgelehnt",

@@ -410,8 +410,11 @@ Andere MCP-Clients brauchen die Adresse `https://companion.betahof.com/mcp`
   erzeugt ein Hintergrundlauf nach der gespeicherten Chat-Antwort auch die nicht ausgespielten
   Varianten aus A (Haiku, kuratierte Quellen), B (Sonnet 5.5 mit
   Skill) und C (Opus 5.5 frei, mit Themencheck) und legt sie im Fragen-Log ab
-  (`variants`, `variant_meta` mit Status, Modell, Kosten). B und C bekommen die
-  letzten 3 Gesprächsrunden, keine Bildsuche, keine E-Mail im Verbrauch.
+  (`variants`, `variant_meta` mit Status, Modell, Kosten). Jede Variante führt das
+  Gespräch mit ihren EIGENEN früheren Antworten aus dem Fragen-Log fort (Verlauf
+  wie A: 50 Runden/200 KB); Runden einer Konversation laufen nacheinander. Fehlt
+  eine frühere Antwort der Variante, endet ihr Gespräch mit Status `no_history`.
+  Keine Bildsuche, keine E-Mail im Verbrauch.
   Dev und System-Admins erzeugen nichts. Die Läufe stehen in einer Schlange
   (höchstens 20 wartende Fragen, `VARIANTEN_MAX_PARALLEL` = 2 gleichzeitige;
   voll = „übersprungen (ausgelastet)“). Kostenbremse über die Kanäle
