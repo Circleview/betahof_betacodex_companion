@@ -6897,6 +6897,20 @@ details a {
   display: none;
 }
 
+.review-question-title {
+  margin: 0.4rem 0 0;
+  font-size: 1.35rem;
+  line-height: 1.3;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.review-question--long {
+  font-size: 1rem;
+  line-height: 1.55;
+  font-weight: 400;
+}
+
 /* Idee c17c5b0f: Tabelle "Antwort-Varianten" (13 Spalten) scrollt auf schmalen Bildschirmen seitlich. */
 #costs-variants-table {
   overflow-x: auto;
@@ -7035,6 +7049,27 @@ details a {
 .eval-sigma {
   stroke-width: 1.5;
   stroke-dasharray: 4 4;
+}
+
+/* Legende der Linien unter den Glockenkurven */
+.eval-line-key {
+  margin: 0.4rem 0 0;
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+}
+
+.eval-key {
+  display: inline-block;
+  width: 0;
+  height: 0.9rem;
+  margin: 0 0.4rem 0 0;
+  vertical-align: -0.15rem;
+  border-left: 2.5px solid var(--color-text-muted);
+}
+
+.eval-key--sigma {
+  margin-left: 1.2rem;
+  border-left: 1.5px dashed var(--color-text-muted);
 }
 
 .eval-stats {

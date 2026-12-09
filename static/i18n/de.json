@@ -768,5 +768,7 @@
   "evaluation.rankHeading": "Verteilung des Ø Rangs",
   "evaluation.rankHint": "Alle Ø-Ränge der Experten-Bewertungen. Rechts ist besser. Kurve und σ erst ab 3 Werten.",
   "evaluation.rankAria": "Glockenkurve der Ø-Ränge je Variante",
+  "evaluation.keyMean": "Durchgezogen: Durchschnitt (Ø) der Variante",
+  "evaluation.keySigma": "Gestrichelt: Ø ± σ (Standardabweichung) – dazwischen liegen etwa zwei Drittel der Werte",
   "evaluation.stats": "Variante {v}: Ø {mean} · σ {sd} · {n} Werte"
 }

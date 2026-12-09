@@ -772,6 +772,9 @@ def _review_raise(result: str, lang: str) -> None:
         raise HTTPException(status, i18n.get_message(key, lang))
 
 
+REVIEW_TITLE_MIN_CHARS = 140
+
+
 @router.get("/api/answer-review/status")
 def answer_review_status(_user: str = Depends(main.require_role(users.ANTWORT_PRUEFER))):
     return {"enabled": main.answer_variants_enabled()}
@@ -786,6 +789,15 @@ def answer_review_next(
     result = question_log.next_for_review(user)
     if result == "unavailable":
         _review_raise(result, x_lang)
+    if result and not result.get("title") and len(result["text"]) > REVIEW_TITLE_MIN_CHARS:
+        # Nutzerwunsch 2026-12-09: lange Fragen bekommen eine Kurzüberschrift, die volle Frage steht darunter.
+        from app import routes_varianten  # lazy wie in routes_admin
+
+        lang = routes_varianten._answer_lang(result["text"])
+        title = routes_varianten.short_title(result["text"], lang, "antwortbewertung_titel", user)
+        if title:
+            question_log.set_review_title(result["entry_id"], title)
+            result["title"] = title
     return result or {"entry": None}
 
 

@@ -478,7 +478,7 @@ def test_reviewer_next_has_exactly_the_blind_fields(http):
     reviewer(http)
     seed()
     body = http.post("/api/answer-review/next").json()
-    assert set(body) == {"entry_id", "text", "answers", "ranks", "bad"}
+    assert set(body) == {"entry_id", "text", "title", "answers", "ranks", "bad"}
     dumped = json.dumps(body)
     assert "@" not in dumped and "conversation_id" not in dumped
 
@@ -519,3 +519,48 @@ def test_review_limit_counts_next_and_skip_together(http):
     for _ in range(30):
         assert http.post("/api/answer-review/x/skip").status_code == 404  # zählt trotzdem
     assert http.post("/api/answer-review/next").status_code == 429
+
+
+# --- Kurzüberschrift langer Fragen (Nutzerwunsch 2026-12-09) ---
+
+
+def test_long_question_gets_short_title_once_and_keeps_it(http, monkeypatch):
+    from app import routes_varianten
+
+    calls = []
+    monkeypatch.setattr(routes_varianten, "short_title", lambda q, lang, channel, email: calls.append((lang, channel)) or "Kurzer Titel")
+    long_text = "Wie gehe ich in einem großen Konzern mit festen Jahreszielen um, " * 4
+    entry_id = seed(text=long_text)
+    admin(http)
+    first = http.post("/api/answer-review/next").json()
+    assert first["title"] == "Kurzer Titel" and first["text"] == long_text
+    assert calls == [("de", "antwortbewertung_titel")]
+    assert raw(entry_id)["review_title"] == "Kurzer Titel"
+    again = http.post("/api/answer-review/next").json()  # eigene offene Reservierung: kein zweiter Modellaufruf
+    assert again["title"] == "Kurzer Titel" and len(calls) == 1
+
+
+def test_short_question_and_failed_title_stay_without_title(http, monkeypatch):
+    from app import routes_varianten
+
+    monkeypatch.setattr(routes_varianten, "short_title", lambda *a: None)
+    seed(text="x" * 200)
+    admin(http)
+    assert http.post("/api/answer-review/next").json()["title"] is None  # Fehler: ohne Titel, Seite zeigt nur die Frage
+
+
+def test_short_question_never_calls_the_model(http, monkeypatch):
+    from app import routes_varianten
+
+    monkeypatch.setattr(routes_varianten, "short_title", lambda *a: pytest.fail("kurze Frage braucht keinen Titel"))
+    seed(text="Kurze Frage?")
+    admin(http)
+    assert http.post("/api/answer-review/next").json()["title"] is None
+
+
+def test_clean_title_keeps_first_line_without_markdown():
+    from app.routes_varianten import clean_title
+
+    assert clean_title("Umstellung auf Beta im Konzern\n\n**Wo anfangen:** 1. **P") == "Umstellung auf Beta im Konzern"
+    assert clean_title('**„Beta im Konzern“**') == "Beta im Konzern"
+    assert clean_title("  \n") is None

@@ -67,3 +67,11 @@ def test_correlation_and_curve_need_three_points():
 def test_tooltip_is_clamped_to_viewport():
     js = (STATIC / "evaluation.js").read_text(encoding="utf-8")
     assert "window.innerWidth" in js and "Math.max(" in js and re.search(r"Math\.min\(", js)
+
+
+def test_gauss_charts_explain_mean_and_sigma_lines():
+    # Nutzerwunsch 2026-12-09: Bedeutung der gestrichelten Linien in beiden Diagrammen
+    html = (STATIC / "evaluation.html").read_text(encoding="utf-8")
+    assert html.count('data-i18n="evaluation.keySigma"') == 2 and html.count('data-i18n="evaluation.keyMean"') == 2
+    de, en = _i18n("de"), _i18n("en")
+    assert "σ" in de["evaluation.keySigma"] and "σ" in en["evaluation.keySigma"]

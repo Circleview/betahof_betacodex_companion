@@ -768,5 +768,7 @@
   "evaluation.rankHeading": "Distribution of mean rank",
   "evaluation.rankHint": "All mean ranks from expert reviews. Right is better. Curve and σ from 3 values.",
   "evaluation.rankAria": "Bell curve of mean ranks per variant",
+  "evaluation.keyMean": "Solid: mean of the variant",
+  "evaluation.keySigma": "Dashed: mean ± σ (standard deviation) – about two thirds of the values lie in between",
   "evaluation.stats": "Variant {v}: mean {mean} · σ {sd} · {n} values"
 }

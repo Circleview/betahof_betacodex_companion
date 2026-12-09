@@ -16,6 +16,7 @@ const $ = (id) => document.getElementById(id);
 const statusEl = $('review-status');
 const cardsEl = $('review-cards');
 const questionEl = document.querySelector('[data-testid=review-question]');
+const questionTitleEl = document.querySelector('[data-testid=review-question-title]');
 const hintEl = $('review-disabled-hint');
 const barEl = $('review-bar');
 const progressEl = $('review-progress');
@@ -161,6 +162,7 @@ function showDisabled() {
   entry = null;
   state = emptyState();
   questionEl.textContent = '';
+  questionTitleEl.hidden = true;
   cards = [1, 2, 3].map((slot, i) => buildCard({ slot, text: '' }, i));
   cardsEl.replaceChildren(...cards.map((c) => c.el));
   cardsEl.classList.add('review-cards--off');
@@ -174,6 +176,7 @@ function showEmpty() {
   entry = null;
   cards = [];
   questionEl.textContent = '';
+  questionTitleEl.hidden = true;
   cardsEl.classList.remove('review-cards--off');
   const box = document.createElement('div');
   box.className = 'review-empty';
@@ -190,6 +193,10 @@ function showEmpty() {
 function showEntry(data) {
   entry = data;
   state = fromPayload({ ranks: data.ranks, bad: data.bad });
+  // Lange Frage: Kurzüberschrift (Server) fett, volle Frage darunter schlichter.
+  questionTitleEl.textContent = data.title || '';
+  questionTitleEl.hidden = !data.title;
+  questionEl.classList.toggle('review-question--long', Boolean(data.title));
   questionEl.textContent = data.text;
   cards = data.answers.map(buildCard);
   cardsEl.replaceChildren(...cards.map((c) => c.el));

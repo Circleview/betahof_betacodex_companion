@@ -368,6 +368,19 @@ def set_variants(entry_id: str, variants: dict[str, str], meta: dict[str, dict] 
         return False
 
 
+def set_review_title(entry_id: str, title: str) -> bool:
+    """Kurzüberschrift langer Fragen für die Antwortbewertung (einmal erzeugt, bleibt am Eintrag)."""
+    with _question_log_lock:
+        entries = _writable()
+        if entries is None:
+            return False
+        for entry in entries:
+            if entry.get("id") == entry_id:
+                entry["review_title"] = title
+                return _try_save(entries)
+        return False
+
+
 def _now(now: datetime | None) -> datetime:
     return now or datetime.now(timezone.utc)
 
@@ -418,6 +431,7 @@ def _view(entry: dict, review: dict) -> dict:
     return {
         "entry_id": entry["id"],
         "text": entry["text"],
+        "title": entry.get("review_title"),
         "answers": [{"slot": i + 1, "text": entry["variants"][letters[i]]} for i in range(3)],
         "ranks": dict(review.get("ranks", {})),
         "bad": list(review.get("bad", [])),

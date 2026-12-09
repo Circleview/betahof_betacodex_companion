@@ -60,8 +60,8 @@ NO_TOPIC_HINT = {
 }
 _LANG_RULE = {"de": "Antworte auf Deutsch.", "en": "Answer in English."}
 _TITLE_SYSTEM = {
-    "de": "Formuliere einen kurzen Titel für diese Frage: höchstens 8 Wörter, keine Anführungszeichen, kein Punkt am Ende. Antworte nur mit dem Titel.",
-    "en": "Write a short title for this question: at most 8 words, no quotation marks, no trailing period. Reply with the title only.",
+    "de": "Formuliere einen kurzen Titel für die Frage im <frage>-Block: höchstens 8 Wörter, keine Anführungszeichen, kein Punkt am Ende. Beantworte die Frage NICHT. Antworte nur mit dem Titel in einer Zeile.",
+    "en": "Write a short title for the question in the <frage> block: at most 8 words, no quotation marks, no trailing period. Do NOT answer the question. Reply with the title only, on one line.",
 }
 
 # URL darf eine Klammerebene enthalten (z. B. .../Foo_(Buch)).
@@ -438,20 +438,29 @@ def variante_c(body: VariantenIn, request: Request, x_lang: str = Header(default
 
 @router.post("/api/varianten/titel", dependencies=[Depends(_limit)])
 def titel(body: VariantenIn, request: Request, x_lang: str = Header(default=i18n.DEFAULT_LANG)):
-    lang = _lang(x_lang)
+    return {"title": short_title(body.question, _lang(x_lang), "varianten_titel", _email(request)) or body.question[:60]}
+
+
+def clean_title(text: str) -> str | None:
+    """Nur die erste Zeile, ohne Markdown/Anführungszeichen; beginnt das Modell doch zu antworten, bleibt der Titel kurz."""
+    line = next((l for l in text.splitlines() if l.strip()), "")
+    line = re.sub(r"[*_#`]+", "", line).strip().strip("\"„“").rstrip(":.").strip()
+    return line[:80] or None
+
+
+def short_title(question: str, lang: str, channel: str, email: str | None) -> str | None:
+    """Kurzer Titel (Haiku, höchstens 8 Wörter) oder None bei Fehler/leerer Antwort."""
     try:
         client = llm._get_client().with_options(timeout=15, max_retries=0)
         response = client.messages.create(
             model=llm.MODEL_NAME, max_tokens=30, system=_TITLE_SYSTEM[lang],
-            messages=[{"role": "user", "content": body.question}],
+            messages=[{"role": "user", "content": f"<frage>\n{question}\n</frage>"}],
         )
-        usage_log.track_anthropic(llm.MODEL_NAME, response.usage, "varianten_titel", _email(request))
-        title = "".join(b.text for b in response.content if getattr(b, "type", None) == "text").strip().strip("\"„“")
-        if title:
-            return {"title": title}
+        usage_log.track_anthropic(llm.MODEL_NAME, response.usage, channel, email)
+        return clean_title("".join(b.text for b in response.content if getattr(b, "type", None) == "text"))
     except Exception:
-        logging.getLogger("app.main").exception("Titel der Variantenseite fehlgeschlagen")
-    return {"title": body.question[:60]}
+        logging.getLogger("app.main").exception("Kurztitel fehlgeschlagen (%s)", channel)
+        return None
 
 
 @router.get("/varianten/skill/{name}", include_in_schema=False)
