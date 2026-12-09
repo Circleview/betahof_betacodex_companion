@@ -2,7 +2,8 @@
 // Je Variante lebt ein Feld dauerhaft im Speicher (panelFor); die Karte hängt es nur ein. Fremdtext
 // (Feedback, Fragen, Antworten, Prompts) kommt ausschließlich über textContent in die Seite.
 import { t, getLang } from '/i18n.js';
-import { el, formatCost, lineDiff, proposalState, recheckHintKey } from '/varianten/varianten-render.js?v=9f755652';
+import { renderMarkdown } from '/markdown.js';
+import { el, formatCost, isSubmitShortcut, lineDiff, markdownEl, proposalState, recheckHintKey } from '/varianten/varianten-render.js?v=9f755652';
 
 const MAX_RECHECK = 5;
 const panels = {};
@@ -67,6 +68,13 @@ function createPanel(k) {
   labelEl.htmlFor = textEl.id;
   textEl.rows = 2;
   textEl.maxLength = 2000;
+  const grow = () => { textEl.style.height = 'auto'; textEl.style.height = `${textEl.scrollHeight + 2}px`; }; // +2 = Rahmen (border-box)
+  textEl.addEventListener('input', grow);
+  textEl.addEventListener('keydown', (e) => { // Cmd/Strg+Enter speichert wie der Knopf
+    if (!isSubmitShortcut(e) || saveBtn.disabled) return;
+    e.preventDefault();
+    save();
+  });
   const saveBtn = button('vr-fb-save', '', () => save());
   form.append(labelEl, textEl, saveBtn);
 
@@ -76,6 +84,12 @@ function createPanel(k) {
   errorEl.setAttribute('role', 'alert');
   const listTitle = el('div', 'vr-sources-title');
   const list = el('ul', 'vr-fb-list');
+  // Eingearbeitetes Feedback zugeklappt, damit die Seite kurz bleibt; Zustand übersteht das Neuzeichnen
+  const doneBox = el('details', 'vr-fb-done');
+  const doneSummary = el('summary');
+  const doneList = el('ul', 'vr-fb-list');
+  doneBox.append(doneSummary, doneList);
+  doneBox.addEventListener('toggle', () => { if (p.doneOpen !== doneBox.open) { p.doneOpen = doneBox.open; draw(); } });
   const suggestBtn = button('vr-fb-suggest', '', () => suggest());
   const loading = el('p', 'vr-fb-loading');
   loading.setAttribute('role', 'status');
@@ -87,7 +101,7 @@ function createPanel(k) {
   versionsBtn.setAttribute('aria-expanded', 'false');
   const hintEl = el('p', 'vr-fb-hint');
   const versionList = el('ul', 'vr-ver-list');
-  root.append(form, status, errorEl, listTitle, list, suggestBtn, loading, proposalEl, noticeEl, recheckEl, versionsBtn, hintEl, versionList);
+  root.append(form, status, errorEl, listTitle, list, doneBox, suggestBtn, loading, proposalEl, noticeEl, recheckEl, versionsBtn, hintEl, versionList);
 
   const openFeedback = () => (p.st?.feedback || []).filter((f) => f.status === 'open');
   const nextV = () => (p.st?.versions?.length ? p.st.next_v : 2); // erste Übernahme legt den Repo-Text als v1 an
@@ -115,6 +129,7 @@ function createPanel(k) {
     if (!text || !p.ctx) return;
     await api('/api/varianten/feedback', { variant: k, question: p.ctx.question, answer: p.ctx.answer, text, prompt_version: p.ctx.promptVersion });
     textEl.value = '';
+    textEl.style.height = '';
     status.textContent = t('varianten.fbSaved');
     await reload();
   });
@@ -128,12 +143,19 @@ function createPanel(k) {
 
   const adopt = () => run(async () => {
     const pr = p.proposal;
-    const text = k === 'c' ? { de: pr.de, en: pr.en } : pr.prompt;
-    const { v } = await api(`/api/varianten/prompt/${k}/versionen`, { base_v: pr.base_v, text, feedback_ids: proposalState(pr).adoptIds });
+    const text = pr.prompt;
+    const { v, answers = {} } = await api(`/api/varianten/prompt/${k}/versionen`, { base_v: pr.base_v, text, feedback_ids: proposalState(pr).adoptIds });
     p.proposal = null;
     await reload();
     const questions = [...new Set((p.st.feedback || []).filter((f) => f.done_in === v && f.question).map((f) => f.question))];
-    p.notice = { v, live: p.st.live || 1, questions: questions.slice(0, MAX_RECHECK), feedback: p.st.feedback.filter((f) => f.done_in === v) };
+    p.notice = { v, live: p.st.live || 1, questions: questions.slice(0, MAX_RECHECK), feedback: p.st.feedback.filter((f) => f.done_in === v).map((f) => ({ ...f, answer: answers[f.id] || '' })) };
+  });
+
+  // Frühere Version als neue Version anlegen (Verlauf bleibt vollständig); wird current, nicht live
+  const restore = (ver) => run(async () => {
+    const { v } = await api(`/api/varianten/prompt/${k}/versionen`, { base_v: p.st.current, text: ver.text, feedback_ids: [] });
+    await reload();
+    status.textContent = t('varianten.fbRestored', { v, from: ver.v });
   });
 
   const discard = () => { p.proposal = null; p.error = ''; draw(); };
@@ -170,11 +192,7 @@ function createPanel(k) {
     const box = el('div', 'vr-fb-proposal-inner');
     box.append(el('h5', 'vr-fb-subtitle', t('varianten.fbProposalTitle')));
     const cur = p.st?.current || 1;
-    if (k === 'c') {
-      ['de', 'en'].forEach((lang) => box.append(diffNode(t(lang === 'de' ? 'varianten.fbDiffDe' : 'varianten.fbDiffEn'), pr.base?.[lang] ?? '', pr[lang], t('varianten.fbDiffOld', { v: cur }))));
-    } else {
-      box.append(diffNode('', pr.base ?? '', pr.prompt, t('varianten.fbDiffOld', { v: cur })));
-    }
+    box.append(diffNode('', pr.base ?? '', pr.prompt, t('varianten.fbDiffOld', { v: cur })));
     const ps = proposalState(pr);
     if (!ps.adoptable) {
       const rules = el('div', 'vr-fb-rules');
@@ -219,9 +237,21 @@ function createPanel(k) {
     r.items.forEach((item) => {
       const d = el('details', 'vr-fb-recheck-item');
       const sum = el('summary', null, t('varianten.fbRecheckQuestion', { q: item.question }));
-      const fb = p.notice.feedback.filter((f) => f.question === item.question).map((f) => f.text).join(' / ');
-      d.append(sum, el('p', 'vr-fb-hint', t('varianten.fbRecheckFeedback', { f: fb })));
-      d.append(el('div', 'vr-fb-recheck-answer', item.data ? item.data.answer || item.data.error || '' : item.error));
+      const fbs = p.notice.feedback.filter((f) => f.question === item.question);
+      d.append(sum); // Feedback steht schon oben; hier nur alte und neue Antwort
+      // Alt (Antwort, zu der das Feedback geschrieben wurde) neben neu, damit die Wirkung direkt sichtbar ist
+      const prev = fbs.find((f) => f.answer) || {};
+      const pane = (label, text) => {
+        const box = el('div', 'vr-diff-pane');
+        box.append(el('div', 'vr-diff-head', label), markdownEl('vr-fb-recheck-answer', text, renderMarkdown));
+        return box;
+      };
+      const grid = el('div', 'vr-diff-grid');
+      grid.append(
+        pane(t('varianten.fbRecheckOldAnswer', { v: prev.prompt_version ?? '?' }), prev.answer || ''),
+        pane(t('varianten.fbRecheckNewAnswer', { v: p.notice.v }), item.data ? item.data.answer || item.data.error || '' : item.error),
+      );
+      d.append(grid);
       box.append(d);
     });
     return box;
@@ -238,6 +268,11 @@ function createPanel(k) {
     if (ver.v === st.live && st.live_at) li.append(el('div', 'vr-fb-hint', t('varianten.fbLiveBy', { date: formatDate(st.live_at), author: st.live_by || '' })));
     const actions = el('div', 'vr-ver-actions');
     if (ver.v !== st.current) actions.append(button('vr-ver-back', t(ver.v < st.current ? 'varianten.fbBack' : 'varianten.fbForward', { v: ver.v }), () => point('aktuell', ver.v, true)));
+    if (ver.v !== st.current && ver.text) {
+      const rb = button('vr-ver-restore', t('varianten.fbRestore', { v: ver.v, n: nextV() }), () => restore(ver));
+      rb.title = t('varianten.fbRestoreTitle', { v: ver.v, n: nextV() });
+      actions.append(rb);
+    }
     if (ver.v !== st.live) actions.append(button('vr-ver-live', t('varianten.fbGoLive'), () => { p.confirmV = ver.v; draw(); root.querySelector('.vr-ver-confirm')?.focus(); }));
     li.append(actions);
     if (p.confirmV === ver.v) {
@@ -258,20 +293,28 @@ function createPanel(k) {
     textEl.placeholder = t('varianten.fbPlaceholder');
     saveBtn.textContent = t('varianten.fbSave');
     saveBtn.disabled = p.busy || !p.ctx;
-    saveBtn.title = p.ctx ? '' : t('varianten.fbSaveNeedsAnswer');
+    saveBtn.title = t(p.ctx ? 'varianten.fbSaveTitle' : 'varianten.fbSaveNeedsAnswer');
     errorEl.textContent = p.error;
     listTitle.textContent = t('varianten.fbListTitle');
-    list.replaceChildren(...(feedback.length ? feedback.slice(0, 30).map((f) => {
+    const item = (f) => {
       const li = el('li', `vr-fb-item vr-fb-item--${f.status}`);
       li.dataset.id = f.id;
       li.append(el('div', 'vr-fb-meta', f.status === 'open'
         ? t('varianten.fbItemOpen', { letter, ver: f.prompt_version == null ? t('varianten.fbVerRepo') : `v${f.prompt_version}`, author: f.author })
         : t('varianten.fbItemDone', { v: f.done_in, author: f.author })), el('div', 'vr-fb-body', f.text));
       return li;
-    }) : [el('li', 'vr-fb-empty', t('varianten.fbEmpty'))]));
+    };
+    const openItems = feedback.filter((f) => f.status === 'open');
+    const doneItems = feedback.filter((f) => f.status !== 'open');
+    list.replaceChildren(...(openItems.length ? openItems.slice(0, 30).map(item) : [el('li', 'vr-fb-empty', t('varianten.fbEmpty'))]));
+    doneBox.hidden = !doneItems.length;
+    doneBox.open = Boolean(p.doneOpen);
+    doneSummary.textContent = t('varianten.fbDoneTitle', { n: doneItems.length });
+    doneList.replaceChildren(...(doneBox.open ? doneItems.slice(0, 30).map(item) : []));
     suggestBtn.textContent = t('varianten.fbSuggest');
-    suggestBtn.disabled = p.busy || !open.length;
-    suggestBtn.title = open.length ? '' : t('varianten.fbSuggestNeedsFeedback');
+    // Während ein Vorschlag begutachtet wird, kein zweiter (erst übernehmen oder verwerfen)
+    suggestBtn.disabled = p.busy || !open.length || Boolean(p.proposal);
+    suggestBtn.title = p.proposal ? t('varianten.fbSuggestReviewing') : open.length ? '' : t('varianten.fbSuggestNeedsFeedback');
     loading.textContent = p.loading ? t('varianten.fbLoading') : '';
     loading.hidden = !p.loading;
     proposalEl.replaceChildren(...(p.proposal ? [proposalNode()] : []));

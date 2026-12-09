@@ -125,7 +125,8 @@ function answerNode(variant, data, running) {
   if (image) body.append(figure(image.src, image.alt || image.title, t('varianten.imageSource', { domain: image.title })));
   addText(after);
   box.append(body);
-  if (clickable) makeCitationsClickable(body, data.sources || []); // eine Zählung über die ganze Antwort
+  // B: Web-Quellen hängen als web_refs hinter den kuratierten (Server zählt [n] genauso)
+  if (clickable) makeCitationsClickable(body, [...(data.sources || []), ...(data.web_refs || [])]);
   (data.web_images || []).forEach((img) => {
     const src = safeImageSrc(img.src);
     if (src) box.append(figure(src, '', t('varianten.imageSource', { domain: img.domain })));
@@ -199,7 +200,8 @@ function columnNode(variant) {
   }
   // Idee 9f755652: Feedback-Feld je Karte; Frage und Antwort gibt es erst, wenn die Antwort da ist.
   const answered = col.data && col.data.answer && !col.data.error;
-  article.append(panelFor(variant, answered ? { question: state.question, answer: col.data.answer, promptVersion: col.data.prompt_version ?? null } : null));
+  // C bleibt unverfälscht: kein Feedback, keine Anweisungs-Versionen
+  if (variant !== 'c') article.append(panelFor(variant, answered ? { question: state.question, answer: col.data.answer, promptVersion: col.data.prompt_version ?? null } : null));
   const props = el('div', 'vr-props');
   props.hidden = !state.showProps;
   props.append(el('span', 'vr-sources-title', t('varianten.propsTitle')));

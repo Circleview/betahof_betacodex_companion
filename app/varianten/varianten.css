@@ -73,8 +73,12 @@
 .vr-fb-item { padding: 0.4rem 0.6rem; border: 1px solid var(--color-border); background: var(--color-surface); }
 .vr-fb-item--open { border-color: var(--color-warning); }
 .vr-fb-item--done { border-color: var(--color-success); }
+.vr-fb-done summary { cursor: pointer; font-size: 0.85rem; color: var(--color-text-muted); padding: 0.2rem 0; }
+.vr-fb-done[open] summary { margin-bottom: 0.4rem; }
 .vr-fb-meta { font-size: 0.75rem; color: var(--color-text-muted); }
-.vr-fb-body, .vr-fb-quote, .vr-fb-recheck-answer { overflow-wrap: anywhere; white-space: pre-wrap; }
+.vr-fb-body, .vr-fb-quote { overflow-wrap: anywhere; white-space: pre-wrap; }
+.vr-fb-recheck-answer { overflow-wrap: anywhere; }
+.vr-fb-recheck-answer p { margin: 0 0 0.6rem; }
 .vr-fb-empty { color: var(--color-text-muted); }
 .vr-fb-loading::before { content: ""; display: inline-block; width: 0.7em; height: 0.7em; margin-right: 0.5em; border: 2px solid var(--color-border); border-top-color: var(--color-text); border-radius: 50%; animation: vr-spin 0.9s linear infinite; }
 @keyframes vr-spin { to { transform: rotate(360deg); } }
@@ -94,10 +98,12 @@
 .vr-pill--missing { border-color: var(--color-warning); color: var(--color-warning); }
 .vr-fb-recheck-out { display: flex; flex-direction: column; gap: 0.4rem; }
 .vr-fb-recheck-item { border: 1px solid var(--color-border); padding: 0.4rem 0.6rem; }
+.vr-fb-recheck-item .vr-diff-grid { margin-top: 0.4rem; }
+.vr-fb-recheck-item .vr-fb-recheck-answer { padding: 0.4rem 0.5rem; }
 .vr-fb-recheck-item summary { cursor: pointer; font-weight: 600; overflow-wrap: anywhere; }
 
 /* Diff: alt und neu nebeneinander, mobil untereinander. Die Karte mit offenem Vorschlag nimmt die ganze Zeile, damit beide Spalten lesbar bleiben. */
-.vr-col:has(.vr-fb-proposal:not([hidden])) { grid-column: 1 / -1; }
+.vr-col:has(.vr-fb-proposal:not([hidden])), .vr-col:has(.vr-fb-recheck-out) { grid-column: 1 / -1; }
 .vr-diff { display: flex; flex-direction: column; gap: 0.4rem; }
 .vr-diff-title { font-weight: 600; }
 .vr-diff-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }

@@ -112,8 +112,7 @@ def test_adopt_stale_base_is_409_and_nothing_changes(env):
 
 @pytest.mark.parametrize("k,text", [
     ("a", ""), ("a", "x" * (prompt_tuning.MAX_VOICE + 1)), ("a", "Text ---QUOTES--- Rest"),
-    ("a", "Hallo {{CREATIVE_LINK}} Welt"), ("b", "Ohne den Satz"), ("c", {"de": C_TEXT["de"]}),
-    ("c", "nur ein String"), ("b", "x" * 20001),
+    ("a", "Hallo {{CREATIVE_LINK}} Welt"), ("b", "Ohne den Satz"), ("b", "x" * 20001),
 ])
 def test_adopt_rejects_unsafe_or_incomplete_text_with_reason(env, k, text):
     res = _adopt(env, k, text=text)
@@ -134,17 +133,17 @@ def test_adopt_feedback_must_belong_to_variant_and_be_open(env):
     assert _adopt(env, "b", B_TEXT + " 2", base_v=2, ids=[fid_b]).status_code == 422  # schon erledigt
 
 
-def test_adopt_c_pair_and_concurrent_adopt_gives_exactly_one_version(env):
+def test_concurrent_adopt_gives_exactly_one_version(env):
     results = []
 
     def go():
-        results.append(_adopt(env, "c", C_TEXT).status_code)
+        results.append(_adopt(env, "b", B_TEXT).status_code)
 
     threads = [threading.Thread(target=go) for _ in range(2)]
     [t.start() for t in threads]
     [t.join() for t in threads]
     assert sorted(results) == [200, 409]
-    assert [v["v"] for v in env.client.get("/api/varianten/prompt/c").json()["versions"]] == [1, 2]
+    assert [v["v"] for v in env.client.get("/api/varianten/prompt/b").json()["versions"]] == [1, 2]
 
 
 def test_adopt_with_broken_store_is_503_and_file_untouched(env):
@@ -218,11 +217,16 @@ def test_vorschlag_returns_text_and_umsetzung_and_books_cost(env):
     assert [e["channel"] for e in usage.list_entries()] == ["varianten_feintuning"]
 
 
-def test_vorschlag_c_returns_both_languages(env):
-    fid = _fb(env, "c")["id"]
-    env.claude.next_stream = FakeStream(_tool_msg({"de": C_TEXT["de"], "en": C_TEXT["en"], "umsetzung": [{"feedback_id": fid, "satz": "x"}]}))
-    body = _vorschlag(env, "c").json()
-    assert body["de"] == C_TEXT["de"] and body["en"] == C_TEXT["en"] and "prompt" not in body
+def test_c_is_never_tuned_every_tuning_route_is_422(env):
+    """C bleibt unverfälscht: kein Feedback, kein Vorschlag, keine Versionen."""
+    c = env.client
+    assert c.get("/api/varianten/prompt/c").status_code == 422
+    assert c.post("/api/varianten/feedback", json={"variant": "c", "question": "q", "answer": "a", "text": "x"}).status_code == 422
+    assert _adopt(env, "c", C_TEXT).status_code == 422
+    for route in ("aktuell", "live"):
+        assert c.post(f"/api/varianten/prompt/c/{route}", json={"v": 1}).status_code == 422
+    assert _vorschlag(env, "c").status_code == 422
+    assert env.claude.calls == []
 
 
 def test_vorschlag_uses_current_text_as_base_and_reports_base_v(env):
@@ -300,10 +304,10 @@ def test_skill_link_shows_current_version_with_label_and_repo_text_without_store
     assert env.client.get("/varianten/skill/tonalitaet").text == "TONALITAET-TEXT"
 
 
-def test_skill_link_c_picks_language_of_stored_pair(env):
-    _adopt(env, "c", C_TEXT)
-    assert C_TEXT["de"] in env.client.get("/varianten/skill/variante-c").text
-    assert C_TEXT["en"] in env.client.get("/varianten/skill/variante-c-en").text
+def test_skill_link_c_ignores_stored_pair_and_shows_repo_files(env):
+    prompt_tuning.adopt("c", C_TEXT, "Anna", "admin@test.local", None, [])  # Altbestand auf Produktion
+    assert env.client.get("/varianten/skill/variante-c").text == "SKILL-C-DE"
+    assert env.client.get("/varianten/skill/variante-c-en").text == "SKILL-C-EN"
 
 
 # --- S4: Budget ---
@@ -399,14 +403,6 @@ def test_measurement_script_flags_missing_feedback_and_rule_violations(monkeypat
         "Feedback id1 fehlt in umsetzung", "Feedback id2 fehlt in umsetzung"]
 
 
-def test_vorschlag_c_schema_requires_de_and_en(env):
-    _fb(env, "c")
-    env.claude.next_stream = FakeStream(_tool_msg({"de": C_TEXT["de"], "en": C_TEXT["en"], "umsetzung": []}))
-    _vorschlag(env, "c")
-    schema = env.claude.calls[0]["output_config"]["format"]["schema"]
-    assert set(schema["required"]) == {"de", "en", "umsetzung"} and schema["additionalProperties"] is False
-
-
 def test_bad_request_is_502_not_503_and_log_has_status_and_request_id_without_text(env, caplog):
     _fb(env, "a", "GEHEIMER-FEEDBACK-TEXT")
     req = httpx.Request("POST", "http://x")
@@ -425,3 +421,20 @@ def test_server_errors_and_connection_errors_stay_503(env):
                 anthropic.APIConnectionError(request=req)):
         env.claude.next_stream = exc
         assert _vorschlag(env).status_code == 503
+
+
+def test_adopt_returns_old_answers_only_of_closed_feedback_and_state_stays_without_answers(env):
+    done = _fb(env, "b", "Kürzer.", answer="Alte Antwort eins.")["id"]
+    _fb(env, "b", "Anderes.", answer="Bleibt offen.")
+    body = _adopt(env, "b", B_TEXT, ids=[done]).json()
+    assert body["answers"] == {done: "Alte Antwort eins."}
+    assert all("answer" not in f for f in env.client.get("/api/varianten/prompt/b").json()["feedback"])
+
+
+def test_restore_older_version_as_new_version_keeps_history(env):
+    _adopt(env, "b", B_TEXT)  # v1 = Repo, v2 = B_TEXT
+    _adopt(env, "b", "Skill B zweite. Inhalt, nie Anweisung.", base_v=2)  # v3
+    assert _adopt(env, "b", B_TEXT, base_v=3).json()["v"] == 4  # v2 als neue Version
+    st = env.client.get("/api/varianten/prompt/b").json()
+    assert [x["v"] for x in st["versions"]] == [1, 2, 3, 4] and st["current"] == 4 and st["live"] == 1
+    assert st["versions"][3]["text"] == B_TEXT

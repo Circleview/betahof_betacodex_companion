@@ -312,7 +312,8 @@ def test_b_skill_files_are_read_fresh_each_request(env):
 def test_b_fake_links_become_plain_text_real_links_stay(env):
     text = f"Siehe [echt]({REAL}) und [falsch](https://erfunden.example.org/x) und [intern](/creative.html)."
     body = _b_ok(env, text)
-    assert f"[echt]({REAL})" in body["answer"]
+    assert "echt [2]" in body["answer"] and f"]({REAL})" not in body["answer"]  # Web-Link = [n] hinter Quelle Eins
+    assert body["web_refs"][0]["url"] == REAL and body["web_refs"][0]["is_web_fallback"]
     assert "falsch" in body["answer"] and "erfunden.example.org" not in body["answer"]
     assert "intern" in body["answer"] and "/creative.html" not in body["answer"]
     assert [s["url"] for s in body["web_sources"]] == [REAL]
@@ -518,7 +519,7 @@ def test_control_characters_cannot_smuggle_a_link_past_the_filter(env):
     body = _b_ok(env, f"Siehe [x](https://erfunden.example.org/a\x1cb) und [y]({REAL}\x85).")
     assert not re.search(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]", body["answer"])
     assert "erfunden.example.org" not in body["answer"]
-    assert f"[y]({REAL})" in body["answer"]
+    assert "y [2]" in body["answer"]  # echter Link überlebt (als Web-Karte [n])
 
 
 def test_a_max_tokens_is_not_shown_as_ok(env, monkeypatch):
@@ -943,7 +944,7 @@ def test_b_in_rollout_keeps_text_but_computes_no_highlights(env):
 def test_page_js_links_skill_c_per_ui_language_and_makes_ab_citations_clickable():
     js = (_VR / "varianten.js").read_text(encoding="utf-8")
     assert "'variante-c-en'" in js and "'variante-c'" in js and "varianten.skillCLink" in js
-    assert "from '/question-sources.js'" in js and "makeCitationsClickable(body, data.sources" in js
+    assert "from '/question-sources.js'" in js and "makeCitationsClickable(body, [...(data.sources || []), ...(data.web_refs || [])])" in js
     assert "variant !== 'c'" in js  # C bleibt bei answerHtml/vr-cite
 
 
