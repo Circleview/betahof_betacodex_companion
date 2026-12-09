@@ -7143,6 +7143,17 @@ details a {
   font-weight: 600;
 }
 
+@media (max-width: 600px) {
+  .eval-table {
+    font-size: 0.8rem;
+  }
+
+  .eval-table th,
+  .eval-table td {
+    padding: 0.4rem 0.3rem;
+  }
+}
+
 .eval-table .eval-num,
 .eval-table th:not(:first-child) {
   text-align: right;
