@@ -2996,7 +2996,7 @@ button.send-button {
 }
 
 .question-log-text {
-  margin: 0.2rem 0 0;
+  margin: 0.6rem 0 0;
   color: var(--color-text);
   overflow-wrap: anywhere;
 }
@@ -3062,8 +3062,9 @@ button.send-button {
   overflow-wrap: anywhere;
 }
 
+/* margin komplett: die globale section-Regel (margin-bottom: 3rem) riss sonst Lücken vor C. */
 .question-log-variant {
-  margin-top: 0.7rem;
+  margin: 0.7rem 0 0;
 }
 
 .question-log-variant-head {
@@ -3091,11 +3092,19 @@ button.send-button {
 .question-log-rating-mark {
   display: inline-block;
   margin-left: 0.6rem;
+  padding: 0.15rem 0.6rem;
+  border: 1.5px solid var(--color-text);
+  border-radius: 999px;
   font-size: 0.8rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--color-text);
   vertical-align: middle;
+}
+
+.question-log-rating-stars {
+  letter-spacing: 0.08em;
+  color: var(--color-warning);
 }
 
 .question-log-filter-btn[hidden] {
