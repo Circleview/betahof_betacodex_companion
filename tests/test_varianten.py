@@ -617,12 +617,13 @@ def test_c_gets_history_as_alternating_messages(env):
     assert "Und wie funktioniert sie?" in call["messages"][2]["content"]
 
 
-def test_history_is_limited_to_last_three_turns(env):
+def test_history_has_the_same_limit_as_a(env):
+    # Nutzerwunsch 2026-12-09: B/C bekommen den Verlauf wie A (50 Runden, 10er-Blöcke), nicht mehr nur 3
     env.claude.next_stream = FakeStream(_msg("x"))
-    hist = [{"question": f"F{i}", "answer": f"A{i}"} for i in range(50)]
+    hist = [{"question": f"F{i}", "answer": f"A{i}"} for i in range(55)]
     routes_varianten._run_c("Neu", "de", None, offen=False, history=hist)
     msgs = env.claude.calls[0]["messages"]
-    assert len(msgs) == 7 and msgs[0]["content"] == "F47" and msgs[-2]["content"] == "A49"
+    assert len(msgs) == 2 * 45 + 1 and msgs[0]["content"] == "F10" and msgs[-2]["content"] == "A54"
 
 
 def test_history_turn_with_empty_answer_is_skipped_and_roles_stay_valid(env):

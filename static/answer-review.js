@@ -16,6 +16,7 @@ const $ = (id) => document.getElementById(id);
 const statusEl = $('review-status');
 const cardsEl = $('review-cards');
 const questionEl = document.querySelector('[data-testid=review-question]');
+const questionTitleEl = document.querySelector('[data-testid=review-question-title]');
 const hintEl = $('review-disabled-hint');
 const barEl = $('review-bar');
 const progressEl = $('review-progress');
@@ -30,10 +31,10 @@ const errorText = async (res) => {
 };
 
 let enabled = true;
-let entry = null; // {entry_id, text, answers:[{slot,text}]}
+let entry = null; // {entry_id, text, title, turns:[{question, answers:[{slot,text}]}]}
 let state = emptyState();
 let chain = Promise.resolve();
-let cards = []; // {slot, el, stateEl, bars:{rank:btn}, trash}
+let cards = []; // {slot, el, stateEl, bars:{rank:btn}, trash, rounds:[{label, n}]}
 
 function setStatus(text) {
   statusEl.textContent = text || '';
@@ -86,7 +87,31 @@ function buildCard(answer, index) {
   body.className = 'review-card-body';
   body.tabIndex = 0;
   body.setAttribute("data-testid", "review-text");
-  body.innerHTML = renderMarkdown(answer.text || '');
+  // Ganze Konversation: je Runde Überschrift, ab Runde 2 die volle Folgefrage, dann die Antwort dieser Variante.
+  // Eine einzige Runde bleibt wie bisher nur die Antwort.
+  const turns = answer.turns || [];
+  const rounds = [];
+  turns.forEach((turn, i) => {
+    const text = document.createElement('div');
+    text.className = 'review-turn-text';
+    text.innerHTML = renderMarkdown(turn.text || '');
+    if (turns.length === 1) { body.appendChild(text); return; }
+    const box = document.createElement('section');
+    box.className = 'review-turn';
+    box.setAttribute('data-testid', 'review-turn');
+    const label = document.createElement('span');
+    label.className = 'review-turn-label';
+    box.appendChild(label);
+    rounds.push({ label, n: i + 1 });
+    if (i > 0) {
+      const q = document.createElement('p');
+      q.className = 'review-turn-question';
+      q.textContent = turn.question;
+      box.appendChild(q);
+    }
+    box.appendChild(text);
+    body.appendChild(box);
+  });
   body.querySelectorAll('a').forEach((a) => {
     a.target = '_blank';
     a.rel = 'noopener noreferrer';
@@ -99,7 +124,7 @@ function buildCard(answer, index) {
   foot.appendChild(stateEl);
 
   el.append(head, body, foot);
-  return { slot: answer.slot, index, el, label, group, body, stateEl, bars, trash };
+  return { slot: answer.slot, index, el, label, group, body, stateEl, bars, trash, rounds };
 }
 
 // Setzt alle Zustände und Texte (auch bei Sprachwechsel), ohne die Karten neu zu bauen.
@@ -114,6 +139,9 @@ function update() {
     const n = c.index + 1;
     const v = slotView(state, c.slot);
     c.label.textContent = t('answerReview.answerLabel', { n });
+    c.rounds.forEach((r) => {
+      r.label.textContent = t(r.n === 1 ? 'answerReview.turnFirst' : 'answerReview.turnFollow', { n: r.n });
+    });
     c.label.title = t('answerReview.answerLabelTitle');
     c.group.setAttribute('aria-label', t('answerReview.rankGroupAria', { n }));
     c.body.setAttribute('aria-label', t('answerReview.textAria', { n }));
@@ -161,7 +189,8 @@ function showDisabled() {
   entry = null;
   state = emptyState();
   questionEl.textContent = '';
-  cards = [1, 2, 3].map((slot, i) => buildCard({ slot, text: '' }, i));
+  questionTitleEl.hidden = true;
+  cards = [1, 2, 3].map((slot, i) => buildCard({ slot, turns: [] }, i));
   cardsEl.replaceChildren(...cards.map((c) => c.el));
   cardsEl.classList.add('review-cards--off');
   hintEl.hidden = false;
@@ -174,6 +203,7 @@ function showEmpty() {
   entry = null;
   cards = [];
   questionEl.textContent = '';
+  questionTitleEl.hidden = true;
   cardsEl.classList.remove('review-cards--off');
   const box = document.createElement('div');
   box.className = 'review-empty';
@@ -190,8 +220,17 @@ function showEmpty() {
 function showEntry(data) {
   entry = data;
   state = fromPayload({ ranks: data.ranks, bad: data.bad });
-  questionEl.textContent = data.text;
-  cards = data.answers.map(buildCard);
+  // Lange Frage: Kurzüberschrift (Server) fett, volle Frage darunter schlichter.
+  // Nutzerwunsch: „Die Frage:“ vor die Überschrift (Kurzüberschrift oder kurze Frage selbst).
+  questionTitleEl.textContent = data.title ? t('answerReview.questionLead', { q: data.title }) : '';
+  questionTitleEl.hidden = !data.title;
+  questionEl.classList.toggle('review-question--long', Boolean(data.title));
+  questionEl.textContent = data.title ? data.text : t('answerReview.questionLead', { q: data.text });
+  // Slot i ist in jeder Runde dieselbe Variante (Server mischt einmal je Konversation).
+  cards = [0, 1, 2].map((i) => buildCard({
+    slot: i + 1,
+    turns: data.turns.map((turn) => ({ question: turn.question, text: turn.answers[i].text })),
+  }, i));
   cardsEl.replaceChildren(...cards.map((c) => c.el));
   cardsEl.classList.remove('review-cards--off');
   hintEl.hidden = true;

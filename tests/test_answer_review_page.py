@@ -28,3 +28,25 @@ def test_used_i18n_keys_exist_in_both_languages():
 def test_nav_link_only_for_answer_reviewers():
     header = (STATIC / "header.js").read_text(encoding="utf-8")
     assert re.search(r"id: 'answer-review-link', href: '/answer-review.html'[^\n]*gated: 'antwort_pruefer'", header)
+
+
+def test_question_below_intro_and_title_only_for_long_questions():
+    # Nutzerwunsch 2026-12-09: Frage unter der Erläuterung; lange Frage = Kurzüberschrift + volle Frage schlichter
+    html = (STATIC / "answer-review.html").read_text(encoding="utf-8")
+    assert html.index("answerReview.intro") < html.index("review-question-title") < html.index('data-testid="review-question"')
+    js = (STATIC / "answer-review.js").read_text(encoding="utf-8")
+    assert "questionTitleEl.textContent = data.title ? t('answerReview.questionLead'" in js and "review-question--long" in js
+    css = (STATIC.parent / "static" / "style.css").read_text(encoding="utf-8")
+    assert "font-weight: 400" in css[css.index(".review-question--long {"):][:200]
+
+
+def test_whole_conversation_per_variant_follow_ups_with_full_question():
+    # Nutzerwunsch 2026-12-09: drei vollständige Konversationen; Runde 1 ohne Frage, Folgefragen voll
+    js = (STATIC / "answer-review.js").read_text(encoding="utf-8")
+    assert "data.turns.map((turn) => ({ question: turn.question, text: turn.answers[i].text }))" in js
+    assert "if (i > 0) {" in js and "q.textContent = turn.question;" in js
+    de = json.loads((STATIC / "i18n" / "de.json").read_text(encoding="utf-8"))
+    assert de["answerReview.answerLabel"] == "Variante {n}"
+    assert de["answerReview.questionLead"] == "Die Frage: {q}"
+    css = (STATIC / "style.css").read_text(encoding="utf-8")
+    assert "margin: 0;" in css[css.index(".review-turn {"):][:120]

@@ -40,6 +40,10 @@ CHANNELS = ("varianten_a", "varianten_b", "varianten_c")
 _queue: queue.Queue = queue.Queue(maxsize=QUEUE_MAX)
 _lock = threading.Lock()
 _workers: list[threading.Thread] = []
+# Nutzerwunsch 2026-12-09: Runden einer Konversation laufen nacheinander, damit jede
+# Variante auf ihre eigene, schon fertige frühere Antwort aufbauen kann.
+# conversation_id -> wartende Jobs dieser Konversation (der laufende steht nicht darin).
+_busy: dict[str, list[tuple]] = {}
 
 
 def _env_number(name: str, default: float) -> float:
@@ -98,8 +102,16 @@ def _mark(log_id: str, status: str, keys: str = "bc") -> None:
 
 
 def _enqueue(job: tuple) -> None:
+    cid = job[5]
     with _lock:
-        _queue.put_nowait(job)  # queue.Full = Schlange voll
+        if _queue.qsize() + sum(map(len, _busy.values())) >= QUEUE_MAX:
+            raise queue.Full
+        if cid in _busy:
+            _busy[cid].append(job)  # läuft schon eine Runde: dahinter einreihen
+            return
+        _queue.put_nowait(job)
+        if cid:
+            _busy[cid] = []
         if len(_workers) < _max_workers():
             worker = threading.Thread(target=_work, name="varianten-rollout", daemon=False)
             _workers.append(worker)
@@ -114,6 +126,9 @@ def _work() -> None:
             if STOP.is_set():
                 while not _queue.empty():
                     dropped.append(_queue.get_nowait())
+                for pending in _busy.values():
+                    dropped += pending
+                    pending.clear()
             else:
                 try:
                     job = _queue.get_nowait()
@@ -125,11 +140,52 @@ def _work() -> None:
             _mark(lost[0], "aborted", lost[4])  # Neustart: wartende Fragen nicht mehr bearbeitet
         if job is None:
             return
-        try:
-            _process(*job)
-        except Exception:
-            logger.exception("Varianten-Rollout fehlgeschlagen")
-            _mark(job[0], "error", job[4])
+        while job is not None:
+            if STOP.is_set():
+                _mark(job[0], "aborted", job[4])
+            else:
+                try:
+                    _process(*job[:5])
+                except Exception:
+                    logger.exception("Varianten-Rollout fehlgeschlagen")
+                    _mark(job[0], "error", job[4])
+            job = _next_in_conversation(job[5])
+
+
+def _next_in_conversation(cid: str | None) -> tuple | None:
+    """Nächste wartende Runde derselben Konversation (läuft im selben Worker) oder None."""
+    if not cid:
+        return None
+    with _lock:
+        pending = _busy.get(cid)
+        if pending:
+            return pending.pop(0)
+        _busy.pop(cid, None)
+        return None
+
+
+def _variant_history(log_id: str, key: str, fallback: list[dict]) -> list[dict] | None:
+    """Verlauf der Variante key aus dem Log: frühere Fragen derselben Konversation mit
+    den EIGENEN Antworten dieser Variante. Ohne Konversation: fallback (Chat-Verlauf).
+    None = eine frühere Antwort dieser Variante fehlt oder ist nicht "ok"."""
+    entries = question_log.list_entries()
+    me = next((e for e in entries if e.get("id") == log_id), None)
+    cid = (me or {}).get("conversation_id")
+    if not cid:
+        return list(fallback)
+    prior = sorted(
+        (e for e in entries if e.get("conversation_id") == cid and e.get("id") != log_id
+         and e.get("timestamp", "") < me.get("timestamp", "")
+         and {"first_question", "follow_up"} & set(e.get("event_types", []))),
+        key=lambda e: e.get("timestamp", ""),
+    )
+    history = []
+    for e in prior:
+        text = (e.get("variants") or {}).get(key)
+        if not text or ((e.get("variant_meta") or {}).get(key) or {}).get("status") != "ok":
+            return None
+        history.append({"question": e.get("text", ""), "answer": text})
+    return history
 
 
 def _meta(status: str, model: str, started: str | None = None, result: dict | None = None) -> dict:
@@ -168,22 +224,26 @@ def _process(log_id: str, question: str, history: list[dict], lang: str, todo: s
         question_log.set_variants(log_id, {}, meta={k: {"status": "skipped_budget"} for k in todo})
         return
     runs = {
-        "a": (llm.MODEL_NAME, lambda: rv._run_a(question, lang, None, history)),
-        "b": (rv.MODEL_B, lambda: rv._run_b(question, lang, None, history, web_pics=False)),
-        "c": (rv.MODEL_C, lambda: rv._run_c(question, lang, None, False, history, web_pics=False)),
+        "a": (llm.MODEL_NAME, lambda h: rv._run_a(question, lang, None, h)),
+        "b": (rv.MODEL_B, lambda h: rv._run_b(question, lang, None, h, web_pics=False)),
+        "c": (rv.MODEL_C, lambda h: rv._run_c(question, lang, None, False, h, web_pics=False)),
     }
     runs = {k: v for k, v in runs.items() if k in todo}
     started = datetime.now(timezone.utc).isoformat()
     for index, (key, (model, run)) in enumerate(runs.items()):
-        try:
-            result = run()
-        except Exception:
-            logger.exception("Variante %s im Rollout fehlgeschlagen", key)
-            result = {"status": "error", "answer": "", "offer": False}
-        # Text nur bei Status ok und ohne Themenhinweis (KEIN_BEZUG -> "no_topic").
-        status = "no_topic" if result.get("offer") else result.get("status", "error")
-        text = {key: result["answer"]} if status == "ok" else {}
-        meta = {key: _meta(status, model, started, result)}
+        own = _variant_history(log_id, key, history)
+        if own is None:  # frühere Antwort dieser Variante fehlt: ihr Gespräch endet hier
+            text, meta = {}, {key: _meta("no_history", model)}
+        else:
+            try:
+                result = run(own)
+            except Exception:
+                logger.exception("Variante %s im Rollout fehlgeschlagen", key)
+                result = {"status": "error", "answer": "", "offer": False}
+            # Text nur bei Status ok und ohne Themenhinweis (KEIN_BEZUG -> "no_topic").
+            status = "no_topic" if result.get("offer") else result.get("status", "error")
+            text = {key: result["answer"]} if status == "ok" else {}
+            meta = {key: _meta(status, model, started, result)}
         following = list(runs)[index + 1 :]
         if following:  # die nächste beginnt gleich: im selben Schreibvorgang als "running" markieren
             started = datetime.now(timezone.utc).isoformat()
@@ -197,8 +257,9 @@ def start(log_id: str, question: str, history: list[dict], lang: str, todo: str 
     try:
         if not main.answer_variants_enabled() or not todo:
             return
+        cid = (question_log.get_entry(log_id) or {}).get("conversation_id")
         try:
-            _enqueue((log_id, question, list(history), lang, todo))
+            _enqueue((log_id, question, list(history), lang, todo, cid))
         except queue.Full:
             _mark(log_id, "skipped_busy", todo)
     except Exception:

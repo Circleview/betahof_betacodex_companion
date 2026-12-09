@@ -279,7 +279,7 @@
       "title": "Antwortbewertung (Antwort-Qualitätsprüfer:in und System-Admin, ANSWER_VARIANTS_ENABLED)",
       "items": [
         "Datenfluss: Fragen-Log (shared/data) -> /api/answer-review/next -> blinde Bewertung (Rang, Mülleimer) -> PUT /api/answer-review/{id} zurück ins Fragen-Log",
-        "Höchstens 2 Bewertungen je Antwort; Zurückstellen 3 Tage, höchstens 2-mal; Reservierung 7 Tage",
+        "Bewertet werden ganze Konversationen (alle Runden je Variante, erst 30 Min. nach der letzten Frage); höchstens 2 Bewertungen je Konversation; Zurückstellen 3 Tage, höchstens 2-mal; Reservierung 7 Tage",
         "Blindheit nicht vollständig: Admins sehen im Fragen-Log die ausgespielte Antwort"
       ]
     },
@@ -295,7 +295,7 @@
       "dot": "violet",
       "title": "Varianten-Rollout im Hintergrund (ANSWER_VARIANTS_ENABLED)",
       "items": [
-        "Nach der gespeicherten Chat-Antwort reiht varianten_rollout.start B und C ein (nie Dev oder System-Admin); Schlange höchstens 20, 2 Worker, danach B dann C mit Verlauf ins Fragen-Log (variants, variant_meta)",
+        "Nach der gespeicherten Chat-Antwort reiht varianten_rollout.start B und C ein (nie Dev oder System-Admin); Schlange höchstens 20, 2 Worker, Runden einer Konversation nacheinander; jede Variante mit ihrem eigenen Verlauf aus dem Fragen-Log (variants, variant_meta)",
         "Kostenbremse über usage-Kanäle varianten_b/varianten_c: VARIANTEN_EUR_TAG 10, VARIANTEN_EUR_MONAT 150; sonst Status übersprungen",
         "Kosten je Variante (A, B, C) landen in variant_meta des Fragen-Log-Eintrags; /api/costs/variants und .csv (System-Admin) werten Kosten x blinde Bewertung aus, nur aus dem Fragen-Log",
         "Fragen-Log und Verbrauchsprotokoll mit Prozess-Sperre (flock auf *.lock)"

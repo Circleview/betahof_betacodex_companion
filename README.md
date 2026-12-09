@@ -391,8 +391,12 @@ Andere MCP-Clients brauchen die Adresse `https://companion.betahof.com/mcp`
   (B ohne Zitate: bester lokaler Satz; im Hintergrund-Rollout keine Highlights).
 - Antwortbewertung (`answer-review.html`, nur Antwort-Qualitätsprüfer:innen und System-Admins, Schalter
   `ANSWER_VARIANTS_ENABLED`, Standard aus): Admins bewerten Antworten aus dem
-  Fragen-Log blind (ohne Variantenname) per Rang und Mülleimer. Jede Antwort
-  bekommt höchstens 2 Bewertungen; Zurückstellen sperrt sie 3 Tage für die
+  Fragen-Log blind (ohne Variantenname) per Rang und Mülleimer, und zwar ganze
+  Konversationen: jede Variante führt ihr eigenes Gespräch, die Prüfer:innen sehen
+  alle Runden je Variante nebeneinander. Bewertbar erst, wenn jede Runde A, B und C
+  mit Status ok hat und seit 30 Minuten keine Frage mehr kam; die Bewertung steht
+  am ersten Eintrag. Die Auswertung zählt je Konversation einen Punkt (Nutzernote =
+  Ø aller Runden), „Kosten je Sieg“ die Kosten aller Runden der Variante. Jede Konversation bekommt höchstens 2 Bewertungen; Zurückstellen sperrt sie 3 Tage für die
   eigene Person, höchstens 2-mal; eine Reservierung hält 7 Tage. API:
   `/api/answer-review/*`. Hinweis: Admins sehen im Fragen-Log die ausgespielte
   Antwort, daher ist die Blindheit nicht vollständig. Das Mehr-Menü der
@@ -410,8 +414,11 @@ Andere MCP-Clients brauchen die Adresse `https://companion.betahof.com/mcp`
   erzeugt ein Hintergrundlauf nach der gespeicherten Chat-Antwort auch die nicht ausgespielten
   Varianten aus A (Haiku, kuratierte Quellen), B (Sonnet 5.5 mit
   Skill) und C (Opus 5.5 frei, mit Themencheck) und legt sie im Fragen-Log ab
-  (`variants`, `variant_meta` mit Status, Modell, Kosten). B und C bekommen die
-  letzten 3 Gesprächsrunden, keine Bildsuche, keine E-Mail im Verbrauch.
+  (`variants`, `variant_meta` mit Status, Modell, Kosten). Jede Variante führt das
+  Gespräch mit ihren EIGENEN früheren Antworten aus dem Fragen-Log fort (Verlauf
+  wie A: 50 Runden/200 KB); Runden einer Konversation laufen nacheinander. Fehlt
+  eine frühere Antwort der Variante, endet ihr Gespräch mit Status `no_history`.
+  Keine Bildsuche, keine E-Mail im Verbrauch.
   Dev und System-Admins erzeugen nichts. Die Läufe stehen in einer Schlange
   (höchstens 20 wartende Fragen, `VARIANTEN_MAX_PARALLEL` = 2 gleichzeitige;
   voll = „übersprungen (ausgelastet)“). Kostenbremse über die Kanäle
@@ -791,6 +798,7 @@ Commit-/Tag-Nachrichten in Git.
 
 | Version | Wesentliche Änderungen |
 |---|---|
+| v0.113.0 | **Drei vollständige Konversationen vergleichen**: Jede Antwort-Variante führt ihr eigenes Gespräch (Verlauf aus dem Fragen-Log mit ihren eigenen früheren Antworten, wie A bis 50 Runden/200 KB; Runden einer Konversation laufen nacheinander; fehlt eine frühere Antwort, endet das Gespräch der Variante mit Status „ohne Verlauf“). Die Antwortbewertung zeigt ganze Konversationen als „Variante 1/2/3“ mit allen Runden (Runde 1 ohne Frage, Folgefragen voll, Überschrift „Die Frage: …“); bewertbar erst, wenn jede Runde A/B/C ok hat und 30 Minuten keine Frage kam. Lange Fragen bekommen eine Kurzüberschrift (Haiku). Auswertung: ein Punkt je Konversation (Nutzernote = Ø aller Runden), Legende der gestrichelten Linien (Ø, σ), Kosten je Sieg über alle Runden. Datenschutzerklärung DE/EN angepasst. |
 | v0.112.2 | **Fragen-Log lesbarer**: Nutzernote als beschrifteter Chip „Nutzernote ★★★☆☆ 3/5“ (Variante nur noch, wenn kein „Ausgespielt“-Chip daneben steht); Daumen-Feedback heißt „Daumen hoch/runter“ statt „Gut/Schlecht“; mehr Abstand zwischen Chips und Frage. **Fix:** Varianten-Blöcke erbten als `<section>` die globale Unterkante von 3rem, darum klaffte vor der letzten Variante eine Lücke. 2773 pytest, 50 Node-Tests. |
 | v0.112.1 | **Fix: Hinweis auf der Auswertung** (Ideen 6420fc4b, 18fc2b7e, ef41b660 geprüft und abgehakt): `/evaluation.html` sagte seit v0.111.0 fälschlich, Nutzer bewerteten nur Variante A. Der Hinweis nennt jetzt die ausgespielte Variante A, B oder C (je Konversation zufällig) und dass Antworten nach einem Wechsel auf A nicht zählen. i18n-Schlüssel `evaluation.servedNote` statt `onlyANote`. 2772 pytest, 50 Node-Tests. |
 | v0.112.0 | **KI-Varianten-Test: C-Prompt als Datei, Quellen aufklappbar** (Idee 9f755652, Stufe 1): Der Prompt von Variante C liegt jetzt in `app/prompts/variante_c.md` und `variante_c.en.md` (Wortlaut unverändert); `/varianten` verlinkt ihn als „Skill C“. Ein Klick auf [n] klappt bei A und B die Quellenkarte mit markierter Stelle auf wie im Chat (B: lokaler Satz per Embedding, nur auf `/varianten`, nicht im Rollout); die Quellenliste darunter zeigt bei A/B keine Nummern mehr. Offene Karten bleiben offen, wenn weitere Spalten eintreffen. `question-sources.js` lädt `question.js` nicht mehr (Zustand per `bindChatState`). 2772 Tests. |

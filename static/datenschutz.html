@@ -150,7 +150,7 @@
   mit dem Fragen-Log-Eintrag nach zwei Jahren gelöscht (Abschnitt 12).</p>
   <p>Personen mit der Rolle Antwort-Qualitätsprüfer:in und
   System-Administrator:innen bewerten Antworten zusätzlich auf einer
-  internen Seite. Sie sehen den Fragetext und drei Antworten, aber keine
+  internen Seite. Sie sehen den Fragetext und drei Fassungen des ganzen Gesprächs (alle Folgefragen mit den Antworten je Variante), aber keine
   Angaben zur fragenden Person (keine E-Mail-Adresse, keine IP-Adresse,
   keinen Zeitpunkt); Fragetexte sind dennoch nicht anonym, weil sie
   Eingaben mit Namen oder anderen Angaben enthalten können. Diese
@@ -163,15 +163,16 @@
   Konversation wird neu gelost, innerhalb einer Konversation bleibt die
   Variante gleich. Bei A beantwortet das Modell Ihre Frage mit passenden
   Quellenausschnitten. Bei B bekommt Anthropic PBC zusätzlich Ihre Frage,
-  die letzten bis zu drei Gesprächsrunden (frühere Fragen mit Antworten)
+  die bisherigen Gesprächsrunden (bis zu 50 frühere Fragen mit Antworten)
   und passende Quellenausschnitte; das Modell kann die Websuche von
-  Anthropic nutzen. Bei C geht Ihre Frage mit den letzten bis zu drei
-  Gesprächsrunden ohne Quellenausschnitte an ein Modell von Anthropic PBC,
+  Anthropic nutzen. Bei C geht Ihre Frage mit den bisherigen
+  Gesprächsrunden (bis zu 50) ohne Quellenausschnitte an ein Modell von Anthropic PBC,
   das mit der Websuche von Anthropic antworten kann. Erkennt das Modell bei
   C keinen Bezug zum Thema oder schlägt ein Aufruf fehl, bevor Text
   erscheint, antwortet stattdessen A. Zusätzlich lassen wir im Hintergrund
   zwei weitere Antwort-Varianten erzeugen und im Fragen-Log speichern;
-  sie werden Ihnen nicht angezeigt und dienen dem Qualitätsvergleich. Der
+  jede führt das Gespräch mit Ihren Fragen und ihren eigenen früheren
+  Antworten fort. Sie werden Ihnen nicht angezeigt und dienen dem Qualitätsvergleich. Der
   Verbrauch von B und C wird ohne Bezug zu einem Konto erfasst. Im
   Fragen-Log speichern wir die Kennung der angezeigten Variante (A, B oder
   C), die gespeicherten Antworten aller Varianten sowie je Variante Kosten,

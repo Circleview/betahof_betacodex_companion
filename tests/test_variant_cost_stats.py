@@ -213,3 +213,18 @@ def test_set_variants_and_save_review_in_parallel_keep_both_changes():
     [t.join() for t in threads]
     e = question_log.get_entry(entry_id)
     assert e["variant_meta"]["b"]["cost_eur"] == 0.2 and e["reviews"]["p@test.local"]["ranks"] == {"1": 1, "2": 2, "3": 3}
+
+
+def test_cost_per_win_sums_all_rounds_of_the_conversation():
+    first = seed({"a": 0.1, "b": 0.2, "c": 0.4}, [("abc", {1: 1, 2: 2, 3: 3}, []), ("cab", {1: 1, 2: 2, 3: 3}, [])])
+    follow = question_log.log_question("Folgefrage", first=False)
+    question_log.set_variants(follow, {k: f"Text {k}" for k in "abc"}, meta={"a": m(0.3), "b": m(0.5), "c": m(None)})
+    entries = question_log._load()
+    for e in entries:
+        if e["id"] in (first, follow):
+            e["conversation_id"] = "k"
+    question_log._save(entries)
+    s = stats()
+    assert s["a"]["cost_per_win_eur"] == pytest.approx(0.8)  # (0,1 + 0,3) x 2 Bewertungen / 1 Sieg
+    assert s["a"]["n_reviews"] == 2  # die Folgefrage bringt keine eigene Bewertung
+    assert s["c"]["win_share"] == 0.5 and s["c"]["cost_per_win_eur"] is None  # Sieg, aber Kosten einer Runde unbekannt

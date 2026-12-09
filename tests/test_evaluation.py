@@ -1,5 +1,6 @@
 """Idee 9d6a8257: Admin-Auswertung (Paket P1, Backend)."""
 
+import itertools
 import json
 import math
 
@@ -14,8 +15,11 @@ def rev(order, ranks, bad=()):
     return {"order": order, "ranks": {str(k): v for k, v in ranks.items()}, "bad": list(bad), "updated_at": "x"}
 
 
+_ids = itertools.count()
+
+
 def entry(rating=None, variant="A", reviews=None, **extra):
-    e = {"id": "SECRET-ID", "text": "Geheimer Fragetext", **extra}
+    e = {"id": f"SECRET-ID-{next(_ids)}", "text": "Geheimer Fragetext", "event_types": ["first_question"], **extra}
     if rating is not None:
         e["rating"] = rating
     if variant is not None:
@@ -220,3 +224,13 @@ def test_a_entry_without_fallback_still_counts_for_a():
     meta = {"a": {"status": "ok"}, "b": {"status": "waiting"}}
     out = evaluation.aggregate([entry(rating=5, variant="A", variant_meta=meta)])
     assert out["a"]["usefulness"]["n"] == 1
+
+
+def test_one_point_per_conversation_with_mean_user_rating_of_all_turns():
+    first = entry(rating=5, conversation_id="k", timestamp="1",
+                  reviews={"x@example.org": rev("abc", {1: 1, 2: 2, 3: 3})})
+    follow = entry(rating=2, variant="A", conversation_id="k", timestamp="2", event_types=["follow_up"])
+    unrated = entry(variant="A", conversation_id="k", timestamp="3", event_types=["follow_up"])
+    out = evaluation.aggregate([unrated, follow, first])
+    assert out["a"]["bubbles"] == [{"u": 3.5, "rank": 1, "count": 1}]
+    assert out["a"]["usefulness"]["n"] == 1 and out["a"]["rank"]["n"] == 1

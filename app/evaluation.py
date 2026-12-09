@@ -1,4 +1,4 @@
-"""Idee 9d6a8257: Auswertung Nützlichkeit gegen Experten-Rang je Variante.
+"""Idee 9d6a8257: Auswertung Nützlichkeit gegen Experten-Rang je Variante (je Konversation).
 
 Reine Funktion ohne I/O, liefert nur Aggregate (keine IDs, E-Mails, Texte).
 Rang 1 = beste, 4 = Mülleimer (Slot in "bad")."""
@@ -31,22 +31,27 @@ def _mean_ranks(entry: dict) -> dict[str, float]:
 
 
 def aggregate(entries: list[dict]) -> dict:
+    """Ein Punkt je Konversation: Expertenrang am ersten Eintrag, Nutzernote = Ø aller Runden."""
     points: dict[str, list[tuple[float, float]]] = {k: [] for k in "abc"}
     notes: dict[str, list[float]] = {k: [] for k in "abc"}
     ranks: dict[str, list[float]] = {k: [] for k in "abc"}
-    for entry in entries:
-        mean_ranks = _mean_ranks(entry)
+    for turns in question_log._turns(entries).values():
+        mean_ranks = _mean_ranks(turns[0])
         for letter, rank in mean_ranks.items():
             if letter in ranks:
                 ranks[letter].append(rank)
-        variant = str(entry.get("variant") or "").lower()
-        # Idee 6293338a: A nach einem B/C-Fallback ist keine freie Ausspielung (sonst verzerrt die Auswertung).
-        fallback = any(isinstance(m, dict) and m.get("fallback_from") for m in (entry.get("variant_meta") or {}).values())
-        rating = None if fallback else entry.get("rating")
-        if variant in notes and isinstance(rating, int):
-            notes[variant].append(rating)
+        variant = str(turns[0].get("variant") or "").lower()
+        ratings = [
+            t["rating"] for t in turns
+            # Idee 6293338a: A nach einem B/C-Fallback ist keine freie Ausspielung (sonst verzerrt die Auswertung).
+            if isinstance(t.get("rating"), int)
+            and not any(isinstance(m, dict) and m.get("fallback_from") for m in (t.get("variant_meta") or {}).values())
+        ]
+        if variant in notes and ratings:
+            note = fmean(ratings)
+            notes[variant].append(note)
             if variant in mean_ranks:
-                points[variant].append((rating, mean_ranks[variant]))
+                points[variant].append((note, mean_ranks[variant]))
     out = {}
     for k in "abc":
         pairs = points[k]
