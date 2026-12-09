@@ -6961,6 +6961,30 @@ details a {
   background: var(--color-surface);
 }
 
+.eval-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  margin-bottom: 1.25rem;
+}
+
+.eval-filter {
+  display: inline-flex;
+  margin-bottom: 0;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+  border-left: 4px solid var(--eval-color);
+  padding-left: 0.5rem;
+}
+
+.eval-filter select {
+  width: auto;
+  margin-top: 0;
+  font-size: 0.9rem;
+  padding: 0.35rem 0.6rem;
+}
+
 .eval-legend {
   display: flex;
   flex-wrap: wrap;
