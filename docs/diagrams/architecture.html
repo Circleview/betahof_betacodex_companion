@@ -5025,8 +5025,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           <path data-edge-from="mcp_client" data-edge-to="caddy" data-edge-label="MCP /mcp (Bearer-Schlüssel)" data-edge-key="1" data-composition-points="323,225;323,260" data-composition-crossover="halo" d="M 323 225 L 323 260" class="a-security" data-animate="edge" style="--step:1" stroke-width="1.5" marker-end="url(#arrowhead-security)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:2">
-          <path data-graph-role="automatic-crossover-underlay" d="M 386 290 L 480 290" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="caddy" data-edge-to="app" data-edge-label="aktive Farbe" data-edge-key="2" data-composition-points="386,290;480,290" data-composition-crossover="halo" data-composition-independent="true" d="M 386 290 L 480 290" class="a-emphasis" data-animate="edge" style="--step:2" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 386 283.95 L 480 283.95" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="caddy" data-edge-to="app" data-edge-label="aktive Farbe" data-edge-key="2" data-composition-points="386,283.95;480,283.95" data-composition-crossover="halo" data-composition-independent="true" d="M 386 283.95 L 480 283.95" class="a-emphasis" data-animate="edge" style="--step:2" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:3">
           <path data-graph-role="automatic-crossover-underlay" d="M 565 192 L 565 260" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
@@ -5049,6 +5049,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         <g data-graph-role="automatic-crossover" style="--step:9">
           <path data-graph-role="automatic-crossover-underlay" d="M 630 299 L 667 299 Q 675 299 675 307 L 675 453 Q 675 461 683 461 L 720 461" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
           <path data-edge-from="app" data-edge-to="web" data-edge-label="Bild-Abruf + Proxy (SSRF-geprüft)" data-edge-key="9" data-composition-points="630,299;675,299;675,461;720,461" data-composition-crossover="halo" data-composition-independent="true" d="M 630 299 L 667 299 Q 675 299 675 307 L 675 453 Q 675 461 683 461 L 720 461" class="a-security" data-animate="edge" style="--step:9" stroke-width="1.5" marker-end="url(#arrowhead-security)"/>
+        </g>
+        <g data-graph-role="automatic-crossover" style="--step:10">
+          <path data-graph-role="automatic-crossover-underlay" d="M 480 299 L 435.5 299 Q 427.5 299 427.5 307 L 427.5 368 Q 427.5 376 419.5 376 L 375 376" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="app" data-edge-to="prompts" data-edge-label="liest" data-edge-key="10" data-composition-points="480,299;427.5,299;427.5,376;375,376" data-composition-crossover="halo" data-composition-independent="true" d="M 480 299 L 435.5 299 Q 427.5 299 427.5 307 L 427.5 368 Q 427.5 376 419.5 376 L 375 376" class="a-default" data-animate="edge" style="--step:10" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
 
         <!-- Components -->
@@ -5171,6 +5175,18 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         <text data-detail="context" x="795" y="475" class="t-muted" font-size="7.6" text-anchor="middle">og:image, nur Admin-Testbereich</text>
         </g>
 
+        <g id="node-prompts" data-node-id="prompts" data-node-label="Prompt-Versionen" tabindex="0" role="button" aria-label="Focus Prompt-Versionen, live (Chat), current (Test), Architecture component" aria-pressed="false" data-node-kind="database" data-node-sublabel="live (Chat), current (Test)" data-node-context="Architecture component">
+          <title>Prompt-Versionen · live (Chat), current (Test) · Architecture component</title>
+          <rect x="225" y="345" width="150" height="62" rx="6" class="c-mask"/>
+          <rect x="225" y="345" width="150" height="62" rx="6" class="c-database" data-animate="node" style="--step:11" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(231 351) scale(0.6875)">
+            <ellipse cx="8" cy="4" rx="5" ry="2"/>
+            <path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>
+          </g>
+          <text data-node-label="" data-detail-anchor="" x="300" y="374" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Prompt-Versionen</text>
+        <text data-detail="context" x="300" y="390" class="t-muted" font-size="8.7" text-anchor="middle">live (Chat), current (Test)</text>
+        </g>
+
         <!-- Connection labels -->
         <g data-detail="context" data-edge-from="user" data-edge-to="caddy" data-edge-label="HTTPS" data-edge-key="0">
           <rect x="193" y="270" width="34" height="14" rx="3" class="c-mask"/>
@@ -5181,8 +5197,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           <text x="170" y="205" class="t-edge-security" font-size="8" text-anchor="middle">MCP /mcp (Bearer-Schlüssel)</text>
         </g>
         <g data-detail="context" data-edge-from="caddy" data-edge-to="app" data-edge-label="aktive Farbe" data-edge-key="2">
-          <rect x="399.2" y="270" width="67.6" height="14" rx="3" class="c-mask"/>
-          <text x="433" y="280" class="t-edge-emphasis" font-size="8" text-anchor="middle">aktive Farbe</text>
+          <rect x="399.2" y="263.95" width="67.6" height="14" rx="3" class="c-mask"/>
+          <text x="433" y="273.95" class="t-edge-emphasis" font-size="8" text-anchor="middle">aktive Farbe</text>
         </g>
         <g data-detail="context" data-edge-from="guard" data-edge-to="app" data-edge-label="403 / 429 oder weiter" data-edge-key="3">
           <rect x="448.20000000000005" y="219" width="110.8" height="14" rx="3" class="c-mask"/>
@@ -5201,8 +5217,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           <text x="215" y="451" class="t-edge-dashed" font-size="8" text-anchor="middle">git tag Push</text>
         </g>
         <g data-detail="context" data-edge-from="actions" data-edge-to="app" data-edge-label="SSH-Deploy (Farbwechsel)" data-edge-key="7">
-          <rect x="372.4" y="356.5" width="125.19999999999999" height="14" rx="3" class="c-mask"/>
-          <text x="435" y="366.5" class="t-edge-security" font-size="8" text-anchor="middle">SSH-Deploy (Farbwechsel)</text>
+          <rect x="258.79999999999995" y="411.75" width="125.19999999999999" height="14" rx="3" class="c-mask"/>
+          <text x="321.4" y="421.75" class="t-edge-security" font-size="8" text-anchor="middle">SSH-Deploy (Farbwechsel)</text>
         </g>
         <g data-detail="context" data-edge-from="actions" data-edge-to="github" data-edge-label="wöchentl. Quellenliste" data-edge-key="8">
           <rect x="157.2" y="500" width="115.6" height="14" rx="3" class="c-mask"/>
@@ -5211,6 +5227,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         <g data-detail="context" data-edge-from="app" data-edge-to="web" data-edge-label="Bild-Abruf + Proxy (SSRF-geprüft)" data-edge-key="9">
           <rect x="590.8" y="384" width="168.4" height="14" rx="3" class="c-mask"/>
           <text x="675" y="394" class="t-edge-security" font-size="8" text-anchor="middle">Bild-Abruf + Proxy (SSRF-geprüft)</text>
+        </g>
+        <g data-detail="context" data-edge-from="app" data-edge-to="prompts" data-edge-label="liest" data-edge-key="10">
+          <rect x="410.5" y="317.5" width="34" height="14" rx="3" class="c-mask"/>
+          <text x="427.5" y="327.5" class="t-edge-default" font-size="8" text-anchor="middle">liest</text>
         </g>
 
         <!-- Boundary labels (foreground masks keep routes out of titles) -->
@@ -5462,6 +5482,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           <li>Variante A heutiger Chat (Haiku), B Sonnet 5.5 mit Skill, C Opus 5.5 frei; B und C mit Websuche</li>
           <li>Nie im Fragen-Log; Kosten unter eigenen Kanälen (varianten_*), 40 Aufrufe je 10 Minuten</li>
           <li>Web-Bilder: og:image-Abruf mit SSRF-Schutz, Auslieferung nur über signierten, neu kodierten Bild-Proxy</li>
+          <li>Feintuning: Feedback je Karte, Opus-Vorschlag, Version übernehmen (current) und im Chat live schalten (live); Dateien data/prompt_versions.json und prompt_feedback.json, Feedback nach zwei Jahren gelöscht</li>
         </ul>
       </div>
 

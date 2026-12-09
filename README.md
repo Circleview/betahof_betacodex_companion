@@ -389,6 +389,17 @@ Andere MCP-Clients brauchen die Adresse `https://companion.betahof.com/mcp`
   frisch gelesen; die Seite verlinkt ihn als „Skill C“. In A und B klappt
   ein Klick auf [n] die Quelle mit markierter Belegstelle auf wie im Chat
   (B ohne Zitate: bester lokaler Satz; im Hintergrund-Rollout keine Highlights).
+- Feintuning der Anweisungen (Idee 9f755652, `/varianten`, nur System-Admins): Je Karte steht ein
+  Feedback-Feld. „Überarbeitung vorschlagen“ lässt Opus die Anweisung überarbeiten (Zeilen-Diff
+  alt/neu, Umsetzungsliste; Limit 5 je 10 Minuten, ca. 5–50 Cent). „Als vN übernehmen“ legt eine
+  Version an und setzt `current` (nur die Testseite); „Im Chat live schalten“ setzt `live` (Chat,
+  MCP, Rollout, Stream). Versionen liegen in `data/prompt_versions.json`, Feedback in
+  `data/prompt_feedback.json` (Löschung nach `QUESTION_LOG_RETENTION_DAYS`); Logik in
+  `app/prompt_tuning.py`, Routen unter `/api/varianten/prompt/{a|b|c}` und `/api/varianten/feedback`.
+  A versioniert nur die Stimme, C das Paar DE/EN, B ohne `tonalitaet.md`. Übernehmen und Live-Schalten
+  prüfen die Schutzregeln (422) und stehen im Änderungslog. Die Gegenprobe stellt bis zu 5 Fragen mit
+  Feedback neu. Admin-Läufe zählen nicht ins Rollout-Budget. Messung des Vorschlags (kostenpflichtig):
+  `PYTHONPATH=. python tools/feintuning_messung.py --port 8794` gegen einen Dev-Server.
 - Antwortbewertung (`answer-review.html`, nur Antwort-Qualitätsprüfer:innen und System-Admins, Schalter
   `ANSWER_VARIANTS_ENABLED`, Standard aus): Admins bewerten Antworten aus dem
   Fragen-Log blind (ohne Variantenname) per Rang und Mülleimer, und zwar ganze
