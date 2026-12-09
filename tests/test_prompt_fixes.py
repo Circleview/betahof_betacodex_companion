@@ -49,16 +49,13 @@ def test_empty_text_is_still_502(env):
     assert _suggest(env, "a", {"prompt": "  ", "umsetzung": []}).status_code == 502
 
 
-@pytest.mark.parametrize("k,limit", [("a", 6500), ("b", 20000), ("c", 20000)])
+@pytest.mark.parametrize("k,limit", [("a", 6500), ("b", 20000)])
 def test_system_prompt_names_the_limit_and_the_current_length(env, k, limit):
     _fb(env, k)
-    inp = {"de": C_TEXT["de"], "en": C_TEXT["en"], "umsetzung": []} if k == "c" else {"prompt": OK_VOICE, "umsetzung": []}
-    _suggest(env, k, inp)
+    _suggest(env, k, {"prompt": OK_VOICE, "umsetzung": []})
     call = env.claude.calls[0]
     assert str(limit) in call["system"]
-    base = prompt_tuning.repo_text(k)
-    length = len(base["de"]) if k == "c" else len(base)
-    assert str(length) in json.dumps(call["messages"], ensure_ascii=False) + call["system"]
+    assert str(len(prompt_tuning.repo_text(k))) in json.dumps(call["messages"], ensure_ascii=False) + call["system"]
 
 
 # --- 2: nur umgesetzte Feedbacks gelten als erledigt ---
@@ -142,10 +139,10 @@ def test_adopt_strips_control_and_invisible_characters_but_keeps_newline_and_tab
     assert stored == OK_VOICE + "\n\tZeileText mit Zeichen und mehr."
 
 
-def test_adopt_c_strips_both_languages(env):
-    assert _adopt(env, "c", {"de": C_TEXT["de"] + BAD, "en": C_TEXT["en"] + BAD}).status_code == 200
-    v = prompt_tuning.state("c")["versions"][-1]["text"]
-    assert "​" not in v["de"] + v["en"] and "\x07" not in v["de"] + v["en"]
+def test_adopt_strips_invisible_characters(env):
+    assert _adopt(env, "b", B_TEXT + BAD).status_code == 200
+    v = prompt_tuning.state("b")["versions"][-1]["text"]
+    assert "​" not in v and "\x07" not in v
 
 
 def test_base_text_is_masked_like_the_feedback(env):

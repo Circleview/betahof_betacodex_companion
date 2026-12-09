@@ -24,13 +24,11 @@ FEEDBACK = {
           "Beginne mit der Kernaussage in einem Satz."],
     "b": ["Nenne zuerst die Quelle, dann die Deutung.", "Bitte weniger Aufzählungen, mehr zusammenhängende Sätze.",
           "Bei unklarer Quellenlage ausdrücklich sagen, was fehlt."],
-    "c": ["Antworte knapper und ohne Einleitung.", "Zeige Gegenpositionen kurz an.",
-          "Verwende kürzere Absätze."],
 }
 QUESTION = "Was bedeutet Selbstorganisation im Beta-Kodex?"
 ANSWER = ("Selbstorganisation bedeutet, dass Teams ihre Entscheidungen selbst treffen und sich über Leistung "
           "und Markt koordinieren, statt über Hierarchie. [1]")
-EXPECTED_USD = (0.25, 0.35)
+EXPECTED_USD = (0.17, 0.24)  # geschätzt: 2/3 des für A+B+C gemessenen Bereichs (C wird nicht mehr feinjustiert)
 
 
 def call(port, path, body=None):
@@ -55,17 +53,14 @@ def check(k, port):
     status, body = call(port, f"/api/varianten/prompt/{k}/vorschlag", {})
     if status != 200:
         return None, [f"Vorschlag: HTTP {status} {body.get('detail')}"]
-    keys = ("de", "en") if k == "c" else ("prompt",)
-    for key in keys:
-        text = body.get(key) or ""
-        if not text.strip() or len(text) > prompt_tuning.MAX_PROMPT:
-            problems.append(f"{key}: Text leer oder über {prompt_tuning.MAX_PROMPT} Zeichen ({len(text)})")
-    proposal = {"c": {x: body.get(x) for x in keys}}.get(k) or body.get("prompt")
+    proposal = body.get("prompt") or ""
+    if not proposal.strip() or len(proposal) > prompt_tuning.MAX_PROMPT:
+        problems.append(f"Text leer oder über {prompt_tuning.MAX_PROMPT} Zeichen ({len(proposal)})")
     problems += [f"Schutzregel: {r}" for r in prompt_tuning.check_rules(k, proposal)]
     done = {u["feedback_id"] for u in body.get("umsetzung", [])}
     problems += [f"Feedback {i[:8]} fehlt in umsetzung" for i in ids if i not in done]
     print(f"{k.upper()}: {'OK' if not problems else 'FEHLER'} · Zeichen "
-          f"{', '.join(str(len(body.get(x) or '')) for x in keys)} · {body.get('seconds')} s · "
+          f"{len(proposal)} · {body.get('seconds')} s · "
           f"{body.get('cost_usd')} USD")
     return body, problems
 
@@ -76,7 +71,7 @@ def main():
     port = parser.parse_args().port
     total_usd = total_eur = 0.0
     failed = False
-    for k in ("a", "b", "c"):
+    for k in ("a", "b"):
         body, problems = check(k, port)
         for p in problems:
             print(f"  - {p}")

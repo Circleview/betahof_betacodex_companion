@@ -123,6 +123,13 @@ export function el(tag, className, text) {
   return node;
 }
 
+// Antworttext als Markdown in einem Element (Gegenprobe); renderMarkdown maskiert HTML zuerst.
+export function markdownEl(className, text, renderMarkdown) {
+  const node = el('div', className);
+  node.innerHTML = renderMarkdown(text || '');
+  return node;
+}
+
 // Vorschlag der Anweisung: was darf übernommen werden, welche Feedbacks bleiben offen.
 // Ohne implemented_ids/missing_ids (ältere Antwort) gelten alle gesendeten Feedbacks als umgesetzt.
 export function proposalState(proposal) {
