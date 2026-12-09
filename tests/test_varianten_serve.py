@@ -628,3 +628,29 @@ def test_sources_event_and_done_agree_in_length_order_and_ids_for_the_client_his
     done = next(e["sources"] for e in events if e["type"] == "done")
     assert [s["chunk_id"] for s in early] == [s["chunk_id"] for s in done]
     assert all(s["url"] == d["url"] for s, d in zip(early, done))
+
+
+# --- Idee 9f755652: Version der Anweisung im Log ---
+
+def test_chat_answer_a_logs_prompt_version_with_variants_on_and_off(env):
+    env.monkeypatch.setattr(routes_ask.prompt_tuning, "text", lambda k, state, lang: ("Stimme", 2))
+    serve(env, "a")
+    post(env)
+    assert entry()["prompts"] == {"a": 2}
+
+
+def test_chat_answer_a_without_stored_version_logs_none_not_a_number(env):
+    env.monkeypatch.setenv("ANSWER_VARIANTS_ENABLED", "")
+    serve(env, "a")
+    post(env)
+    assert entry()["prompts"] == {"a": None}
+
+
+def test_served_b_logs_its_prompt_version(env):
+    real = routes_varianten.prompt_tuning.text
+    env.monkeypatch.setattr(
+        routes_varianten.prompt_tuning, "text", lambda k, state, lang: ("SKILL-B", 4) if k == "b" else real(k, state, lang)
+    )
+    serve(env, "b", [("text", LONG)])
+    post(env)
+    assert entry()["prompts"]["b"] == 4
