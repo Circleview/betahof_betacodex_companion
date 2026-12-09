@@ -181,8 +181,9 @@ def test_live_switch_rechecks_rules_with_422(env):
 
 # --- Vorschlag ---
 
-def _tool_msg(inp, stop="tool_use", name="prompt_vorschlag"):
-    block = SimpleNamespace(type="tool_use", name=name, input=inp)
+def _tool_msg(inp, stop="end_turn", raw=None):
+    """Strukturierte Ausgabe: JSON im text-Block (Name aus der Werkzeugzeit beibehalten)."""
+    block = SimpleNamespace(type="text", text=raw if raw is not None else json.dumps(inp))
     return SimpleNamespace(content=[block], stop_reason=stop, usage=_usage(3000, 2000))
 
 
@@ -207,7 +208,12 @@ def test_vorschlag_returns_text_and_umsetzung_and_books_cost(env):
     assert body["cost_eur"] > 0
     call = env.claude.calls[0]
     assert call["model"] == routes_varianten.MODEL_C and call["max_tokens"] == 16000
-    assert call["tool_choice"]["type"] == "tool" and call["tool_choice"]["name"] == "prompt_vorschlag"
+    assert "tool_choice" not in call and "tools" not in call  # Opus 5.5 lehnt tool_choice tool/any ab
+    fmt = call["output_config"]["format"]
+    assert fmt["type"] == "json_schema" and call["output_config"]["effort"] == "medium"
+    assert fmt["schema"]["additionalProperties"] is False and set(fmt["schema"]["required"]) == {"prompt", "umsetzung"}
+    item = fmt["schema"]["properties"]["umsetzung"]["items"]
+    assert item["additionalProperties"] is False and set(item["required"]) == {"feedback_id", "satz"}
     assert env.claude.options[-1]["timeout"] == routes_varianten.DEADLINE_BC and env.claude.options[-1]["max_retries"] == 0
     assert [e["channel"] for e in usage.list_entries()] == ["varianten_feintuning"]
 
@@ -261,7 +267,10 @@ def test_vorschlag_api_errors_map_to_status(env, exc, status):
 
 @pytest.mark.parametrize("final", [
     _tool_msg({"prompt": OK_VOICE, "umsetzung": []}, stop="max_tokens"),
-    SimpleNamespace(content=[SimpleNamespace(type="text", text="kein Tool")], stop_reason="end_turn", usage=_usage(10, 10)),
+    SimpleNamespace(content=[SimpleNamespace(type="text", text="kein JSON")], stop_reason="end_turn", usage=_usage(10, 10)),
+    SimpleNamespace(content=[], stop_reason="end_turn", usage=_usage(10, 10)),
+    _tool_msg({}, stop="refusal", raw=""),
+    _tool_msg({"prompt": OK_VOICE, "umsetzung": []}, stop="refusal"),
     _tool_msg({"umsetzung": []}),
     _tool_msg({"prompt": "   ", "umsetzung": []}),
 ])
@@ -388,3 +397,31 @@ def test_measurement_script_flags_missing_feedback_and_rule_violations(monkeypat
     assert body and any("---QUOTES---" in p for p in problems)
     assert [p for p in problems if "fehlt in umsetzung" in p] == [
         "Feedback id1 fehlt in umsetzung", "Feedback id2 fehlt in umsetzung"]
+
+
+def test_vorschlag_c_schema_requires_de_and_en(env):
+    _fb(env, "c")
+    env.claude.next_stream = FakeStream(_tool_msg({"de": C_TEXT["de"], "en": C_TEXT["en"], "umsetzung": []}))
+    _vorschlag(env, "c")
+    schema = env.claude.calls[0]["output_config"]["format"]["schema"]
+    assert set(schema["required"]) == {"de", "en", "umsetzung"} and schema["additionalProperties"] is False
+
+
+def test_bad_request_is_502_not_503_and_log_has_status_and_request_id_without_text(env, caplog):
+    _fb(env, "a", "GEHEIMER-FEEDBACK-TEXT")
+    req = httpx.Request("POST", "http://x")
+    exc = anthropic.BadRequestError("GEHEIMER-FEEDBACK-TEXT", response=httpx.Response(400, request=req, headers={"request-id": "req_123"}), body=None)
+    env.claude.next_stream = exc
+    with caplog.at_level("WARNING"):
+        res = _vorschlag(env)
+    assert res.status_code == 502 and "abgelehnt" in res.json()["detail"]
+    assert "400" in caplog.text and "req_123" in caplog.text and "GEHEIMER" not in caplog.text
+
+
+def test_server_errors_and_connection_errors_stay_503(env):
+    _fb(env, "a")
+    req = httpx.Request("POST", "http://x")
+    for exc in (anthropic.InternalServerError("x", response=httpx.Response(500, request=req), body=None),
+                anthropic.APIConnectionError(request=req)):
+        env.claude.next_stream = exc
+        assert _vorschlag(env).status_code == 503

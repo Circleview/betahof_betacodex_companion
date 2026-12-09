@@ -16,7 +16,7 @@ def store(tmp_path, monkeypatch):
     monkeypatch.setattr(audit, "AUDIT_LOG_FILE", tmp_path / "audit_log.json")
 
 
-def _suggest(env, k, inp, stop="tool_use"):
+def _suggest(env, k, inp, stop="end_turn"):
     env.claude.next_stream = FakeStream(_tool_msg(inp, stop=stop))
     return _vorschlag(env, k)
 
