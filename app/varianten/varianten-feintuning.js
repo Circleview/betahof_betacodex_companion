@@ -15,9 +15,9 @@ function button(className, label, onClick) {
   return b;
 }
 
-async function api(path, body) {
+async function api(path, body, method = body === undefined ? 'GET' : 'POST') {
   const res = await fetch(path, {
-    method: body === undefined ? 'GET' : 'POST',
+    method,
     headers: { 'Content-Type': 'application/json', 'X-Lang': getLang() },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
@@ -57,7 +57,7 @@ function diffNode(label, oldText, newText, oldLabel) {
 
 function createPanel(k) {
   const letter = k.toUpperCase();
-  const p = { k, st: null, ctx: null, proposal: null, busy: false, error: '', notice: '', versionsOpen: false, confirmV: null, recheck: null, textOpen: new Set() };
+  const p = { k, st: null, ctx: null, proposal: null, busy: false, error: '', notice: '', versionsOpen: false, confirmV: null, confirmDel: null, recheck: null, textOpen: new Set() };
   const root = el('section', 'vr-fb');
   root.dataset.variant = k;
 
@@ -131,6 +131,14 @@ function createPanel(k) {
     textEl.value = '';
     textEl.style.height = '';
     status.textContent = t('varianten.fbSaved');
+    await reload();
+  });
+
+  // Offenes Feedback zurücknehmen (zweistufig wie „Live schalten“); eingearbeitetes bleibt.
+  const removeFeedback = (f) => run(async () => {
+    await api(`/api/varianten/prompt/${k}/feedback/${f.id}`, undefined, 'DELETE');
+    p.confirmDel = null;
+    status.textContent = t('varianten.fbDeleted');
     await reload();
   });
 
@@ -309,6 +317,21 @@ function createPanel(k) {
       li.append(el('div', 'vr-fb-meta', f.status === 'open'
         ? t('varianten.fbItemOpen', { letter, ver: f.prompt_version == null ? t('varianten.fbVerRepo') : `v${f.prompt_version}`, author: f.author })
         : t('varianten.fbItemDone', { v: f.done_in, author: f.author })), el('div', 'vr-fb-body', f.text));
+      if (f.status === 'open') {
+        const x = button('vr-fb-del', '×', () => { p.confirmDel = f.id; draw(); root.querySelector('.vr-fb-del-confirm')?.focus(); });
+        x.title = t('varianten.fbDeleteTitle');
+        x.setAttribute('aria-label', t('varianten.fbDeleteTitle'));
+        x.disabled = p.busy;
+        li.append(x);
+        if (p.confirmDel === f.id) {
+          const box = el('div', 'vr-ver-confirm-box');
+          box.setAttribute('role', 'group');
+          box.append(el('p', null, t('varianten.fbDeleteText')));
+          box.append(button('vr-ver-confirm vr-fb-del-confirm', t('varianten.fbDeleteConfirm'), () => removeFeedback(f)));
+          box.append(button('vr-ver-cancel', t('varianten.fbCancel'), () => { p.confirmDel = null; draw(); root.querySelector(`.vr-fb-item[data-id="${f.id}"] .vr-fb-del`)?.focus(); }));
+          li.append(box);
+        }
+      }
       return li;
     };
     const openItems = feedback.filter((f) => f.status === 'open');

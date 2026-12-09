@@ -494,7 +494,7 @@ def test_feintuning_offers_delete_only_on_open_feedback_with_corner_x():
     item = js[js.index("const item = (f) =>"):]
     item = item[: item.index("\n    };\n")]
     assert "f.status === 'open'" in item and "vr-fb-del" in item
-    assert "method: 'DELETE'" in js or 'method: "DELETE"' in js
+    assert "'DELETE'" in js
     assert re.search(r"/feedback/\$\{", js)
     # Ecke, Mouse-over am Desktop, mobil (kein Hover) immer sichtbar
     assert re.search(r"\.vr-fb-del\s*\{[^}]*position:\s*absolute", css)

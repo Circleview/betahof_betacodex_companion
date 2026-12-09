@@ -26,6 +26,7 @@ liest dann den Repo-Text und übergibt KEIN system_prompt. "live" = Chat, MCP, R
   add_feedback(k, question, answer, text, author, prompt_version=<current>) -> Eintrag
         prompt_version = Version der bewerteten Antwort: None (Repo-Text) oder eine vorhandene Nummer, sonst 422
   list_feedback(k=None, status=None) -> [Eintrag]
+  delete_feedback(k, id)                                nur offenes Feedback (404/409)
   purge_older_than(days) -> Anzahl gelöschter Feedbacks (nach created_at; Versionen bleiben)"""
 
 import copy
@@ -355,6 +356,19 @@ def add_feedback(k: str, question: str, answer: str, text: str, author: str, pro
 def list_feedback(k: str | None = None, status: str | None = None) -> list[dict]:
     return [f for f in _load_feedback()
             if (k is None or f.get("variant") == k) and (status is None or f.get("status") == status)]
+
+
+def delete_feedback(k: str, fid: str) -> None:
+    """Löscht offenes Feedback: 404 unbekannt oder andere Variante, 409 schon in einer Version."""
+    _key(k)
+    with _lock:
+        feedback = _load_feedback()
+        entry = next((f for f in feedback if f.get("id") == fid and f.get("variant") == k), None)
+        if entry is None:
+            raise PromptError(404, "Feedback unbekannt")
+        if entry.get("status") != "open":
+            raise PromptError(409, "Feedback ist schon in eine Version eingeflossen")
+        jsonstore.save(FEEDBACK_FILE, [f for f in feedback if f is not entry])
 
 
 def purge_older_than(days: int) -> int:

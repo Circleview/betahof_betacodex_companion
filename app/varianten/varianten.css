@@ -71,7 +71,14 @@
 .vr-fb-error { color: var(--color-danger); font-weight: 600; }
 .vr-fb-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.4rem; }
 .vr-fb-item { padding: 0.4rem 0.6rem; border: 1px solid var(--color-border); background: var(--color-surface); }
-.vr-fb-item--open { border-color: var(--color-warning); }
+.vr-fb-item--open { position: relative; padding-right: 2.25rem; border-color: var(--color-warning); }
+/* Offenes Feedback löschen: x in der Ecke, Desktop bei Mouse-over/Fokus, ohne Hover (Touch) immer sichtbar. */
+.vr-fb .vr-fb-del { position: absolute; top: 0; right: 0; min-height: 0; width: 2rem; height: 2rem; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--color-text-muted); font-size: 1.1rem; font-weight: 400; line-height: 1; opacity: 0; transition: opacity 120ms ease-out; }
+.vr-fb .vr-fb-del:hover:not(:disabled) { background: transparent; color: var(--color-text); }
+.vr-fb-item--open:hover .vr-fb-del, .vr-fb-item--open:focus-within .vr-fb-del { opacity: 1; }
+@media (hover: none) {
+  .vr-fb .vr-fb-del { opacity: 1; width: 2.75rem; height: 2.75rem; }
+}
 .vr-fb-item--done { border-color: var(--color-success); }
 .vr-fb-done summary { cursor: pointer; font-size: 0.85rem; color: var(--color-text-muted); padding: 0.2rem 0; }
 .vr-fb-done[open] summary { margin-bottom: 0.4rem; }
