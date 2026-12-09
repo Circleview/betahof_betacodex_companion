@@ -189,12 +189,19 @@ function buildFeedbackBadge(feedback) {
   return span;
 }
 
-// Marke "{n}/5 · {variant}" (Idee 918e687b) - nur per textContent, Variante ist
-// ein freier String und gehört nie in className/innerHTML.
+// Chip "Nutzernote ★★★☆☆ 3/5" (Idee 918e687b) - nur per textContent, Variante ist
+// ein freier String und gehört nie in className/innerHTML. Die Variante nur,
+// wenn kein "Ausgespielt"-Chip daneben steht.
 function buildRatingMark(entry) {
   const span = document.createElement('span');
   span.className = 'question-log-rating-mark';
-  span.textContent = entry.variant ? `${entry.rating}/5 · ${entry.variant}` : `${entry.rating}/5`;
+  const n = Math.max(0, Math.min(5, Number(entry.rating) || 0));
+  const stars = document.createElement('span');
+  stars.className = 'question-log-rating-stars';
+  stars.setAttribute('aria-hidden', 'true');
+  stars.textContent = '★'.repeat(n) + '☆'.repeat(5 - n);
+  const variant = entry.variant && !hasDetails(entry) ? ` · ${entry.variant}` : '';
+  span.append(`${t('questionLog.ratingLabel')} `, stars, ` ${entry.rating}/5${variant}`);
   span.title = t('questionLog.ratingTitle');
   return span;
 }

@@ -6489,8 +6489,9 @@ def test_question_log_shows_rating_mark_via_text_content_and_hidden_filter():
     js = (STATIC_DIR / "question-log.js").read_text()
     html = (STATIC_DIR / "question-log.html").read_text()
     assert "rating: 'questionLog.filter.rating'" not in js  # kein zweites Badge für den event_type
-    assert "`${entry.rating}/5" in js
-    assert "entry.variant" in js
+    assert "${entry.rating}/5" in js
+    assert "entry.variant && !hasDetails(entry)" in js  # Variante nur ohne "Ausgespielt"-Chip
+    assert "t('questionLog.ratingLabel')" in js and "aria-hidden" in js
     assert "className = `" not in js[js.index("function buildRatingMark"):js.index("function buildRatingMark") + 600]
     m = re.search(r'<button[^>]*data-event-type="rating"[^>]*>', html)
     assert m and "hidden" in m.group(0)
@@ -6509,3 +6510,11 @@ def test_question_sources_does_not_import_question_js_but_gets_state_bound():
     sources = (STATIC_DIR / "question-sources.js").read_text(encoding="utf-8")
     assert "from '/question.js'" not in sources
     assert "bindChatState(" in (STATIC_DIR / "question.js").read_text(encoding="utf-8")
+
+
+def test_question_log_variant_block_overrides_global_section_margin():
+    # Bug 2026-12-09: .question-log-variant ist ein <section> und erbte margin-bottom: 3rem
+    css = (STATIC_DIR / "style.css").read_text()
+    rule = css[css.index(".question-log-variant {"):]
+    rule = rule[: rule.index("}")]
+    assert "margin: 0.7rem 0 0;" in rule
