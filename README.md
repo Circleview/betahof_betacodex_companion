@@ -428,7 +428,7 @@ Andere MCP-Clients brauchen die Adresse `https://companion.betahof.com/mcp`
   Gast-Konversationen beginnen. Nur Tageszähler je Klickart in
   `data/source_tracking.json` (730 Tage), keine IP, Quelle oder Konto;
   Angemeldete zählen nie; `POST /api/track` (60/Min je IP, nicht im
-  Access-Log). Auswertung als Tabelle auf `evaluation.html` über
+  Access-Log). Auswertung als Tabelle mit wählbarem Zeitraum (7/30/90/365 Tage, Gesamt) auf `evaluation.html` über
   `GET /api/source-tracking` (nur System-Admin, unabhängig vom
   Varianten-Schalter). Code: `app/source_tracking.py`, `static/source-tracking.js`.
 - Antwort-Varianten im Hintergrund (Idee bcf23cb8, gleicher Schalter
