@@ -396,7 +396,7 @@ Andere MCP-Clients brauchen die Adresse `https://companion.betahof.com/mcp`
   alle Runden je Variante nebeneinander. Bewertbar erst, wenn jede Runde A, B und C
   mit Status ok hat und seit 30 Minuten keine Frage mehr kam; die Bewertung steht
   am ersten Eintrag. Die Auswertung zählt je Konversation einen Punkt (Nutzernote =
-  Ø aller Runden). Jede Konversation bekommt höchstens 2 Bewertungen; Zurückstellen sperrt sie 3 Tage für die
+  Ø aller Runden), „Kosten je Sieg“ die Kosten aller Runden der Variante. Jede Konversation bekommt höchstens 2 Bewertungen; Zurückstellen sperrt sie 3 Tage für die
   eigene Person, höchstens 2-mal; eine Reservierung hält 7 Tage. API:
   `/api/answer-review/*`. Hinweis: Admins sehen im Fragen-Log die ausgespielte
   Antwort, daher ist die Blindheit nicht vollständig. Das Mehr-Menü der

@@ -528,7 +528,7 @@
   "costs.variants.colRank": "Avg. rank",
   "costs.variants.colWins": "Rank 1",
   "costs.variants.colTrash": "Trash",
-  "costs.variants.colPerWin": "Cost per win",
+  "costs.variants.colPerWin": "Cost per win (whole conversation)",
   "costs.variants.noReviews": "0 reviews",
   "costs.variants.unknown": "{n} unknown",
   "costs.variants.incomplete": "{n} incomplete",

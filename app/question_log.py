@@ -572,10 +572,13 @@ def variant_rows(month: str) -> list[dict]:
     from app.varianten_rollout import with_effective_status  # lazy: das Rollout importiert dieses Modul
 
     rows = []
-    for raw in list_entries():
+    entries = list_entries()
+    turns = _turns(entries)
+    for raw in entries:
         if not str(raw.get("timestamp", "")).startswith(month):
             continue
         entry = with_effective_status(raw)
+        conv = turns.get(entry["id"])  # nur am ersten Eintrag: Kosten aller Runden der Konversation
         reviews = [r for r in (entry.get("reviews") or {}).values() if _complete(r)]
         for variant, meta in (entry.get("variant_meta") or {}).items():
             ranks, bad = [], 0
@@ -584,8 +587,18 @@ def variant_rows(month: str) -> list[dict]:
                 trash = slot in review["bad"]
                 bad += trash
                 ranks.append(3 if trash else review["ranks"][str(slot)])
-            rows.append({"date": entry["timestamp"][:10], "variant": variant, "meta": meta, "ranks": ranks, "bad": bad})
+            rows.append({"date": entry["timestamp"][:10], "variant": variant, "meta": meta, "ranks": ranks, "bad": bad,
+                         "conv_cost": _conversation_cost(conv, variant) if conv else None})
     return rows
+
+
+def _conversation_cost(turns: list[dict], variant: str) -> float | None:
+    """Summe der Kosten dieser Variante über alle Runden; None, wenn eine Runde nicht ok ist
+    oder ihre Kosten unbekannt sind (eine Teilsumme würde Kosten je Sieg zu niedrig zeigen)."""
+    metas = [(t.get("variant_meta") or {}).get(variant) or {} for t in turns]
+    if any(m.get("status") != "ok" or m.get("cost_eur") is None for m in metas):
+        return None
+    return sum(m["cost_eur"] for m in metas)
 
 
 def _mean(values: list) -> float | None:
@@ -614,8 +627,9 @@ def variant_cost_stats(month: str) -> dict:
 
         ranks = [rank for r in mine for rank in r["ranks"]]
         wins = sum(rank == 1 for rank in ranks)
-        costed = [r for r in mine if r["meta"].get("status") == "ok" and r["meta"].get("cost_eur") is not None]
-        per_win_cost = sum(r["meta"]["cost_eur"] * len(r["ranks"]) for r in costed)
+        # Kosten je Sieg: Kosten der ganzen Konversation (alle Runden dieser Variante) je Bewertung.
+        costed = [r for r in mine if r["conv_cost"] is not None]
+        per_win_cost = sum(r["conv_cost"] * len(r["ranks"]) for r in costed)
         per_win_wins = sum(rank == 1 for r in costed for rank in r["ranks"])
         enough = len(known) >= TOKEN_AVG_MIN_N
         out[variant] = {
