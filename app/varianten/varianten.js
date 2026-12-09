@@ -4,6 +4,7 @@ import { initI18n, t, getLang } from '/i18n.js';
 import { initAuth } from '/auth.js';
 import { renderMarkdown } from '/markdown.js';
 import { createAutosize } from '/autosize-input.js';
+import { makeCitationsClickable } from '/question-sources.js';
 import { answerHtml, createRunGuard, formatCost, formatTotalCost, isSubmitShortcut, safeHref, safeImageSrc, splitAtImageMarker } from '/varianten/varianten-render.js';
 
 await initI18n();
@@ -66,6 +67,7 @@ const propsToggle = document.getElementById('vr-props-toggle');
 
 // Zustand: je Variante {status, data}.
 const runs = createRunGuard();
+const columnCache = {};
 const state = { runId: 0, question: '', title: '', showProps: false, cols: {} };
 
 function el(tag, className, text) {
@@ -116,15 +118,20 @@ function answerNode(variant, data, running) {
     box.append(el('p', null, t('varianten.errorGeneric', { detail: data.error })));
   }
   const { before, image, after } = splitAtImageMarker(data.answer || '', data.sources);
+  // A und B: [n] klappt wie im Chat die Quelle auf (Idee 9f755652); C hat nur Web-Links und bleibt bei vr-cite.
+  const clickable = variant !== 'c';
+  const body = el('div', 'vr-answer-body');
   const addText = (text) => {
     if (!text.trim()) return;
     const div = el('div');
-    div.innerHTML = answerHtml(text, renderMarkdown);
-    box.append(div);
+    div.innerHTML = clickable ? renderMarkdown(text) : answerHtml(text, renderMarkdown);
+    body.append(div);
   };
   addText(before);
-  if (image) box.append(figure(image.src, image.alt || image.title, t('varianten.imageSource', { domain: image.title })));
+  if (image) body.append(figure(image.src, image.alt || image.title, t('varianten.imageSource', { domain: image.title })));
   addText(after);
+  box.append(body);
+  if (clickable) makeCitationsClickable(body, data.sources || []); // eine Zählung über die ganze Antwort
   (data.web_images || []).forEach((img) => {
     const src = safeImageSrc(img.src);
     if (src) box.append(figure(src, '', t('varianten.imageSource', { domain: img.domain })));
@@ -139,7 +146,7 @@ function answerNode(variant, data, running) {
   }
   const sources = el('div', 'vr-sources');
   const list = [
-    ...(data.sources || []).map((s, i) => ({ title: `[${i + 1}] ${s.title}`, url: s.url })),
+    ...(data.sources || []).map((s, i) => ({ title: variant === 'c' ? `[${i + 1}] ${s.title}` : s.title, url: s.url })),
     ...(data.web_sources || []),
   ];
   sources.append(el('div', 'vr-sources-title', t('varianten.sources')));
@@ -181,9 +188,13 @@ function columnNode(variant) {
   titles.append(el('h4', 'vr-col-name', t('varianten.variantLabel', { letter: variant.toUpperCase(), name })), el('span', 'vr-tagline', tagline));
   head.append(letter, titles);
   article.append(head, metaLine(col), answerNode(variant, col.data, col.status === 'running'));
-  if (variant === 'b') {
+  const skillLinks = {
+    b: [['beta-kodex-offen', 'varianten.skillMainLink'], ['tonalitaet', 'varianten.skillToneLink']],
+    c: [[getLang() === 'en' ? 'variante-c-en' : 'variante-c', 'varianten.skillCLink']],
+  }[variant];
+  if (skillLinks) {
     const links = el('div', 'vr-skill-links');
-    [['beta-kodex-offen', 'varianten.skillMainLink'], ['tonalitaet', 'varianten.skillToneLink']].forEach(([name, key]) => {
+    skillLinks.forEach(([name, key]) => {
       const link = el('a', null, t(key));
       link.href = `/varianten/skill/${name}`;
       link.target = '_blank';
@@ -214,7 +225,15 @@ function render() {
   const costs = VARIANTS.map((v) => state.cols[v].data).filter(Boolean).map((d) => d.cost_eur ?? null);
   const anyIncomplete = VARIANTS.some((v) => state.cols[v].data?.incomplete);
   totalEl.textContent = t('varianten.total', { cost: formatTotalCost(costs, anyIncomplete, getLang()) });
-  columnsEl.replaceChildren(...VARIANTS.map(columnNode));
+  // Nur geänderte Spalten neu bauen: eine offene Quellenkarte in A bleibt, wenn B, C oder der Titel eintrifft.
+  columnsEl.replaceChildren(...VARIANTS.map((v) => {
+    const key = [state.cols[v], state.showProps, getLang()];
+    const cached = columnCache[v];
+    if (cached && cached.key.every((k, i) => k === key[i])) return cached.node;
+    const node = columnNode(v);
+    columnCache[v] = { key, node };
+    return node;
+  }));
 }
 
 async function call(variant, body) {

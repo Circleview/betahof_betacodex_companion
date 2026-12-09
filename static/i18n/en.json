@@ -333,6 +333,7 @@
   "varianten.sourcesNone": "No cited sources",
   "varianten.skillMainLink": "Open skill “BetaCodex open” (passed to B)",
   "varianten.skillToneLink": "Open skill “Tone – power of language” (embedded in the main skill)",
+  "varianten.skillCLink": "Open skill “Variant C (general AI)” (system prompt of C)",
   "varianten.running": "Running … the answer appears here once it is ready.",
   "varianten.metaSeconds": "{s} s",
   "varianten.metaTokens": "{in} in / {out} out",
