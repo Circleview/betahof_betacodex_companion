@@ -422,6 +422,15 @@ Andere MCP-Clients brauchen die Adresse `https://companion.betahof.com/mcp`
   Nützlichkeit (Bewertung 1–5) zählt bei der ausgespielten Variante (A, B oder C). API:
   `GET /api/evaluation` (403 ohne Rolle), Aggregation in `app/evaluation.py`.
   Das Mehr-Menü der Navigation greift, sobald die Leiste nicht in eine Zeile passt.
+- Quellen-Tracking (Idee ec21da55): zählt anonym, welche Quellen-Aktionen
+  Gäste im Chat und Embed nutzen (Quellenangabe, Kurzbeschreibung, Original,
+  Autor:in, je Chat/Verwendete Quellen/Quellenliste) und wie viele neue
+  Gast-Konversationen beginnen. Nur Tageszähler je Klickart in
+  `data/source_tracking.json` (730 Tage), keine IP, Quelle oder Konto;
+  Angemeldete zählen nie; `POST /api/track` (20/Min je IP, nicht im
+  Access-Log). Auswertung als Tabelle auf `evaluation.html` über
+  `GET /api/source-tracking` (nur System-Admin, unabhängig vom
+  Varianten-Schalter). Code: `app/source_tracking.py`, `static/source-tracking.js`.
 - Antwort-Varianten im Hintergrund (Idee bcf23cb8, gleicher Schalter
   `ANSWER_VARIANTS_ENABLED`): Zu jeder geloggten Frage (erste und Folgefragen)
   erzeugt ein Hintergrundlauf nach der gespeicherten Chat-Antwort auch die nicht ausgespielten
