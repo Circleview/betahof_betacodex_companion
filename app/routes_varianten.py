@@ -492,12 +492,12 @@ def short_title(question: str, lang: str, channel: str, email: str | None) -> st
 
 @router.get("/varianten/skill/{name}", include_in_schema=False)
 def skill_text(name: str):
-    """Skill als Textseite (Link auf der Testseite statt Kasten). Idee 9f755652: B zeigt den
+    """Skill als Textseite (Link auf der Testseite statt Kasten). Idee 9f755652: A (Beraterstimme) und B zeigen den
     Stand "current" der Testseite mit Versionsangabe in der ersten Zeile; ohne gespeicherte Version die Repo-Datei."""
-    files = {"beta-kodex-offen": SKILL_B_FILE, "tonalitaet": TONALITAET_FILE}
+    files = {"beraterstimme": llm.STIMME_FILE, "beta-kodex-offen": SKILL_B_FILE, "tonalitaet": TONALITAET_FILE}
     if name not in files:
         raise HTTPException(404, "Not Found")
-    key = {"beta-kodex-offen": ("b", "de")}.get(name)
+    key = {"beraterstimme": ("a", "de"), "beta-kodex-offen": ("b", "de")}.get(name)
     if key:
         stored, version = prompt_tuning.text(key[0], "current", key[1])
         if stored:

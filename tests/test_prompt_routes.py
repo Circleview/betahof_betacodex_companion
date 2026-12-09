@@ -304,6 +304,14 @@ def test_skill_link_shows_current_version_with_label_and_repo_text_without_store
     assert env.client.get("/varianten/skill/tonalitaet").text == "TONALITAET-TEXT"
 
 
+def test_skill_link_a_shows_voice_current_version_and_repo_text_without_store(env):
+    """Nutzerwunsch 2026-12-09: A verlinkt seine Beraterstimme wie B seinen Skill."""
+    assert env.client.get("/varianten/skill/beraterstimme").text == llm.load_stimme()
+    _adopt(env, "a", OK_VOICE)
+    text = env.client.get("/varianten/skill/beraterstimme").text
+    assert OK_VOICE in text and "A v2" in text.splitlines()[0]
+
+
 def test_skill_link_c_is_gone_even_with_stored_pair(env):
     prompt_tuning.adopt("c", C_TEXT, "Anna", "admin@test.local", None, [])  # Altbestand auf Produktion
     assert env.client.get("/varianten/skill/variante-c").status_code == 404

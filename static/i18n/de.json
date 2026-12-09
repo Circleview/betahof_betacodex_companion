@@ -331,6 +331,7 @@
   "varianten.forceChatTitle": "Dieselbe Frage ohne Themen-Check an den allgemeinen KI-Chat senden",
   "varianten.sources": "Quellen",
   "varianten.sourcesNone": "Keine belegten Quellen",
+  "varianten.skillVoiceLink": "Skill „Beraterstimme“ öffnen (wird A mitgegeben)",
   "varianten.skillMainLink": "Skill „Beta-Kodex offen“ öffnen (wird B mitgegeben)",
   "varianten.skillToneLink": "Skill „Tonalität – Macht der Sprache“ öffnen (im Haupt-Skill eingebunden)",
   "varianten.running": "Läuft … die Antwort erscheint hier, sobald sie fertig ist.",

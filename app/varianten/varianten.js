@@ -184,6 +184,7 @@ function columnNode(variant) {
   head.append(letter, titles);
   article.append(head, metaLine(col), answerNode(variant, col.data, col.status === 'running'));
   const skillLinks = {
+    a: [['beraterstimme', 'varianten.skillVoiceLink']],
     b: [['beta-kodex-offen', 'varianten.skillMainLink'], ['tonalitaet', 'varianten.skillToneLink']],
   }[variant];
   if (skillLinks) {

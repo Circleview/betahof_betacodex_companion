@@ -331,6 +331,7 @@
   "varianten.forceChatTitle": "Send the same question to the general AI chat without the topic check",
   "varianten.sources": "Sources",
   "varianten.sourcesNone": "No cited sources",
+  "varianten.skillVoiceLink": "Open skill “Advisor voice” (passed to A)",
   "varianten.skillMainLink": "Open skill “BetaCodex open” (passed to B)",
   "varianten.skillToneLink": "Open skill “Tone – power of language” (embedded in the main skill)",
   "varianten.running": "Running … the answer appears here once it is ready.",
