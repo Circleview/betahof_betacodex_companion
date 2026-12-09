@@ -101,3 +101,10 @@ def test_tracking_labels_exist_in_both_languages():
             assert f"evaluation.tracking.{key}" in d, (lang, key)
     assert "ungeprüft" in _i18n("de")["evaluation.tracking.hint"].lower()
     assert "unchecked" in _i18n("en")["evaluation.tracking.hint"].lower()
+
+
+def test_tracking_per100_skipped_for_list_events_and_hint_says_so():
+    js = (STATIC / "evaluation.js").read_text(encoding="utf-8")
+    assert "startsWith('list_')" in js
+    assert "Quellenseite" in _i18n("de")["evaluation.tracking.hint"]
+    assert "source page" in _i18n("en")["evaluation.tracking.hint"]

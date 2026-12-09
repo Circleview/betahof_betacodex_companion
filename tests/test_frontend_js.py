@@ -6567,3 +6567,6 @@ def test_tracking_installed_in_chat_and_import_page_with_version_query():
 def test_tracking_reader_dialog_carries_area():
     text = (STATIC_DIR / "question-sources.js").read_text()
     assert "dataset.trackArea" in text
+    # Auge in der Sidebar (#sidebar-sources-list) gehört zu "used", nicht zu "cite".
+    assert "openSourceViewDialog(sourceId, areaOf(a))" in text
+    assert "#sidebar-sources-list" in (STATIC_DIR / "source-tracking.js").read_text()

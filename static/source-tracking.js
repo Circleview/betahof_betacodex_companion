@@ -29,28 +29,29 @@ export function linkEvent(area, isAuthor, href, origin, type = 'click', button =
   return `${area}_original`;
 }
 
-function areaOf(el) {
+export function areaOf(el) {
   for (const [selector, area] of AREAS) if (el.closest(selector)) return area;
   return el.closest('dialog[data-track-area]')?.dataset.trackArea ?? null;
 }
 
-function onClick(ev) {
+// env ist nur für Tests austauschbar.
+export function handleClick(ev, env = { track, document, origin: location.origin, defer: setTimeout }) {
   const el = ev.target.closest?.('a, summary, .citation-ref');
   if (!el) return;
   if (el.matches('.citation-ref')) {
     // Gezählt wird nur das Aufklappen: wuchs die Kartenzahl nach dem Klick (Handler läuft nach uns)?
     if (ev.type !== 'click') return;
-    const before = document.querySelectorAll('.citation-card').length;
-    setTimeout(() => {
-      if (document.querySelectorAll('.citation-card').length > before) track('cite_open');
+    const before = env.document.querySelectorAll('.citation-card').length;
+    env.defer(() => {
+      if (env.document.querySelectorAll('.citation-card').length > before) env.track('cite_open');
     }, 0);
   } else if (el.matches('summary')) {
     // Kein toggle-Ereignis: der Neuaufbau der Liste setzt open selbst. Nur Klick auf zugeklappte Quelle.
-    if (ev.type === 'click' && el.closest('.chat-sources-list') && !el.parentElement.open) track('used_summary');
+    if (ev.type === 'click' && areaOf(el) === 'used' && !el.parentElement.open) env.track('used_summary');
   } else {
     const area = areaOf(el);
-    const event = area && linkEvent(area, el.classList.contains('citation-author-link'), el.getAttribute('href') || '', location.origin, ev.type, ev.button);
-    if (event) track(event);
+    const event = area && linkEvent(area, el.classList.contains('citation-author-link'), el.getAttribute('href') || '', env.origin, ev.type, ev.button);
+    if (event) env.track(event);
   }
 }
 
@@ -58,6 +59,6 @@ let installed = false;
 export function installSourceTracking() {
   if (installed) return;
   installed = true;
-  document.addEventListener('click', onClick, true);
-  document.addEventListener('auxclick', onClick, true);
+  document.addEventListener('click', handleClick, true);
+  document.addEventListener('auxclick', handleClick, true);
 }

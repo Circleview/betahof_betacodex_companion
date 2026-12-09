@@ -34,3 +34,80 @@ test('Mittelklick (auxclick Taste 1) zählt, andere auxclick-Tasten nicht', () =
 test('kaputte URL zählt nicht', () => {
   assert.equal(linkEvent('cite', false, 'http://[', ORIGIN), null);
 });
+
+// ---- Document-Listener mit Mini-DOM (Aufbau wie renderSidebarSources / buildSourcesList) ----
+import { handleClick, areaOf } from '../static/source-tracking.js';
+
+// Fake-Element: matches = eigene Selektoren, within = Selektor -> Vorfahr.
+function fake({ matches = [], within = {}, classes = [], href = '', parentOpen, dataset } = {}) {
+  const self = {
+    dataset,
+    parentElement: { open: parentOpen },
+    classList: { contains: (c) => classes.includes(c) },
+    getAttribute: (n) => (n === 'href' ? href : null),
+    matches: (sel) => matches.includes(sel),
+    closest(sel) {
+      const parts = sel.split(',').map((x) => x.trim());
+      if (parts.some((p) => matches.includes(p))) return self;
+      for (const p of parts) if (within[p]) return within[p];
+      return null;
+    },
+  };
+  return self;
+}
+const SIDEBAR = { '#sidebar-sources-list': {} };
+const CHAT = { '.chat-sources-list': {} };
+const click = (target, extra = {}) => ({ type: 'click', button: 0, target, ...extra });
+function run(target, extra) {
+  const seen = [];
+  handleClick(click(target, extra), { track: (e) => seen.push(e), document: { querySelectorAll: () => [] }, origin: ORIGIN, defer: () => {} });
+  return seen;
+}
+
+test('Seitenleiste: Original-, Autor:in-Link und summary zählen als used_*', () => {
+  assert.deepEqual(run(fake({ matches: ['a'], within: SIDEBAR, href: EXT })), ['used_original']);
+  assert.deepEqual(run(fake({ matches: ['a'], within: SIDEBAR, href: AUTHOR, classes: ['citation-author-link'] })), ['used_author']);
+  assert.deepEqual(run(fake({ matches: ['summary'], within: SIDEBAR, parentOpen: false })), ['used_summary']);
+  assert.deepEqual(run(fake({ matches: ['summary'], within: SIDEBAR, parentOpen: true })), []);
+});
+
+test('Chat-Quellenliste: summary zählt nur zugeklappt, Link im summary zählt nicht als summary', () => {
+  assert.deepEqual(run(fake({ matches: ['summary'], within: CHAT, parentOpen: false })), ['used_summary']);
+  assert.deepEqual(run(fake({ matches: ['a'], within: { ...CHAT, summary: {} }, href: EXT })), ['used_original']);
+});
+
+test('Lese-Dialog: Bereich aus data-track-area, Auge selbst zählt nicht', () => {
+  const dialog = { dataset: { trackArea: 'used' } };
+  assert.deepEqual(run(fake({ matches: ['a'], within: { 'dialog[data-track-area]': dialog }, href: EXT })), ['used_original']);
+  assert.equal(areaOf(fake({ within: SIDEBAR })), 'used');
+  assert.equal(areaOf(fake({ within: { '.citation-card': {} } })), 'cite');
+  assert.deepEqual(run(fake({ matches: ['a'], within: SIDEBAR, href: '/import.html?source=abc' })), []);
+});
+
+test('Quellenseite: Liste und Schlagwort-Übersicht zählen als list_original', () => {
+  assert.deepEqual(run(fake({ matches: ['a'], within: { '#source-list': {} }, href: EXT })), ['list_original']);
+  assert.deepEqual(run(fake({ matches: ['a'], within: { '.term-overview-sources': {} }, href: EXT })), ['list_original']);
+});
+
+test('Lese-Dialog: externer Link im Volltext zählt', () => {
+  const dialog = { dataset: { trackArea: 'cite' } };
+  assert.deepEqual(run(fake({ matches: ['a'], within: { 'dialog[data-track-area]': dialog, '.source-reader-text': {} }, href: EXT })), ['cite_original']);
+});
+
+test('.citation-ref: cite_open nur, wenn danach mehr Karten stehen', () => {
+  for (const [grows, expected] of [[true, ['cite_open']], [false, []]]) {
+    let cards = 0;
+    const seen = [];
+    const later = [];
+    handleClick(click(fake({ matches: ['.citation-ref'] })), {
+      track: (e) => seen.push(e),
+      document: { querySelectorAll: () => ({ length: cards }) },
+      origin: ORIGIN,
+      defer: (fn) => later.push(fn),
+    });
+    assert.deepEqual(seen, []);
+    if (grows) cards += 1;
+    later.forEach((fn) => fn());
+    assert.deepEqual(seen, expected);
+  }
+});

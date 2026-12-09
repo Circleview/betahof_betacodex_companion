@@ -11359,11 +11359,18 @@ def test_track_rejects_invalid_bodies(anon_client, body):
     assert _tracking_days() == {}
 
 
-def test_track_rate_limit_21st_call_per_minute(anon_client):
-    for _ in range(20):
+def test_track_rate_limit_61st_call_per_minute(anon_client):
+    for _ in range(60):
         assert anon_client.post("/api/track", json={"event": "list_summary"}).status_code == 204
     assert anon_client.post("/api/track", json={"event": "list_summary"}).status_code == 429
-    assert _tracking_total("list_summary") == 20
+    assert _tracking_total("list_summary") == 60
+
+
+def test_track_logged_in_users_are_not_rate_limited(anon_client):
+    # Session zuerst prüfen: Angemeldete verbrauchen kein Limit der Gast-IP.
+    login(anon_client, "angemeldet@test.local", users.QUELLEN_PFLEGER)
+    for _ in range(61):
+        assert anon_client.post("/api/track", json={"event": "cite_open"}).status_code == 204
 
 
 def test_tracking_file_holds_only_dates_and_event_names(anon_client):
@@ -11383,11 +11390,12 @@ def test_tracking_deletes_days_older_than_730_days(anon_client):
     assert "2999-01-01" in days
 
 
-def test_tracking_corrupt_file_is_renamed_and_restarts_at_zero(anon_client):
+def test_tracking_corrupt_file_restarts_at_zero_and_logs_warning(anon_client, caplog):
     source_tracking.FILE.write_text("{kaputt")
     assert anon_client.post("/api/track", json={"event": "cite_open"}).status_code == 204
-    assert source_tracking.FILE.with_suffix(".json.corrupt").read_text() == "{kaputt"
+    assert not list(source_tracking.FILE.parent.glob("*.corrupt"))
     assert _tracking_total("cite_open") == 1
+    assert any("source_tracking" in r.getMessage() for r in caplog.records)
 
 
 def _ask_first(client_, first=True):
@@ -11457,8 +11465,8 @@ def test_privacy_pages_describe_anonymous_source_tracking():
     de = (static / "datenschutz.html").read_text(encoding="utf-8")
     en = (static / "privacy.html").read_text(encoding="utf-8")
     for text, needles in (
-        (de, ("Nutzungsstatistik der Quellen", "keine IP-Adresse", "kein Cookie", "Server-Logs", "730 Tagen", "Art. 6 Abs. 1 lit. f")),
-        (en, ("Source usage statistics", "no IP address", "no cookie", "server logs", "730 days", "Art. 6(1)(f)")),
+        (de, ("Nutzungsstatistik der Quellen", "keine IP-Adresse", "kein Cookie", "Zähl-Aufrufe", "normale Fragen-Anfrage", "gekürzter IP-Adresse", "730 Tagen", "Art. 6 Abs. 1 lit. f")),
+        (en, ("Source usage statistics", "no IP address", "no cookie", "counting requests", "normal question request", "shortened IP address", "730 days", "Art. 6(1)(f)")),
     ):
         for needle in needles:
             assert needle in text, needle
