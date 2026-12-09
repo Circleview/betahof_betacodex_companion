@@ -1,5 +1,6 @@
 """Idee ec21da55: anonyme Tageszähler für Quellen-Klicks (Gäste im Chat/Embed)."""
 
+import logging
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -28,8 +29,8 @@ def record(event: str) -> None:
     with _lock:
         try:
             data = jsonstore.load(FILE, {})
-        except Exception:  # kaputte Datei: sichern, bei 0 weiterzählen
-            FILE.replace(FILE.with_suffix(".json.corrupt"))
+        except Exception:  # kaputte Datei: Warnung, bei 0 weiterzählen
+            logging.getLogger(__name__).warning("source_tracking: Datei nicht lesbar, Zähler starten bei 0", exc_info=True)
             data = {}
         data = {day: counts for day, counts in data.items() if day >= cutoff}
         day = data.setdefault(today.isoformat(), {})

@@ -995,11 +995,14 @@ def synthesize_speech(payload: SpeechIn, request: Request, x_lang: str = Header(
 def track_source_event(payload: TrackIn, request: Request):
     # Idee ec21da55: anonymer Klick-Zähler; Angemeldete zählen nie. Die IP dient nur dem
     # Rate-Limit im Arbeitsspeicher; der Access-Log verwirft diesen Pfad (main._HideSearchQuery).
+    # Angemeldete zuerst: sie zählen nie und verbrauchen kein Limit der (geteilten) Gast-IP.
+    if main._get_current_user_email(request):
+        return Response(status_code=204)
     ip = request.client.host if request.client else "unknown"
-    if ratelimit.is_rate_limited(f"track-ip:{ratelimit.ip_key(ip)}", max_requests=20, window_seconds=60):
+    # 60/min: viele Gäste können hinter einer IP (NAT) sitzen.
+    if ratelimit.is_rate_limited(f"track-ip:{ratelimit.ip_key(ip)}", max_requests=60, window_seconds=60):
         raise HTTPException(429, i18n.get_message("rate_limited", request.headers.get("x-lang", i18n.DEFAULT_LANG)))
-    if not main._get_current_user_email(request):
-        source_tracking.record(payload.event)
+    source_tracking.record(payload.event)
     return Response(status_code=204)
 
 

@@ -427,7 +427,7 @@ Andere MCP-Clients brauchen die Adresse `https://companion.betahof.com/mcp`
   Autor:in, je Chat/Verwendete Quellen/Quellenliste) und wie viele neue
   Gast-Konversationen beginnen. Nur Tageszähler je Klickart in
   `data/source_tracking.json` (730 Tage), keine IP, Quelle oder Konto;
-  Angemeldete zählen nie; `POST /api/track` (20/Min je IP, nicht im
+  Angemeldete zählen nie; `POST /api/track` (60/Min je IP, nicht im
   Access-Log). Auswertung als Tabelle auf `evaluation.html` über
   `GET /api/source-tracking` (nur System-Admin, unabhängig vom
   Varianten-Schalter). Code: `app/source_tracking.py`, `static/source-tracking.js`.

@@ -315,7 +315,7 @@
       "dot": "violet",
       "title": "Quellen-Tracking (anonym, nur Gäste im Chat und Embed)",
       "items": [
-        "Browser (source-tracking.js) -> POST /api/track (nur Klickart, 204; Rate-Limit 20/Min je IP, 422 bei unbekannter Art; gültige Session zählt nie; Pfad nicht im Access-Log) -> app/source_tracking.py -> data/source_tracking.json (Tag -> Art -> Anzahl, 730 Tage)",
+        "Browser (source-tracking.js) -> POST /api/track (nur Klickart, 204; Rate-Limit 60/Min je IP, Angemeldete zuerst geprüft, 422 bei unbekannter Art; gültige Session zählt nie; Pfad nicht im Access-Log) -> app/source_tracking.py -> data/source_tracking.json (Tag -> Art -> Anzahl, 730 Tage)",
         "Konversationen: /api/ask zählt die Erstfrage ohne Login als conversation; Auswertung: GET /api/source-tracking (System-Admin) -> Abschnitt in evaluation.html"
       ]
     },

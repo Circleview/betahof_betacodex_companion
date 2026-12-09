@@ -316,7 +316,7 @@ function renderTracking() {
   };
   for (const [event, c] of Object.entries(tracking.counts)) {
     if (event === 'conversation') continue;
-    addRow(t(`evaluation.tracking.event.${event}`), c.period, c.total, conv.period ? fmt((c.period / conv.period) * 100, 1) : '–');
+    addRow(t(`evaluation.tracking.event.${event}`), c.period, c.total, conv.period && !event.startsWith('list_') ? fmt((c.period / conv.period) * 100, 1) : '–');
   }
   addRow(t('evaluation.tracking.conversations'), conv.period, conv.total, '');
   $('eval-tracking').hidden = false;

@@ -745,7 +745,7 @@
   "evaluation.loadFailed": "Die Auswertung konnte nicht geladen werden. Bitte später erneut versuchen.",
   "evaluation.disabled": "Das Experiment ist ausgeschaltet. Die Auswertung startet, sobald die Varianten laufen.",
   "evaluation.tracking.heading": "Quellen-Nutzung (Gäste)",
-  "evaluation.tracking.hint": "Ungeprüfte, anonyme Zählung: nur die Klickart, nur Gäste im Chat und Embed, je Tag eine Zahl. Angemeldete zählen nie.",
+  "evaluation.tracking.hint": "Ungeprüfte, anonyme Zählung: nur die Klickart, nur Gäste im Chat und Embed, je Tag eine Zahl. Angemeldete zählen nie. Die Quellenseite gehört nicht zu den Chat-Konversationen, dort steht in der Spalte „Je 100 Konversationen“ „–“.",
   "evaluation.tracking.colEvent": "Klickart",
   "evaluation.tracking.colPeriod": "Letzte 30 Tage",
   "evaluation.tracking.colTotal": "Gesamt",

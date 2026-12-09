@@ -1,3 +1,4 @@
+import { areaOf } from '/source-tracking.js?v=ec21da55';
 import { t, getLang } from '/i18n.js';
 import { renderMarkdown } from '/markdown.js';
 import { hasRole } from '/auth.js';
@@ -388,7 +389,7 @@ function appendViewSourceLink(container, sourceId) {
   a.addEventListener('click', (e) => {
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
-    openSourceViewDialog(sourceId, a.closest('.chat-sources-list') ? 'used' : 'cite');
+    openSourceViewDialog(sourceId, areaOf(a));
   });
   container.appendChild(a);
   attachConversationHandoff(a);

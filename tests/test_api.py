@@ -11464,6 +11464,7 @@ def test_privacy_pages_describe_anonymous_source_tracking():
     static = Path(main_module.STATIC_DIR)
     de = (static / "datenschutz.html").read_text(encoding="utf-8")
     en = (static / "privacy.html").read_text(encoding="utf-8")
+    de, en = " ".join(de.split()), " ".join(en.split())  # Zeilenumbrüche im HTML ignorieren
     for text, needles in (
         (de, ("Nutzungsstatistik der Quellen", "keine IP-Adresse", "kein Cookie", "Zähl-Aufrufe", "normale Fragen-Anfrage", "gekürzter IP-Adresse", "730 Tagen", "Art. 6 Abs. 1 lit. f")),
         (en, ("Source usage statistics", "no IP address", "no cookie", "counting requests", "normal question request", "shortened IP address", "730 days", "Art. 6(1)(f)")),

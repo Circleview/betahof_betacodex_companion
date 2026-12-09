@@ -1,7 +1,12 @@
 // Idee ec21da55: anonyme Zählung der Quellen-Klicks (nur die Klickart, nie Quelle/Konto).
 // Der Server zählt nur Gäste; Angemeldete erhalten 204 ohne Zählung.
 
-const AREAS = [['.citation-card', 'cite'], ['.chat-sources-list', 'used'], ['#source-list', 'list']];
+// Verwendete Quellen: Chat-Liste und Seitenleiste (ol ohne Klasse). Quellenseite: Liste und Schlagwort-Übersicht.
+const AREAS = [
+  ['.citation-card', 'cite'],
+  ['.chat-sources-list, #sidebar-sources-list', 'used'],
+  ['#source-list, .term-overview-sources', 'list'],
+];
 
 export function track(event) {
   try {
@@ -35,7 +40,7 @@ export function areaOf(el) {
 }
 
 // env ist nur für Tests austauschbar.
-export function handleClick(ev, env = { track, document, origin: location.origin, defer: setTimeout }) {
+export function handleClick(ev, env = { track, document, origin: location.origin, defer: (fn) => setTimeout(fn, 0) }) {
   const el = ev.target.closest?.('a, summary, .citation-ref');
   if (!el) return;
   if (el.matches('.citation-ref')) {

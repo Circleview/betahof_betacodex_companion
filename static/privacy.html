@@ -182,8 +182,9 @@
   to our server. We also count how many new conversations start without
   signing in. Per day we store only the date and a number per kind. We
   store no IP address, no question, no source, no account and set no
-  cookie for this; these requests do not appear in our server logs either.
-  We process your IP address in working memory only, to limit abuse, and do
+  cookie for this. The counting requests for clicks do not appear in our
+  server logs; we count the new conversation through the normal question
+  request. Rejected bot requests are logged with a shortened IP address. We process your IP address in working memory only, to limit abuse, and do
   not store it permanently. Legal basis: Art. 6(1)(f) GDPR (legitimate
   interest in improving how sources are presented).</p>
 

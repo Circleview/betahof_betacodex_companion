@@ -6570,3 +6570,8 @@ def test_tracking_reader_dialog_carries_area():
     # Auge in der Sidebar (#sidebar-sources-list) gehört zu "used", nicht zu "cite".
     assert "openSourceViewDialog(sourceId, areaOf(a))" in text
     assert "#sidebar-sources-list" in (STATIC_DIR / "source-tracking.js").read_text()
+
+
+def test_tracking_default_defer_is_not_called_as_method():
+    # setTimeout als Objekt-Methode (env.defer(...)) wirft im Browser "Illegal invocation".
+    assert "defer: (fn) => setTimeout(fn, 0)" in (STATIC_DIR / "source-tracking.js").read_text()
