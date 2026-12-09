@@ -17,7 +17,7 @@ import anthropic
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from fastapi.responses import FileResponse, PlainTextResponse, Response
 
-from app import i18n, llm, ratelimit, routes_ask, web_images, web_search_tool
+from app import i18n, llm, prompt_tuning, ratelimit, routes_ask, web_images, web_search_tool
 from app import usage as usage_log
 from app import users
 from app import main
@@ -106,7 +106,7 @@ def _result(variant: str, model: str, started: float, **fields) -> dict:
         "variant": variant, "status": "ok", "model": model, "seconds": round(_now() - started, 1),
         "answer": "", "offer": False, "sources": [], "web_sources": [], "web_images": [],
         "usage": None, "cost_usd": None, "cost_eur": None, "usd_to_eur": None, "fx_date": None,  # None = unbekannt, nie 0
-        "incomplete": False, "error": None,
+        "incomplete": False, "error": None, "prompt_version": None,  # None = Repo-Text, nie eine Nummer
     }
     out.update(fields)
     return out
@@ -142,19 +142,19 @@ def _slim(ref) -> dict:
     return {k: d[k] for k in _SOURCE_KEYS}
 
 
-def _failure(variant: str, model: str, started: float, exc: Exception) -> dict:
+def _failure(variant: str, model: str, started: float, exc: Exception, prompt_version=None) -> dict:
     logging.getLogger("app.main").exception("Variante %s fehlgeschlagen", variant)
     cost = _with_cost(getattr(exc, "usage_dict", None))  # Verbrauch vor dem Abbruch (_call_claude) zählt
     if isinstance(exc, HTTPException):
-        return _result(variant, model, started, status="error", error=str(exc.detail), **cost)
+        return _result(variant, model, started, prompt_version=prompt_version, status="error", error=str(exc.detail), **cost)
     if isinstance(exc, FileNotFoundError):
-        return _result(variant, model, started, status="error", error=f"Skill-Datei fehlt: {Path(exc.filename or '').name}", **cost)
-    return _result(variant, model, started, status="error", error=type(exc).__name__, **cost)
+        return _result(variant, model, started, prompt_version=prompt_version, status="error", error=f"Skill-Datei fehlt: {Path(exc.filename or '').name}", **cost)
+    return _result(variant, model, started, prompt_version=prompt_version, status="error", error=type(exc).__name__, **cost)
 
 
 # --- A: heutiger Chat ---
 
-def _run_a(question: str, lang: str, email: str | None, history=()) -> dict:
+def _run_a(question: str, lang: str, email: str | None, history=(), prompt: str = "live") -> dict:
     started = _now()
     history = list(history)
     try:
@@ -164,7 +164,7 @@ def _run_a(question: str, lang: str, email: str | None, history=()) -> dict:
         info: dict = {}
         events = routes_ask._ask_event_stream(
             question, chunks, lang, bios or None, refs, [r.text for r in refs], embedding, history, False, None,
-            {"channel": "varianten_a", "email": email}, True, info=info,
+            {"channel": "varianten_a", "email": email}, True, info=info, prompt=prompt,
         )
         answer, sources, error, timed_out = "", [], None, False
         try:
@@ -186,7 +186,7 @@ def _run_a(question: str, lang: str, email: str | None, history=()) -> dict:
         return _result(
             "a", llm.MODEL_NAME, started, status=status, answer=answer, error=error,
             sources=[{k: s.get(k) for k in _SOURCE_KEYS} for s in sources],
-            **_with_cost(info.get("usage")),
+            prompt_version=info.get("prompt_version"), **_with_cost(info.get("usage")),
         )
     except Exception as exc:
         return _failure("a", llm.MODEL_NAME, started, exc)
@@ -360,13 +360,15 @@ def _read_skill(path: Path) -> str:
 
 
 def _run_b(question: str, lang: str, email: str | None, history=(), web_pics: bool = True, on_event=None,
-           context=None, stop=None, highlights: bool = False) -> dict:
+           context=None, stop=None, highlights: bool = False, prompt: str = "live") -> dict:
     """context = (chunks, refs, bios) aus dem Chat (Idee 6293338a): keine zweite Suche.
     highlights: nur die Route /varianten rechnet Quellen-Highlights (Rollout/Stream sparen die CPU)."""
     started = _now()
+    version = None
     try:
         qlang = _answer_lang(question)
-        system = f"{_read_skill(SKILL_B_FILE)}\n\n{_read_skill(TONALITAET_FILE)}"  # fehlt eine Datei: kein Modellaufruf
+        skill, version = prompt_tuning.text("b", prompt, qlang)
+        system = f"{skill or _read_skill(SKILL_B_FILE)}\n\n{_read_skill(TONALITAET_FILE)}"  # fehlt eine Datei: kein Modellaufruf
         embedding = None
         if context is not None:
             chunks, refs, bios = context
@@ -394,6 +396,7 @@ def _run_b(question: str, lang: str, email: str | None, history=(), web_pics: bo
         sources = [_slim(r) for r in _redact_restricted_refs(with_images, sources_by_id, True)]
         result = _finish_claude("b", MODEL_B, started, message, usage_dict, stop_reason, lang=lang, sources=sources,
                                 web_pics=web_pics)
+        result["prompt_version"] = version
         if highlights and embedding is not None:  # wie im Chat (ohne Zitate: lokaler Satz), kein Modellaufruf
             try:  # Fehler hier darf die bezahlte Antwort nicht zum Spaltenfehler machen
                 routes_ask._done_event(result["answer"], refs, [r.text for r in refs], embedding, {}, sources_by_id, True)
@@ -403,39 +406,43 @@ def _run_b(question: str, lang: str, email: str | None, history=(), web_pics: bo
                 logging.getLogger("app.main").exception("Highlights der Variante B fehlgeschlagen")
         return result
     except Exception as exc:
-        return _failure("b", MODEL_B, started, exc)
+        return _failure("b", MODEL_B, started, exc, version)
 
 
 def _run_c(question: str, lang: str, email: str | None, offen: bool, history=(), web_pics: bool = True,
-           on_event=None, stop=None) -> dict:
+           on_event=None, stop=None, prompt: str = "live") -> dict:
     started = _now()
+    version = None
     try:
         qlang = _answer_lang(question)
-        system = _read_skill(SKILL_C_FILE[qlang]) + ("" if offen else f"\n\n{_C_THEMA}")
+        skill, version = prompt_tuning.text("c", prompt, qlang)
+        system = (skill or _read_skill(SKILL_C_FILE[qlang])) + ("" if offen else f"\n\n{_C_THEMA}")
         message, usage_dict, stop_reason = _call_claude(
             MODEL_C, system, f"Frage: {question}", "varianten_c", email, qlang, history, on_event=on_event, stop=stop
         )
-        return _finish_claude("c", MODEL_C, started, message, usage_dict, stop_reason, offer_allowed=not offen, lang=lang,
-                              web_pics=web_pics)
+        result = _finish_claude("c", MODEL_C, started, message, usage_dict, stop_reason, offer_allowed=not offen, lang=lang,
+                                web_pics=web_pics)
+        result["prompt_version"] = version
+        return result
     except Exception as exc:
-        return _failure("c", MODEL_C, started, exc)
+        return _failure("c", MODEL_C, started, exc, version)
 
 
 # --- Routen ---
 
 @router.post("/api/varianten/a", dependencies=[Depends(_limit)])
 def variante_a(body: VariantenIn, request: Request, x_lang: str = Header(default=i18n.DEFAULT_LANG)):
-    return _run_a(body.question, _lang(x_lang), _email(request))
+    return _run_a(body.question, _lang(x_lang), _email(request), prompt="current")
 
 
 @router.post("/api/varianten/b", dependencies=[Depends(_limit)])
 def variante_b(body: VariantenIn, request: Request, x_lang: str = Header(default=i18n.DEFAULT_LANG)):
-    return _run_b(body.question, _lang(x_lang), _email(request), highlights=True)
+    return _run_b(body.question, _lang(x_lang), _email(request), highlights=True, prompt="current")
 
 
 @router.post("/api/varianten/c", dependencies=[Depends(_limit)])
 def variante_c(body: VariantenIn, request: Request, x_lang: str = Header(default=i18n.DEFAULT_LANG)):
-    return _run_c(body.question, _lang(x_lang), _email(request), body.offen)
+    return _run_c(body.question, _lang(x_lang), _email(request), body.offen, prompt="current")
 
 
 @router.post("/api/varianten/titel", dependencies=[Depends(_limit)])

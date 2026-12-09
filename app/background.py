@@ -21,6 +21,7 @@ from app import (
     i18n,
     image_review,
     monitoring,
+    prompt_tuning,
     question_log,
     source_discovery,
     source_images,
@@ -658,6 +659,7 @@ QUESTION_LOG_PURGE_INTERVAL_SECONDS = 24 * 3600
 
 def _purge_expired_question_log_entries_once() -> None:
     question_log.purge_older_than(QUESTION_LOG_RETENTION_DAYS)
+    prompt_tuning.purge_older_than(QUESTION_LOG_RETENTION_DAYS)  # Idee 9f755652: Feedback mit E-Mail, gleiche Frist
 
 
 def _reindex_one_source(source_id: str, data: dict, only_changed: bool) -> bool:

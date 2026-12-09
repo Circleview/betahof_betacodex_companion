@@ -17,6 +17,7 @@ from app import (
     i18n,
     llm,
     mail,
+    prompt_tuning,
     question_log,
     ratelimit,
     tts,
@@ -125,6 +126,7 @@ def _ask_event_stream(
     answer_extra=None,
     info=None,
     fallback=None,
+    prompt="live",
 ):
     """Generator für die NDJSON-Stream-Antwort von /api/ask: ein frühes
     "sources"-Event (Titel/Autor:in/Link, siehe unten), dann ein "delta"-
@@ -161,8 +163,9 @@ def _ask_event_stream(
     offered_counts = [len(images) for images in offered_images]
 
     started = time.monotonic()
-    if info is None and main.answer_variants_enabled():
-        info = {}  # Idee c17c5b0f: Verbrauch von A fürs Fragen-Log
+    pass_info = info is not None or main.answer_variants_enabled()
+    if info is None:
+        info = {}  # Idee c17c5b0f: Verbrauch von A fürs Fragen-Log; Idee 9f755652: Version der Anweisung
     buffer = ""
     sent_len = 0
     label_resolved = False
@@ -178,7 +181,11 @@ def _ask_event_stream(
     try:
         # info (Idee dce2e57f, Variantenseite): nimmt Verbrauch und Stopp-Grund
         # der Antwort entgegen; nur übergeben, wenn der Aufrufer es verlangt.
-        extra = {} if info is None else {"info": info}
+        extra = {"info": info} if pass_info else {}
+        # Idee 9f755652: gespeicherte Stimme (live im Chat, current auf /varianten); ohne sie bleibt alles beim Alten.
+        voice, info["prompt_version"] = prompt_tuning.text("a", prompt, lang)
+        if voice is not None:
+            extra["system_prompt"] = llm.build_chat_system(lang, voice)
         for delta in llm.stream_answer_question(
             question_text, llm_chunks, lang=lang, author_bios=author_bios, history=history, usage=usage, **extra
         ):
