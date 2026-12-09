@@ -124,7 +124,8 @@ def _clip_variant(text: str) -> str:
     return text if len(text) <= VARIANT_MAX_CHARS else text[: VARIANT_MAX_CHARS - 1] + "…"
 
 
-def set_answer(entry_id: str, answer: str, served: str | None = None, meta: dict[str, dict] | None = None) -> None:
+def set_answer(entry_id: str, answer: str, served: str | None = None, meta: dict[str, dict] | None = None,
+               prompts: dict[str, int | None] | None = None) -> None:
     """Nutzerwunsch (Livegang-Vorbereitung, 2026-09-10): ergänzt einen
     first_question-Eintrag nachträglich um die Antwort. log_question() läuft
     bewusst schon VOR der eigentlichen RAG-Suche/Antwort-Erzeugung (siehe
@@ -145,6 +146,8 @@ def set_answer(entry_id: str, answer: str, served: str | None = None, meta: dict
                     entry["variant"] = served.upper()
                 if meta:
                     entry.setdefault("variant_meta", {}).update(meta)
+                if prompts:  # Idee 9f755652: Version der Anweisung je Variante (None = Repo-Text)
+                    entry.setdefault("prompts", {}).update(prompts)
                 _try_save(entries)
                 return
 
@@ -352,10 +355,12 @@ _SLOTS = (1, 2, 3)
 REVIEW_QUIET = timedelta(minutes=30)  # Konversation gilt als fertig, wenn so lange keine Frage mehr kam
 
 
-def set_variants(entry_id: str, variants: dict[str, str], meta: dict[str, dict] | None = None) -> bool:
+def set_variants(entry_id: str, variants: dict[str, str], meta: dict[str, dict] | None = None,
+                 prompts: dict[str, int | None] | None = None) -> bool:
     """Ergänzt die übergebenen Varianten (gekürzt wie "answer") und optional
     je Schlüssel variant_meta (status, model, cost_eur, seconds, started) in
-    einem Schreibvorgang; nicht übergebene Schlüssel bleiben unverändert."""
+    einem Schreibvorgang; nicht übergebene Schlüssel bleiben unverändert.
+    prompts = Version der Anweisung je Variante (None = Repo-Text), wird zusammengeführt."""
     clean = {key: _clip_variant(text) for key, text in variants.items()}
     with _question_log_lock:
         entries = _writable()
@@ -367,6 +372,8 @@ def set_variants(entry_id: str, variants: dict[str, str], meta: dict[str, dict] 
                     entry.setdefault("variants", {}).update(clean)
                 if meta:
                     entry.setdefault("variant_meta", {}).update(meta)
+                if prompts:
+                    entry.setdefault("prompts", {}).update(prompts)
                 return _try_save(entries)
         return False
 

@@ -1,7 +1,8 @@
 # Idee 313ad93d: aus app/main.py ausgelagert (Verhalten unverändert).
 
 import json
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Header, Request
+import logging
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Header, Query, Request
 from fastapi.responses import RedirectResponse, Response, StreamingResponse
 from app import (
     audit,
@@ -13,6 +14,7 @@ from app import (
     mail,
     mcp_server,
     question_log,
+    prompt_tuning,
     ratelimit,
     source_suggestions,
     summarization,
@@ -461,17 +463,45 @@ def submit_answer_feedback(
     return MessageOut(detail=i18n.get_message("feedback_sent", x_lang))
 
 
+_PROMPT_FILTER = r"^(repo|\d{1,6})$"
+
+
+def _prompt_options(entries: list[dict]) -> dict[str, list[dict]]:
+    """Für die Auswahlfelder: je Variante die im Log vorkommenden Versionen ("repo" = Repo-Text);
+    removed = Nummer nicht mehr im Speicher (gekappt). Wirft nie."""
+    out: dict[str, list[dict]] = {}
+    for k in "abc":
+        seen = {e["prompts"][k] for e in entries if k in (e.get("prompts") or {})}
+        try:
+            stored = {v["v"] for v in prompt_tuning.state(k)["versions"]}
+        except Exception:
+            logging.getLogger(__name__).exception("Prompt-Versionen nicht lesbar")
+            stored = None
+        nums = sorted(v for v in seen if isinstance(v, int))
+        out[k] = ([{"value": "repo", "removed": False}] if None in seen else []) + [
+            {"value": v, "removed": bool(stored) and v not in stored} for v in nums
+        ]
+    return out
+
+
 @router.get("/api/evaluation")
 def get_evaluation(
     _user: str = Depends(main.require_role(users.SYSTEM_ADMIN)),
     x_lang: str = Header(default=i18n.DEFAULT_LANG),
+    a: str | None = Query(None, pattern=_PROMPT_FILTER),
+    b: str | None = Query(None, pattern=_PROMPT_FILTER),
+    c: str | None = Query(None, pattern=_PROMPT_FILTER),
 ):
     # Idee 9d6a8257: Aggregate ohne IDs/E-Mails/Texte, hinter dem Experiment-Schalter.
     from app import evaluation
 
     if not main.answer_variants_enabled():
         raise HTTPException(409, i18n.get_message("experiment_disabled", x_lang))
-    return {"variants": evaluation.aggregate(question_log.list_entries())}
+    entries = question_log.list_entries()
+    wanted = {k: (None if v == "repo" else int(v)) for k, v in (("a", a), ("b", b), ("c", c)) if v is not None}
+    # Idee 9f755652: Einträge ohne "prompts" (Altbestand) fallen beim Filtern heraus.
+    kept = [e for e in entries if all(k in (e.get("prompts") or {}) and e["prompts"][k] == v for k, v in wanted.items())]
+    return {"variants": evaluation.aggregate(kept), "prompt_versions": _prompt_options(entries)}
 
 
 @router.post("/api/answer-rating", response_model=MessageOut)

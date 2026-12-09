@@ -181,7 +181,7 @@ def test_http_roles(http):
 def test_http_admin_ok_only_variants(http, monkeypatch):
     login(http, "admin@example.org", users.SYSTEM_ADMIN)
     body = http.get("/api/evaluation").json()
-    assert set(body) == {"variants"}
+    assert set(body) == {"variants", "prompt_versions"}
     assert set(body["variants"]) == {"a", "b", "c"}
 
 

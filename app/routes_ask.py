@@ -296,7 +296,8 @@ def _ask_event_stream(
             # Idee 6293338a: nach einem Fallback hält die Meta von B/C den Grund; nur der Rest läuft im Hintergrund.
             todo = "bc".replace((fallback or {}).get("key", ""), "")
             meta = {**varianten_rollout.waiting_meta(todo), "a": a, **(fallback or {}).get("meta", {})}
-        question_log.set_answer(log_id, log_answer, served=("a" if variants_on else None), meta=meta)
+        question_log.set_answer(log_id, log_answer, served=("a" if variants_on else None), meta=meta,
+                                prompts={"a": info.get("prompt_version")})
         varianten_rollout.start(log_id, question_text, history, lang, todo)
 
     # Backlog (2026-07-31, ergaenzt 2026-08-03): der fertige Antworttext

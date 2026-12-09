@@ -201,6 +201,8 @@ class QuestionLogEntryOut(BaseModel):
     # Kosten (variant_meta); fehlen bei Altbestand und ausgeschaltetem Schalter.
     variants: dict[str, str] | None = None
     variant_meta: dict[str, dict] | None = None
+    # Idee 9f755652: Version der Anweisung je Variante (None = Repo-Text); fehlt bei Altbestand.
+    prompts: dict[str, int | None] | None = None
     timestamp: str
 
 
