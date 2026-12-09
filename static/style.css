@@ -7119,6 +7119,36 @@ details a {
   background: var(--eval-color);
 }
 
+/* Idee ec21da55: Tabelle Quellen-Nutzung (Gäste). Handy: Tabelle scrollt im Rahmen. */
+#eval-tracking {
+  overflow-x: auto;
+}
+
+.eval-table {
+  width: 100%;
+  margin-top: 0.75rem;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.eval-table th,
+.eval-table td {
+  padding: 0.4rem 0.75rem;
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+}
+
+.eval-table th {
+  color: var(--color-text-muted);
+  font-weight: 600;
+}
+
+.eval-table .eval-num,
+.eval-table th:not(:first-child) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
 /* Ganze Konversation je Variante: Runden untereinander, ab Runde 2 die volle Folgefrage. */
 .review-card-body:has(.review-turn) {
   height: min(70vh, 640px);

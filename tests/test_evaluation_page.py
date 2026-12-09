@@ -75,3 +75,29 @@ def test_gauss_charts_explain_mean_and_sigma_lines():
     assert html.count('data-i18n="evaluation.keySigma"') == 2 and html.count('data-i18n="evaluation.keyMean"') == 2
     de, en = _i18n("de"), _i18n("en")
     assert "σ" in de["evaluation.keySigma"] and "σ" in en["evaluation.keySigma"]
+
+
+# Idee ec21da55: Abschnitt "Quellen-Nutzung" (anonyme Zählung), unabhängig vom Varianten-Schalter.
+TRACKING_EVENTS = [
+    "cite_open", "cite_author", "cite_original", "used_summary", "used_original",
+    "used_author", "list_summary", "list_original", "list_author_filter",
+]
+
+
+def test_tracking_section_has_own_fetch_and_sits_outside_variant_content():
+    html = (STATIC / "evaluation.html").read_text(encoding="utf-8")
+    js = (STATIC / "evaluation.js").read_text(encoding="utf-8")
+    assert 'id="eval-tracking"' in html
+    assert html.index('id="eval-tracking"') > html.index('id="eval-content"')
+    assert "/api/source-tracking" in js
+
+
+def test_tracking_labels_exist_in_both_languages():
+    for lang in ("de", "en"):
+        d = _i18n(lang)
+        missing = [e for e in TRACKING_EVENTS if f"evaluation.tracking.event.{e}" not in d]
+        assert not missing, (lang, missing)
+        for key in ("heading", "hint", "colEvent", "colPeriod", "colTotal", "colPer100", "conversations"):
+            assert f"evaluation.tracking.{key}" in d, (lang, key)
+    assert "ungeprüft" in _i18n("de")["evaluation.tracking.hint"].lower()
+    assert "unchecked" in _i18n("en")["evaluation.tracking.hint"].lower()
