@@ -319,6 +319,21 @@ def test_b_fake_links_become_plain_text_real_links_stay(env):
     assert [s["url"] for s in body["web_sources"]] == [REAL]
 
 
+def test_b_web_citations_become_numbers_at_sentence_end_like_a(env):
+    other = "https://other.example.org/zwei"
+    cite = lambda *urls: [SimpleNamespace(type="web_search_result_location", url=u) for u in urls]
+    blocks = _msg("", urls=(REAL, other)).content[:2] + [
+        SimpleNamespace(type="text", text="Kuratiert [1]. "),
+        SimpleNamespace(type="text", text="Aus dem Netz belegt.", citations=cite(REAL)),
+        SimpleNamespace(type="text", text=" Zwei Belege", citations=cite(other, REAL, "https://erfunden.example.org")),
+        SimpleNamespace(type="text", text=". Ohne Beleg."),
+    ]
+    body = _b_ok(env, "", blocks=blocks)
+    # Web-Karten hinter Quelle Eins: REAL = [2], other = [3]; unechte URL fällt weg
+    assert body["answer"] == "Kuratiert [1]. Aus dem Netz belegt [2]. Zwei Belege [3] [2]. Ohne Beleg."
+    assert [r["url"] for r in body["web_refs"]] == [REAL, other]
+
+
 def test_b_invalid_image_marker_removed_valid_one_kept(env):
     body = _b_ok(env, "Eins [bild:1.1] und zwei [bild:9.9] drei.")
     assert "[bild:1.1]" in body["answer"] and "[bild:9.9]" not in body["answer"]

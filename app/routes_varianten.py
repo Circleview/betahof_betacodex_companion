@@ -206,6 +206,35 @@ def _text_after_last_search(content) -> str:
         return ""
 
 
+_CITE_MARK_RE = re.compile("\ue000([^\ue001]*)\ue001")
+_CITE_TAIL_RE = re.compile(r"[.!?:;,]?\s*\Z")
+
+
+def _text_with_cite_marks(content) -> str:
+    """Wie _text_after_last_search, aber jeder Textblock mit Web-Beleg (citations der Websuche)
+    bekommt an seinem Satzende (vor dem Satzzeichen) eine Marke je URL; _number_cite_marks
+    macht daraus [n] passend zur Web-Karte. Wie A: [n] am Satzende, nur wo das Modell belegt."""
+    if not _text_after_last_search(content):
+        return ""
+    last = max((i for i, b in enumerate(content) if b.type in llm._WEB_SEARCH_BLOCK_TYPES), default=-1)
+    parts = []
+    for block in content[last + 1:]:
+        if block.type != "text":
+            continue
+        text = block.text
+        urls = dict.fromkeys(u for c in getattr(block, "citations", None) or [] if (u := getattr(c, "url", None)))
+        if urls:
+            cut = _CITE_TAIL_RE.search(text).start()
+            text = text[:cut] + "".join(f"\ue000{u}\ue001" for u in urls) + text[cut:]
+        parts.append(text)
+    return "".join(parts).strip()
+
+
+def _number_cite_marks(text: str, cited: list[str], offset: int) -> str:
+    numbers = {u: offset + i + 1 for i, u in enumerate(cited)}
+    return _CITE_MARK_RE.sub(lambda m: f" [{numbers[m.group(1)]}]" if m.group(1) in numbers else "", text)
+
+
 def _cited_urls(content, answer: str, real: set[str]) -> list[str]:
     """Echte Treffer-URLs, die die Antwort tatsächlich nennt (Links oder
     Zitate der Websuche), in Reihenfolge des ersten Auftretens."""
@@ -342,12 +371,12 @@ def _finish_claude(variant, model, started, message, usage_dict, stop, **kw):
 
 
 def _finish_claude_unchecked(variant, model, started, message, usage_dict, stop, offer_allowed=False, lang="de", sources=None,
-                   web_pics=True):
+                   web_pics=True, cite_marks=False):
     """Antwort bereinigen (nur echte Links, gültige Bild-Marker) und Bilder suchen."""
     if message is None:
         return _result(variant, model, started, status="timeout")
     real = web_search_tool.real_search_result_urls(message)
-    text = _text_after_last_search(message.content)
+    text = _text_with_cite_marks(message.content) if cite_marks else _text_after_last_search(message.content)
     status = stop if stop in _STOP_STATUS or stop == "timeout" else "ok"
     if not text and status == "ok":
         status = "no_text"
@@ -357,6 +386,8 @@ def _finish_claude_unchecked(variant, model, started, message, usage_dict, stop,
     offered = [len(s["images"]) for s in sources or []]
     text = llm.filter_image_markers(_drop_unreal_links(_CONTROL_RE.sub("", text), real), offered)
     cited = _cited_urls(message.content, text, real)
+    if cite_marks:  # Nummern wie _links_to_cards: Web-Karten hinter den kuratierten Quellen
+        text = _number_cite_marks(text, cited, len(sources or []))
     titles = _titles(message.content)
     web_images_out = web_image_entries(cited) if web_pics else []
     return _result(
@@ -406,7 +437,7 @@ def _run_b(question: str, lang: str, email: str | None, history=(), web_pics: bo
         )
         sources = [_slim(r) for r in _redact_restricted_refs(with_images, sources_by_id, True)]
         result = _finish_claude("b", MODEL_B, started, message, usage_dict, stop_reason, lang=lang, sources=sources,
-                                web_pics=web_pics)
+                                web_pics=web_pics, cite_marks=True)
         result["prompt_version"] = version
         if highlights and embedding is not None:  # wie im Chat (ohne Zitate: lokaler Satz), kein Modellaufruf
             try:  # Fehler hier darf die bezahlte Antwort nicht zum Spaltenfehler machen
