@@ -84,8 +84,6 @@ _TITLE_SYSTEM = {
     "en": "Write a short title for the question in the <frage> block: at most 8 words, no quotation marks, no trailing period. Do NOT answer the question. Reply with the title only, on one line.",
 }
 
-# URL darf eine Klammerebene enthalten (z. B. .../Foo_(Buch)).
-_MD_LINK_RE = re.compile(r"\[([^\[\]]+)\]\(((?:[^\s()]|\([^\s()]*\))+)\)")
 _STOP_STATUS = {"refusal", "pause_turn", "max_tokens"}
 # Steuerzeichen (außer Tab/Zeilenumbruch): Python-\s und JS-\s decken sie verschieden ab.
 _CONTROL_RE = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
@@ -263,7 +261,7 @@ def _number_cite_marks(text: str, cited: list[str], offset: int) -> str:
 def _cited_urls(content, answer: str, real: set[str]) -> list[str]:
     """Echte Treffer-URLs, die die Antwort tatsächlich nennt (Links oder
     Zitate der Websuche), in Reihenfolge des ersten Auftretens."""
-    urls = [m.group(2) for m in _MD_LINK_RE.finditer(answer)]
+    urls = [m.group(2) for m in web_search_tool.MD_LINK_RE.finditer(answer)]
     for block in content:
         for citation in getattr(block, "citations", None) or []:
             urls.append(getattr(citation, "url", None) or "")
@@ -271,7 +269,12 @@ def _cited_urls(content, answer: str, real: set[str]) -> list[str]:
 
 
 def _drop_unreal_links(text: str, real: set[str]) -> str:
-    return _MD_LINK_RE.sub(lambda m: m.group(0) if m.group(2) in real else m.group(1), text)
+    # B/C zeigen nur echte Treffer-Links (auch keine relativen); der Rest fällt auf den Linktext.
+    marks: list[str] = []  # Zitier-Marken enthalten URLs, die der Filter nicht anfassen darf
+    text = _CITE_MARK_RE.sub(lambda m: marks.append(m.group(0)) or f"\ue002{len(marks) - 1}\ue002", text)
+    text = web_search_tool.MD_LINK_RE.sub(lambda m: m.group(0) if m.group(2) in real else m.group(1), text)
+    text = web_search_tool.drop_foreign_links(text, real)
+    return re.sub("\ue002(\\d+)\ue002", lambda m: marks[int(m.group(1))], text)
 
 
 def _titles(content) -> dict[str, str]:
@@ -383,7 +386,7 @@ def _as_chat_refs(result: dict, offset: int = 0) -> list[ChunkRef]:
 def _links_to_cards(text: str, result: dict, offset: int = 0) -> str:
     """Links auf Web-Quellen werden zu "Text [n]" (die Karte trägt den Link); fremde Links bleiben."""
     numbers = {s["url"]: offset + i + 1 for i, s in enumerate(result.get("web_sources") or [])}
-    return _MD_LINK_RE.sub(lambda m: f"{m.group(1)} [{numbers[m.group(2)]}]" if m.group(2) in numbers else m.group(0), text)
+    return web_search_tool.MD_LINK_RE.sub(lambda m: f"{m.group(1)} [{numbers[m.group(2)]}]" if m.group(2) in numbers else m.group(0), text)
 
 
 def _finish_claude(variant, model, started, message, usage_dict, stop, **kw):
@@ -441,7 +444,7 @@ def _run_b(question: str, lang: str, email: str | None, history=(), web_pics: bo
     try:
         qlang = _answer_lang(question)
         skill, version = prompt_tuning.text("b", prompt, qlang)
-        system = f"{skill or _read_skill(SKILL_B_FILE)}\n\n{_read_skill(TONALITAET_FILE)}\n\n{B_QUOTES_RULE}"  # fehlt eine Datei: kein Modellaufruf
+        system = f"{skill or _read_skill(SKILL_B_FILE)}\n\n{_read_skill(TONALITAET_FILE)}\n\n{B_QUOTES_RULE}\n\n{llm.QUELLEN_REGEL['de']}"  # fehlt eine Datei: kein Modellaufruf
         embedding = None
         if context is not None:
             chunks, refs, bios = context

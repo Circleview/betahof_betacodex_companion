@@ -28,6 +28,7 @@ from app import (
     varianten_stream,
     vectorstore,
     web_index,
+    web_search_tool,
 )
 from app.models import (
     ChunkRef,
@@ -247,7 +248,9 @@ def _ask_event_stream(
             if marker_index != -1 and not answer_sent:
                 early_answer_text, _ = llm.parse_answer_and_quotes(buffer)
                 early_answer_text, _ = _drop_no_answer_lead(early_answer_text, final=True)
-                early_answer_text = early_answer_text.replace(llm.CREATIVE_LINK_PLACEHOLDER, creative_link_url)
+                early_answer_text = web_search_tool.drop_foreign_links(
+                    early_answer_text.replace(llm.CREATIVE_LINK_PLACEHOLDER, creative_link_url), set()
+                )
                 yield json.dumps({"type": "answer", "answer": early_answer_text, **(answer_extra or {})}) + "\n"
                 answer_sent = True
     except Exception:
@@ -260,9 +263,10 @@ def _ask_event_stream(
     raw_answer_text, quotes_by_citation = llm.parse_answer_and_quotes(buffer)
     answer_text, _ = _drop_no_answer_lead(raw_answer_text, final=True)
     answer_text = answer_text.replace(llm.CREATIVE_LINK_PLACEHOLDER, creative_link_url)
-    remaining = answer_text[sent_len:]
+    remaining = answer_text[sent_len:]  # Deltas bleiben ungefiltert (sent_len zählt dort); das Frontend rendert sie ohne externe Links
     if remaining:
         yield json.dumps({"type": "delta", "text": remaining}) + "\n"
+    answer_text = web_search_tool.drop_foreign_links(answer_text, set())  # Idee 1e25bed5: Endtext, Log, MCP
 
     # Nutzerwunsch (2026-09-01): "no_answer"-Ereignis im Fragen-Log, siehe
     # NO_ANSWER_PHRASES oben - erst hier möglich, da answer_text erst jetzt

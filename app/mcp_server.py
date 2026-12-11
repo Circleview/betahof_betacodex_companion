@@ -22,7 +22,7 @@ from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
 
-from app import i18n, llm, mcp_keys, question_log, users
+from app import i18n, llm, mcp_keys, question_log, users, web_search_tool
 
 MCP_PATH = "/mcp"
 _SCOPE_KEY = "bcx_mcp_key"
@@ -71,7 +71,9 @@ def _strip_ai_marker(document: str) -> str:
     return _AI_MARKER_LINE.sub("", document)
 
 
-def _format_result(document: str, sources: dict, lang: str) -> str:
+def _format_result(document: str, sources: dict, lang: str, input_urls: set[str] = frozenset()) -> str:
+    """Gesamtausgabe wird auf URLs der geprüften Quellen und der Eingabe (Dokument,
+    Anweisung) beschränkt: Clients laden Bilder ohne Klick (Idee 1e25bed5)."""
     lines = [document.strip()]
     betacodex = sources.get("betacodex") or []
     web = sources.get("web") or []
@@ -84,7 +86,8 @@ def _format_result(document: str, sources: dict, lang: str) -> str:
             lines.append(f"- BetaCodex: {s['title']}" + (f" ({meta})" if meta else "") + (f" {s['url']}" if s.get("url") else ""))
         for s in web:
             lines.append(f"- Web: {s.get('title') or s['url']} {s['url']}")
-    return _with_ai_marker("\n".join(lines), lang)
+    allowed = set(input_urls) | {s["url"] for s in betacodex + web if s.get("url")}
+    return _with_ai_marker(web_search_tool.drop_foreign_links("\n".join(lines), allowed), lang)
 
 
 def _run_creative(key: dict, instruction: str, document: str, lang: str, web_search: bool) -> str:
@@ -116,7 +119,9 @@ def _run_creative(key: dict, instruction: str, document: str, lang: str, web_sea
 
     if not main.IS_DEV_ENVIRONMENT and not users.has_role(key["email"], users.ANTWORT_PRUEFER):
         question_log.log_mcp(instruction, result_document)
-    return _format_result(result_document, sources, lang)
+    return _format_result(
+        result_document, sources, lang, web_search_tool.extract_urls(document) | web_search_tool.extract_urls(instruction)
+    )
 
 
 def _check_limits(key: dict, lang: str) -> None:
@@ -136,7 +141,7 @@ def _format_answer(answer: str, chunk_refs: list[dict], lang: str) -> str:
     """Antwort mit ihren [n]-Belegen, darunter die zitierten Quellen in
     derselben Nummerierung. Relative Links (z. B. in der Keine-Antwort-
     Erklärung) werden absolut, damit sie außerhalb der Website funktionieren."""
-    answer = answer.strip().replace("](/", f"]({PUBLIC_BASE_URL}/")
+    answer = web_search_tool.drop_foreign_links(answer.strip(), set()).replace("](/", f"]({PUBLIC_BASE_URL}/")
     cited = sorted({int(n) for n in re.findall(r"\[(\d+)\]", answer)})
     lines = [answer]
     refs = [(n, chunk_refs[n - 1]) for n in cited if 0 < n <= len(chunk_refs)]
@@ -149,7 +154,9 @@ def _format_answer(answer: str, chunk_refs: list[dict], lang: str) -> str:
             url = None if ref.get("url_reachable") is False else ref.get("listen_url") or ref.get("url")
             kind = "Web" if ref.get("is_web_fallback") else "BetaCodex"
             lines.append(f"[{n}] {kind}: {ref['title']}" + (f" ({meta})" if meta else "") + (f" {url}" if url else ""))
-    return _with_ai_marker("\n".join(lines), lang)
+    allowed = {u for _, ref in refs for u in (ref.get("listen_url"), ref.get("url")) if u}
+    sources_text = web_search_tool.drop_foreign_links("\n".join(lines[1:]), allowed)
+    return _with_ai_marker("\n".join([lines[0], sources_text] if sources_text else lines[:1]), lang)
 
 
 def _run_ask(key: dict, question: str, lang: str) -> str:

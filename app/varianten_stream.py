@@ -18,7 +18,7 @@ import threading
 import time
 from datetime import datetime, timezone
 
-from app import i18n, llm, main, question_log, varianten_rollout
+from app import i18n, llm, main, question_log, varianten_rollout, web_search_tool
 from app.retrieval import (
     _PENDING_IMAGE_MARKER_RE,
     _limit_restricted_images,
@@ -60,7 +60,7 @@ def visible_variant_text(buf: str, offered: list[int], final: bool = False) -> s
     else:
         hold = _PENDING_IMAGE_MARKER_RE.search(text)
         text = text[: hold.start()] if hold else text
-    text = rv._MD_LINK_RE.sub(lambda m: m.group(1), llm.filter_image_markers(text, offered))
+    text = web_search_tool.MD_LINK_RE.sub(lambda m: m.group(1), llm.filter_image_markers(text, offered))
     if not final:
         tail = _LINK_TAIL_RE.search(text)
         text = text[: tail.start()] if tail else text
