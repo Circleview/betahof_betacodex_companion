@@ -21,8 +21,12 @@ export function renderMarkdown(text, { external = true } = {}) {
   // Protokoll-Handler (z.B. javascript:) in KI-generiertem Freitext.
   // external:false (Chat-Antwort, Prompt-Injection-Schutz): fremde Links nur als Text.
   // "Relativ" = "/" gefolgt von weder "/" noch "\" (sonst fremder Host).
-  html = html.replace(/\[([^[\]]+)\]\(((?:https?:\/\/|\/(?![\/\\]))[^\s()]+)\)/g, (_, label, url) =>
-    url[0] === "/" || external ? `<a href="${url}">${label}</a>` : label);
+  // external:false: jedes nicht erlaubte Ziel (auch //host, /\host, javascript:) wird zum Linktext.
+  html = html.replace(/\[([^[\]]+)\]\(((?:[^\s()]|\([^\s()]*\))+)\)/g, (all, label, url) => {
+    if (url[0] === "/" && !/^\/[\/\\]/.test(url)) return `<a href="${url}">${label}</a>`;
+    if (/^https?:\/\//.test(url) && external) return `<a href="${url}">${label}</a>`;
+    return external ? all : label;
+  });
   // Nutzerwunsch (2026-09-11): Überschriften dürfen nicht als klickbarer,
   // rot eingefärbter Schlagwort-Link (siehe question.js: makeTermsClickable,
   // .term-followup) enden. Schreibt das Modell eine Überschrift zusätzlich

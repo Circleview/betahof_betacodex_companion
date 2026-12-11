@@ -6575,3 +6575,12 @@ def test_tracking_reader_dialog_carries_area():
 def test_tracking_default_defer_is_not_called_as_method():
     # setTimeout als Objekt-Methode (env.defer(...)) wirft im Browser "Illegal invocation".
     assert "defer: (fn) => setTimeout(fn, 0)" in (STATIC_DIR / "source-tracking.js").read_text()
+
+
+def test_question_js_passes_ext_to_every_render_markdown_call():
+    # Idee 1e25bed5: Chat-Antworten rendern fremde Links nur als Text
+    source = (STATIC_DIR / "question.js").read_text()
+    calls = re.findall(r"renderMarkdown\((?!.*\bfunction\b)[^\n]*", source)
+    assert calls, "keine renderMarkdown-Aufrufe gefunden"
+    for call in calls:
+        assert ", EXT)" in call, call

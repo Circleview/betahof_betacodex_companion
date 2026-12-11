@@ -35,3 +35,10 @@ test('F2: /\\host und //host sind fremd, kein Link', () => {
     }
   }
 });
+
+test('external:false: nicht erlaubte Linkziele werden zum Linktext', () => {
+  for (const url of ['/\\evil.example/y', '//evil.example/z', 'javascript:alert(1)', 'ftp://evil.example/x']) {
+    const html = renderMarkdown(`[hier](${url})`, { external: false });
+    assert.equal(html, '<p>hier</p>', html);
+  }
+});
