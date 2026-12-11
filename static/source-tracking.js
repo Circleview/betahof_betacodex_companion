@@ -8,9 +8,9 @@ const AREAS = [
   ['#source-list, .term-overview-sources', 'list'],
 ];
 
-export function track(event) {
+export function track(event, logId) {
   try {
-    const body = JSON.stringify({ event });
+    const body = JSON.stringify(logId ? { event, log_id: logId } : { event });
     const sent = navigator.sendBeacon?.('/api/track', new Blob([body], { type: 'application/json' }));
     if (!sent) {
       fetch('/api/track', { method: 'POST', body, headers: { 'Content-Type': 'application/json' }, keepalive: true }).catch(() => {});
@@ -39,6 +39,14 @@ export function areaOf(el) {
   return el.closest('dialog[data-track-area]')?.dataset.trackArea ?? null;
 }
 
+// Kennung der letzten Antwort (nur bei aktiver Bewertung): der Server liest daraus die
+// Antwortvariante der Konversation, die für alle ihre Antworten gleich ist (auch Seitenleiste
+// und Lese-Dialog). Die Seite selbst kennt die Variante nie. Quellenseite: keine Kennung.
+export function logIdOf(doc) {
+  const all = doc.querySelectorAll('[data-answer-log-id]');
+  return all[all.length - 1]?.dataset.answerLogId;
+}
+
 // env ist nur für Tests austauschbar.
 export function handleClick(ev, env = { track, document, origin: location.origin, defer: (fn) => setTimeout(fn, 0) }) {
   const el = ev.target.closest?.('a, summary, .citation-ref');
@@ -48,15 +56,15 @@ export function handleClick(ev, env = { track, document, origin: location.origin
     if (ev.type !== 'click') return;
     const before = env.document.querySelectorAll('.citation-card').length;
     env.defer(() => {
-      if (env.document.querySelectorAll('.citation-card').length > before) env.track('cite_open');
+      if (env.document.querySelectorAll('.citation-card').length > before) env.track('cite_open', logIdOf(env.document));
     }, 0);
   } else if (el.matches('summary')) {
     // Kein toggle-Ereignis: der Neuaufbau der Liste setzt open selbst. Nur Klick auf zugeklappte Quelle.
-    if (ev.type === 'click' && areaOf(el) === 'used' && !el.parentElement.open) env.track('used_summary');
+    if (ev.type === 'click' && areaOf(el) === 'used' && !el.parentElement.open) env.track('used_summary', logIdOf(env.document));
   } else {
     const area = areaOf(el);
     const event = area && linkEvent(area, el.classList.contains('citation-author-link'), el.getAttribute('href') || '', env.origin, ev.type, ev.button);
-    if (event) env.track(event);
+    if (event) env.track(event, area === 'list' ? undefined : logIdOf(env.document));
   }
 }
 

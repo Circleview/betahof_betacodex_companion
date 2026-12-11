@@ -304,9 +304,12 @@ function renderTracking() {
   const rows = $('eval-tracking-rows');
   rows.replaceChildren();
   const conv = tracking.counts.conversation;
-  const addRow = (label, period, total, per100) => {
+  // Zeitraum je Variante (A/B/C); die Quellenseite gehört zu keiner Variante: "–".
+  const perVariant = (event) => ['a', 'b', 'c'].map((v) =>
+    event.startsWith('list_') ? '–' : fmt(tracking.by_variant?.[event]?.[v]?.period ?? 0, 0));
+  const addRow = (label, period, total, per100, variants) => {
     const tr = document.createElement('tr');
-    [label, fmt(period, 0), fmt(total, 0), per100].forEach((text, i) => {
+    [label, fmt(period, 0), ...variants, fmt(total, 0), per100].forEach((text, i) => {
       const td = document.createElement('td');
       td.textContent = text;
       if (i) td.className = 'eval-num';
@@ -316,9 +319,9 @@ function renderTracking() {
   };
   for (const [event, c] of Object.entries(tracking.counts)) {
     if (event === 'conversation') continue;
-    addRow(t(`evaluation.tracking.event.${event}`), c.period, c.total, conv.period && !event.startsWith('list_') ? fmt((c.period / conv.period) * 100, 1) : '–');
+    addRow(t(`evaluation.tracking.event.${event}`), c.period, c.total, conv.period && !event.startsWith('list_') ? fmt((c.period / conv.period) * 100, 1) : '–', perVariant(event));
   }
-  addRow(t('evaluation.tracking.conversations'), conv.period, conv.total, '');
+  addRow(t('evaluation.tracking.conversations'), conv.period, conv.total, '', perVariant('conversation'));
   $('eval-tracking').hidden = false;
 }
 

@@ -586,12 +586,6 @@ def ask(question: QuestionIn, request: Request, x_lang: str = Header(default=i18
     # nachträgt, sobald sie feststeht (Nutzerwunsch, Livegang-Vorbereitung
     # 2026-09-10, siehe question_log.set_answer).
     should_log_question_events = _should_log_question_event(request)
-    # Idee ec21da55: neue Gast-/Embed-Konversationen je Tag zählen (anonym, Fehler nie fatal).
-    if question.is_first_message and not main._get_current_user_email(request):
-        try:
-            source_tracking.record("conversation")
-        except Exception:
-            logging.getLogger(__name__).warning("source_tracking conversation failed", exc_info=True)
     log_id = None
     rating_on = answer_rating_enabled()
     # Idee 6293338a: ausgespielte Variante je Konversation (a/b/c); ohne Log (Dev, Systemadmin) immer A.
@@ -614,6 +608,12 @@ def ask(question: QuestionIn, request: Request, x_lang: str = Header(default=i18
         )
         if not log_id:
             served = "a"  # nicht lesbares Log: nichts auswerten, nichts ausspielen
+    # Idee ec21da55: neue Gast-/Embed-Konversationen je Tag zählen, auch je Variante (anonym, Fehler nie fatal).
+    if question.is_first_message and not main._get_current_user_email(request):
+        try:
+            source_tracking.record("conversation", served if rating_on else None)  # ohne Vergleich keine Varianten
+        except Exception:
+            logging.getLogger(__name__).warning("source_tracking conversation failed", exc_info=True)
     # Idee 918e687b: Dev (kein Logging) bekommt eine Wegwerf-id, Systemadmin
     # in Prod null (Frontend zeigt dann Daumen).
     answer_extra = None
@@ -1002,7 +1002,11 @@ def track_source_event(payload: TrackIn, request: Request):
     # 60/min: viele Gäste können hinter einer IP (NAT) sitzen.
     if ratelimit.is_rate_limited(f"track-ip:{ratelimit.ip_key(ip)}", max_requests=60, window_seconds=60):
         raise HTTPException(429, i18n.get_message("rate_limited", request.headers.get("x-lang", i18n.DEFAULT_LANG)))
-    source_tracking.record(payload.event)
+    # Variante nur serverseitig aus dem Fragen-Log: der Chat nennt sie nie (blinde Bewertung).
+    # Gespeichert wird nur der Buchstabe, nie die Kennung.
+    entry = question_log.get_entry(payload.log_id) if payload.log_id else None  # ponytail: liest das ganze Log je Klick; Index, falls es bremst
+    variant = (entry or {}).get("variant", "").lower() or None
+    source_tracking.record(payload.event, variant)
     return Response(status_code=204)
 
 

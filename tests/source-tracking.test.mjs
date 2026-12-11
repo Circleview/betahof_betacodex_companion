@@ -111,3 +111,24 @@ test('.citation-ref: cite_open nur, wenn danach mehr Karten stehen', () => {
     assert.deepEqual(seen, expected);
   }
 });
+
+// ---- Kennung der letzten Antwort je Klick (Server liest daraus die Variante) ----
+import { logIdOf } from '../static/source-tracking.js';
+
+test('logIdOf: letzte Antwort mit data-answer-log-id, sonst undefined', () => {
+  const answers = [{ dataset: { answerLogId: 'x1' } }, { dataset: { answerLogId: 'x2' } }];
+  assert.equal(logIdOf({ querySelectorAll: () => answers }), 'x2');
+  assert.equal(logIdOf({ querySelectorAll: () => [] }), undefined);
+});
+
+test('Klick schickt die Kennung mit, die Quellenseite nie', () => {
+  const doc = { querySelectorAll: (sel) => (sel === '[data-answer-log-id]' ? [{ dataset: { answerLogId: 'id9' } }] : []) };
+  const go = (target) => {
+    const seen = [];
+    handleClick(click(target), { track: (...a) => seen.push(a), document: doc, origin: ORIGIN, defer: (fn) => fn() });
+    return seen;
+  };
+  assert.deepEqual(go(fake({ matches: ['a'], within: SIDEBAR, href: EXT })), [['used_original', 'id9']]);
+  assert.deepEqual(go(fake({ matches: ['summary'], within: SIDEBAR, parentOpen: false })), [['used_summary', 'id9']]);
+  assert.deepEqual(go(fake({ matches: ['a'], within: { '#source-list': {} }, href: EXT })), [['list_original', undefined]]);
+});

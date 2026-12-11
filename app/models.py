@@ -629,3 +629,5 @@ class TrackIn(BaseModel):
     # Idee ec21da55: nur die Klickart, nie eine Quelle; "conversation" zählt der Server selbst.
     model_config = ConfigDict(extra="forbid")
     event: Literal[*source_tracking.EVENTS]
+    # Kennung der letzten Antwort (nur bei aktiver Bewertung): der Server liest daraus die Variante.
+    log_id: str | None = Field(None, pattern="^[0-9a-f]{32}$")

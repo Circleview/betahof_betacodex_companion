@@ -49,6 +49,12 @@ def visible_variant_text(buf: str, offered: list[int], final: bool = False) -> s
     from app import routes_varianten as rv  # lazy: routes_varianten importiert routes_ask
 
     text = rv._CONTROL_RE.sub("", buf)
+    cut = text.find(llm._QUOTES_MARKER)  # der Zitat-Block von B ist nie sichtbar
+    if cut != -1:
+        text = text[:cut]
+    elif not final:  # angefangener Trenner am Ende ("--", "---QUO") bleibt zurück
+        text = text[: len(text) - next((k for k in range(len(llm._QUOTES_MARKER) - 1, 0, -1)
+                                        if text.endswith(llm._QUOTES_MARKER[:k])), 0)]
     if final:
         text = llm.drop_partial_marker(text)
     else:
@@ -234,7 +240,8 @@ def stream(served: str, a: dict):
             logger.exception("Bilder der Web-Quellen fehlgeschlagen")
         yield routes_ask._done_event(
             text_chat, a["chunk_refs"] if key == "b" else [], a["chunk_docs"] if key == "b" else [],
-            a["query_embedding"], {}, sources_by_id, a["can_view_full_text"], rv._as_chat_refs(result, offset),
+            a["query_embedding"], result.get("quotes") or {}, sources_by_id, a["can_view_full_text"],
+            rv._as_chat_refs(result, offset),
         )
         return None
     except Exception:

@@ -11416,7 +11416,7 @@ def test_ask_does_not_count_logged_in_conversation(anon_client):
 
 
 def test_ask_survives_tracking_failure(anon_client, monkeypatch):
-    def boom(event):
+    def boom(*_a):
         raise OSError("platte voll")
 
     monkeypatch.setattr(source_tracking, "record", boom)
@@ -11458,6 +11458,27 @@ def test_source_tracking_summary_for_system_admin_even_with_variants_off(admin_c
     assert counts["cite_open"] == {"period": 1, "total": 1}
     assert counts["conversation"] == {"period": 2, "total": 2}
     assert set(counts) == set(source_tracking.COUNTER_EVENTS)
+    assert response.json()["by_variant"]["cite_open"]["b"] == {"period": 0, "total": 0}
+
+
+def test_track_counts_per_variant_from_the_question_log_and_never_stores_the_id(anon_client):
+    id_b = question_log.log_question("F?", variant="B")
+    id_none = question_log.log_question("F?")  # Vergleich aus: kein Buchstabe
+    for log_id in (id_b, id_none, "0" * 32, None):
+        assert anon_client.post("/api/track", json={"event": "cite_open", **({"log_id": log_id} if log_id else {})}).status_code == 204
+    assert anon_client.post("/api/track", json={"event": "cite_open", "log_id": "kein-hex"}).status_code == 422
+    assert anon_client.post("/api/track", json={"event": "cite_open", "variant": "b"}).status_code == 422
+    body = source_tracking.summary()
+    assert body["counts"]["cite_open"] == {"period": 4, "total": 4}  # Gesamt zählt jeden Klick
+    assert body["by_variant"]["cite_open"] == {"a": {"period": 0, "total": 0}, "b": {"period": 1, "total": 1},
+                                              "c": {"period": 0, "total": 0}}
+    assert id_b not in source_tracking.FILE.read_text()
+
+
+def test_ask_counts_conversation_per_variant_only_with_comparison_on(anon_client, monkeypatch):
+    monkeypatch.delenv("ANSWER_VARIANTS_ENABLED", raising=False)
+    _ask_first(anon_client)
+    assert {k for day in _tracking_days().values() for k in day} == {"conversation"}
 
 
 def test_source_tracking_summary_filters_by_chosen_days(admin_client):

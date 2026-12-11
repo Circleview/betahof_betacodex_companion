@@ -814,7 +814,11 @@ questionForm.addEventListener('submit', async (e) => {
       async (answer, logId) => {
         // log_id (nur bei eingeschalteter Antwort-Bewertung) vor dem ersten await
         // setzen: ein Klick vor "done" speichert die Bewertung am selben Turn.
-        if (typeof logId === 'string') turn.log_id = logId;
+        if (typeof logId === 'string') {
+          turn.log_id = logId;
+          // Quellen-Statistik je Variante: source-tracking.js schickt die Kennung der letzten Antwort mit.
+          assistantMessage.dataset.answerLogId = logId;
+        }
         // Backlog (2026-07-31, ergänzt 2026-08-03): Vorlesen-Button UND
         // Zitat-Verweise so früh wie möglich freischalten, ohne auf die
         // u.U. spürbar langsamere Hervorhebungs-Berechnung zu warten - die

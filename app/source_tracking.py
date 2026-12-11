@@ -15,6 +15,7 @@ EVENTS = (
     "list_summary", "list_original", "list_author_filter",
 )
 COUNTER_EVENTS = EVENTS + ("conversation",)
+VARIANTS = ("a", "b", "c")  # ausgespielte Antwortvariante; Zähler zusätzlich als "<event>:<variante>"
 _lock = jsonstore.ProcessLock(lambda: FILE)
 
 
@@ -22,8 +23,9 @@ def _today():
     return datetime.now(timezone.utc).date()
 
 
-def record(event: str) -> None:
-    """Zählt ein Ereignis für heute (nur Datum + Anzahl, nie IP/Quelle/Konto)."""
+def record(event: str, variant: str | None = None) -> None:
+    """Zählt ein Ereignis für heute (nur Datum + Anzahl, nie IP/Quelle/Konto); mit variant zusätzlich
+    "<event>:<variant>" (welche Antwortvariante A/B/C die Konversation bekam)."""
     today = _today()
     cutoff = (today - timedelta(days=RETENTION_DAYS)).isoformat()
     with _lock:
@@ -34,19 +36,24 @@ def record(event: str) -> None:
             data = {}
         data = {day: counts for day, counts in data.items() if day >= cutoff}
         day = data.setdefault(today.isoformat(), {})
-        day[event] = day.get(event, 0) + 1
+        for key in (event, f"{event}:{variant}") if variant in VARIANTS else (event,):
+            day[key] = day.get(key, 0) + 1
         jsonstore.save(FILE, data)
 
 
 def summary(days: int = 30) -> dict:
-    """{"days": N, "counts": {event: {"period": Summe letzte N Tage, "total": gesamt}}}."""
+    """{"days": N, "counts": {event: {"period": Summe letzte N Tage, "total": gesamt}},
+    "by_variant": {event: {a|b|c: {"period", "total"}}}}."""
     first = (_today() - timedelta(days=days - 1)).isoformat()
     data = jsonstore.load(FILE, {}, tolerant=True)
     counts = {e: {"period": 0, "total": 0} for e in COUNTER_EVENTS}
+    by_variant = {e: {v: {"period": 0, "total": 0} for v in VARIANTS} for e in COUNTER_EVENTS}
     for day, per_event in data.items():
-        for event, n in per_event.items():
-            if event in counts:
-                counts[event]["total"] += n
+        for key, n in per_event.items():
+            event, _, variant = key.partition(":")
+            cell = (by_variant.get(event) or {}).get(variant) if variant else counts.get(event)
+            if cell is not None:
+                cell["total"] += n
                 if day >= first:
-                    counts[event]["period"] += n
-    return {"days": days, "counts": counts}
+                    cell["period"] += n
+    return {"days": days, "counts": counts, "by_variant": by_variant}

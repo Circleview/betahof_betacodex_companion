@@ -286,7 +286,8 @@ def test_b_request_kwargs_and_system(env):
     body = _b_ok(env, "Antwort [1].")
     kw = env.claude.calls[0]
     assert kw["model"] == "claude-sonnet-5-5" and kw["max_tokens"] == 8192
-    assert kw["system"] == "SKILL-B-TEXT\n\nTONALITAET-TEXT"
+    assert kw["system"] == "SKILL-B-TEXT\n\nTONALITAET-TEXT\n\n" + routes_varianten.B_QUOTES_RULE
+    assert "---QUOTES---" in routes_varianten.B_QUOTES_RULE
     assert kw["tool_choice"] == {"type": "auto"} and kw["tools"][0]["max_uses"] == 3
     assert kw["output_config"] == {"effort": "medium"} and "thinking" not in kw
     assert env.claude.options[0] == {"timeout": 180, "max_retries": 0}
@@ -930,6 +931,16 @@ def test_b_sources_get_chat_highlights_without_extra_model_call(env):
     src = post(env, "b").json()["sources"][0]
     assert src["text"] == "Text eins." and src["chunk_id"] == "c1" and src["highlighted_texts"] == ["Text eins"]
     assert len(env.claude.calls) == 1  # nur der B-Aufruf, kein Zusatz fürs Highlight
+
+
+def test_b_quotes_block_hidden_and_used_for_the_highlight_like_a(env):
+    seen = []
+    env.monkeypatch.setattr(main_module, "_compute_occurrence_highlights",
+                            lambda a, docs, q: seen.append((a, q)) or [["Text eins"] for _ in docs])
+    env.claude.next_stream = FakeStream(_msg('Antwort [1].\n\n---QUOTES---\n[1]: "Text eins."'))
+    body = post(env, "b").json()
+    assert body["answer"] == "Antwort [1]." and seen == [("Antwort [1].", {1: ["Text eins."]})]
+    assert body["sources"][0]["highlighted_texts"] == ["Text eins"]
 
 
 def test_b_without_quotes_falls_back_to_the_local_sentence(env):

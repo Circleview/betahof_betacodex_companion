@@ -557,6 +557,10 @@ def test_handoff_drops_images_of_web_cards_of_b_and_c(env):
     ("Ende [bil", False, "Ende "),
     ("A\x07B", False, "AB"),
     ("  Anfang", False, "Anfang"),
+    ("Satz [1].\n\n---QUOTES---\n[1]: \"x\"", False, "Satz [1].\n\n"),
+    ("Satz [1].\n\n---QUO", False, "Satz [1].\n\n"),
+    ("Satz [1].\n\n--", False, "Satz [1].\n\n"),
+    ("Satz [1].\n\n---QUOTES---\n[1]: \"x\"", True, "Satz [1].\n\n"),
 ])
 def test_visible_variant_text(raw, final, expected):
     assert varianten_stream.visible_variant_text(raw, [1], final=final) == expected

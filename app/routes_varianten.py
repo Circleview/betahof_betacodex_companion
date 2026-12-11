@@ -58,6 +58,20 @@ _C_THEMA = (
     "Themen-Check: Hat die Frage keinerlei Bezug zu Organisationsmodellen, Führung, Selbstorganisation, "
     f"Teamstrukturen, dem Beta-Kodex oder seinen Autor:innen, antworte genau mit {KEIN_BEZUG} und sonst nichts."
 )
+# Wie A: wörtliches Zitat je [n], damit der Klick auf [n] den Satz markiert, auf den sich B stützt.
+# Fest im Code (nicht im Feintuning), weil der Code den Block ausliest.
+B_QUOTES_RULE = (
+    "Belege aus den kuratierten Quellen: Setze [n] immer am Satzende direkt vor das Satzzeichen. Füge nach der "
+    "Antwort (durch eine Leerzeile getrennt) einen Block an, der für jede verwendete Nummer [n] eines "
+    "Kontext-Textausschnitts das wörtliche Satzzitat aus diesem Ausschnitt nennt, auf das sich die Aussage stützt. "
+    "Exaktes Format, unabhängig von der Antwortsprache:\n"
+    f"{llm._QUOTES_MARKER}\n"
+    '[1]: "wörtliches Zitat, Zeichen für Zeichen wie im Textausschnitt"\n'
+    "Nur für tatsächlich verwendete Nummern, nie für Treffer der Websuche. Wird dieselbe Nummer für "
+    "unterschiedliche Aussagen verwendet, gib die Zeile je Verwendung einmal aus, in der Reihenfolge der Antwort. "
+    "Ohne [n] in der Antwort entfällt der Block."
+)
+
 NO_TOPIC_HINT = {
     "de": "Du kannst die Frage im allgemeinen KI-Chat stellen.",
     "en": "You can ask this question in the general AI chat.",
@@ -386,6 +400,12 @@ def _finish_claude_unchecked(variant, model, started, message, usage_dict, stop,
         return _result(variant, model, started, status="timeout")
     real = web_search_tool.real_search_result_urls(message)
     text = _text_with_cite_marks(message.content) if cite_marks else _text_after_last_search(message.content)
+    quotes = {}
+    if cite_marks:  # B: ---QUOTES---Block abtrennen (wie A), Zitate nur für die Markierung beim Klick
+        text, _, block = text.partition(llm._QUOTES_MARKER)  # nicht parse_answer_and_quotes: das kürzt "Antwort" am Anfang
+        text = text.strip()
+        for m in llm._QUOTE_LINE_RE.finditer(block):
+            quotes.setdefault(int(m.group(1)), []).append(_CITE_MARK_RE.sub("", m.group(2)).strip())
     status = stop if stop in _STOP_STATUS or stop == "timeout" else "ok"
     if not text and status == "ok":
         status = "no_text"
@@ -402,7 +422,7 @@ def _finish_claude_unchecked(variant, model, started, message, usage_dict, stop,
     return _result(
         variant, model, started, status=status, answer=text, offer=offer, sources=sources or [],
         web_sources=[{"url": u, "title": titles.get(u, ""), "domain": urlsplit(u).hostname or ""} for u in cited],
-        web_images=web_images_out, **_with_cost(usage_dict),
+        web_images=web_images_out, **_with_cost(usage_dict), **({"quotes": quotes} if quotes else {}),
     )
 
 
@@ -419,7 +439,7 @@ def _run_b(question: str, lang: str, email: str | None, history=(), web_pics: bo
     try:
         qlang = _answer_lang(question)
         skill, version = prompt_tuning.text("b", prompt, qlang)
-        system = f"{skill or _read_skill(SKILL_B_FILE)}\n\n{_read_skill(TONALITAET_FILE)}"  # fehlt eine Datei: kein Modellaufruf
+        system = f"{skill or _read_skill(SKILL_B_FILE)}\n\n{_read_skill(TONALITAET_FILE)}\n\n{B_QUOTES_RULE}"  # fehlt eine Datei: kein Modellaufruf
         embedding = None
         if context is not None:
             chunks, refs, bios = context
@@ -450,7 +470,8 @@ def _run_b(question: str, lang: str, email: str | None, history=(), web_pics: bo
         result["prompt_version"] = version
         if highlights and embedding is not None:  # wie im Chat (ohne Zitate: lokaler Satz), kein Modellaufruf
             try:  # Fehler hier darf die bezahlte Antwort nicht zum Spaltenfehler machen
-                routes_ask._done_event(result["answer"], refs, [r.text for r in refs], embedding, {}, sources_by_id, True)
+                routes_ask._done_event(result["answer"], refs, [r.text for r in refs], embedding, result.get("quotes") or {},
+                                      sources_by_id, True)
                 for source, ref in zip(result["sources"], refs):  # _done_event setzt highlighted_texts auf den refs
                     source["highlighted_texts"] = ref.highlighted_texts
             except Exception:
