@@ -69,7 +69,9 @@ B_QUOTES_RULE = (
     '[1]: "wörtliches Zitat, Zeichen für Zeichen wie im Textausschnitt"\n'
     "Nur für tatsächlich verwendete Nummern, nie für Treffer der Websuche. Wird dieselbe Nummer für "
     "unterschiedliche Aussagen verwendet, gib die Zeile je Verwendung einmal aus, in der Reihenfolge der Antwort. "
-    "Ohne [n] in der Antwort entfällt der Block."
+    "Ohne [n] in der Antwort entfällt der Block. Die Zitate im Block übernimmst du Zeichen für Zeichen aus dem "
+    "Ausschnitt: Schreibweise (z. B. Beta-Kodex/BetaCodex) und Tonalität gelten nur für den Antworttext, nie für "
+    "die Zitate."
 )
 
 NO_TOPIC_HINT = {

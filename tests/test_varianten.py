@@ -288,6 +288,8 @@ def test_b_request_kwargs_and_system(env):
     assert kw["model"] == "claude-sonnet-5-5" and kw["max_tokens"] == 8192
     assert kw["system"] == "SKILL-B-TEXT\n\nTONALITAET-TEXT\n\n" + routes_varianten.B_QUOTES_RULE
     assert "---QUOTES---" in routes_varianten.B_QUOTES_RULE
+    # Schreibweise-/Tonalitätsregeln der B-Versionen dürfen die Zitate nicht ändern, sonst findet der Klick den Satz nicht
+    assert "Zeichen für Zeichen" in routes_varianten.B_QUOTES_RULE and "nur für den Antworttext" in routes_varianten.B_QUOTES_RULE
     assert kw["tool_choice"] == {"type": "auto"} and kw["tools"][0]["max_uses"] == 3
     assert kw["output_config"] == {"effort": "medium"} and "thinking" not in kw
     assert env.claude.options[0] == {"timeout": 180, "max_retries": 0}
