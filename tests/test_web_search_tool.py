@@ -41,3 +41,72 @@ def test_real_search_result_urls_ignores_error_result_content():
 def test_real_search_result_urls_returns_empty_set_without_any_blocks():
     message = MagicMock(content=[])
     assert web_search_tool.real_search_result_urls(message) == set()
+
+
+# --- drop_foreign_links (Idee 1e25bed5) ---
+
+OK = "https://ok.example/a"
+EVIL = "https://evil.example/?d=geheim"
+
+
+def _drop(text, allowed=()):
+    return web_search_tool.drop_foreign_links(text, set(allowed))
+
+
+def test_drop_keeps_allowed_link_and_image():
+    assert _drop(f"[a]({OK}) ![b]({OK})", {OK}) == f"[a]({OK}) ![b]({OK})"
+
+
+def test_drop_text_without_links_is_unchanged():
+    assert _drop("Ganz normaler Text, 1/2 und a//b.") == "Ganz normaler Text, 1/2 und a//b."
+
+
+def test_drop_foreign_link_becomes_text():
+    assert _drop(f"Siehe [Hier]({EVIL}) jetzt.") == "Siehe Hier jetzt."
+
+
+def test_drop_foreign_image_becomes_alt_without_bang():
+    assert _drop(f"![a]({EVIL})") == "a"
+
+
+def test_drop_image_with_empty_alt_leaves_nothing():
+    assert _drop(f"x ![]({EVIL}) y") == "x  y"
+
+
+def test_drop_with_title_spaces_and_angle_brackets():
+    assert _drop(f'[a]({EVIL} "t")') == "a"
+    assert _drop(f"[a](  {EVIL}  )") == "a"
+    assert _drop(f"[a](<{EVIL}>)") == "a"
+
+
+def test_drop_brackets_in_link_text_and_double_parens_in_url():
+    assert _drop(f"[a (b)]({EVIL})") == "a (b)"
+    assert _drop("[a](https://evil.example/x_(y_(z)))") == "a"
+    assert _drop("[a](https://ok.example/x_(y))", {"https://ok.example/x_(y)"}) == "[a](https://ok.example/x_(y))"
+
+
+def test_drop_nested_image_in_link():
+    assert _drop("[![a](https://evil.example/1)](https://evil.example/2)") == "a"
+    out = _drop(f"[![a]({OK})](https://evil.example/2)", {OK})
+    assert "evil.example" not in out and OK in out
+
+
+def test_drop_reference_definition_autolink_and_bare_url():
+    assert "evil.example" not in _drop("Text [1]\n\n[1]: https://evil.example/x \"t\"\n")
+    assert "evil.example" not in _drop("Text <https://evil.example/x> Ende")
+    assert "evil.example" not in _drop("Text https://evil.example/x. Ende")
+    assert "evil.example" not in _drop("Text HTTPS://EVIL.EXAMPLE/x Ende")
+
+
+def test_drop_keeps_allowed_bare_url_with_trailing_dot():
+    assert _drop(f"Quelle: {OK}.", {OK}) == f"Quelle: {OK}."
+
+
+def test_drop_relative_links_stay():
+    assert _drop("[k](/creative.html?instruction=x%20y) [a](#q)") == "[k](/creative.html?instruction=x%20y) [a](#q)"
+
+
+def test_drop_protocol_relative_and_backslash_links_are_foreign():
+    assert _drop("[a](//evil.example/x)") == "a"
+    assert _drop("[a](/\\evil.example/x)") == "a"
+    assert "evil.example" not in _drop("Text //evil.example/x Ende")
