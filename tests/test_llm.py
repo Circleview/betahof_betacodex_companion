@@ -491,6 +491,20 @@ def test_stream_creative_response_uses_whole_document_system_prompt_without_sect
     assert kwargs["system"][0]["text"] == llm.CREATIVE_SYSTEM_PROMPTS["de"]
 
 
+@pytest.mark.parametrize("lang", ["de", "en"])
+@pytest.mark.parametrize("section", [None, "# Eins\n\nAlt.\n\n"])
+@pytest.mark.parametrize("web_search", [True, False])
+def test_creative_system_ends_with_quellen_regel_after_cached_block(lang, section, web_search):
+    client = _fake_creative_client("Text.")
+    with patch.object(llm, "_get_client", return_value=client):
+        list(llm.stream_creative_response("Kürze.", "# Eins\n\nAlt.\n\n", [], lang=lang, section=section, web_search=web_search))
+    system = client.messages.stream.call_args.kwargs["system"]
+    assert len(system) == 3
+    assert system[1]["cache_control"] == {"type": "ephemeral"} and "cache_control" not in system[2]
+    assert system[2]["text"] == llm.QUELLEN_REGEL[lang]
+    assert "Anweisung" in llm.QUELLEN_REGEL["de"] and "instruction" in llm.QUELLEN_REGEL["en"]
+
+
 def test_stream_creative_response_uses_haiku_for_section_revision():
     # Ein Abschnitt stammt immer aus einem bereits nicht-leeren Dokument -
     # die bestehende Kosten-Heuristik (leeres Dokument -> Sonnet) darf hier

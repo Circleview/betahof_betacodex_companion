@@ -350,9 +350,49 @@ def test_new_origin_passes_origin_check(mcp_client):
     assert _post(mcp_client, "companion.betahof.com", "https://companion.betahof.com").status_code == 200
 
 
-def test_format_answer_keeps_absolute_and_anchor_links():
-    text = mcp_server._format_answer("[a](https://x.example/y) [b](#q)", [], "de")
-    assert "(https://x.example/y)" in text and "(#q)" in text and "companion.betahof.com" not in text
+def test_format_answer_drops_foreign_links_keeps_anchor_and_creative_link():
+    text = mcp_server._format_answer(
+        "[a](https://x.example/y) ![p](https://evil.example/?q=1) [b](#q) [c](/creative.html?instruction=x)", [], "de"
+    )
+    assert "x.example" not in text and "evil.example" not in text and "!" not in text
+    assert "(#q)" in text
+    assert "(https://companion.betahof.com/creative.html?instruction=x)" in text
+
+
+def test_format_answer_filters_source_list_but_keeps_checked_source_urls():
+    refs = [{"title": "T [a](https://evil.example/1)", "listen_url": "https://ok.example/x", "authors": [], "date": ""}]
+    text = mcp_server._format_answer("Satz [1].", refs, "de")
+    assert "evil.example" not in text and "https://ok.example/x" in text
+
+
+def _stub_creative(monkeypatch, text):
+    monkeypatch.setattr(llm, "stream_creative_response", lambda *a, **k: _FakeStream(text, FAKE_USAGE))
+
+
+def test_create_text_drops_foreign_urls_from_document_and_web_titles(mcp_client, monkeypatch):
+    _stub_creative(
+        monkeypatch,
+        "# T\n\n![p](https://evil.example/?q=geheim) [l](https://evil.example/2) https://evil.example/3\n\n"
+        "---SOURCES---\n[Web]: Titel [t](https://evil.example/4) – https://web.example/a\n",
+    )
+    _, secret = mcp_keys.create_key(OWNER, "Laptop")
+    text = _call(mcp_client, secret, "create_text", {"instruction": "Schreib."}).json()["result"]["content"][0]["text"]
+    assert "evil.example" not in text and "!" not in text
+    assert "https://web.example/a" in text
+
+
+def test_revise_text_keeps_urls_from_input_document_and_instruction(mcp_client, monkeypatch):
+    _stub_creative(monkeypatch, "Siehe [A](https://mine.example/a) und [B](https://instr.example/b) und [C](https://evil.example/c).")
+    _, secret = mcp_keys.create_key(OWNER, "Laptop")
+    text = _call(
+        mcp_client,
+        secret,
+        "revise_text",
+        {"document": "Alt [A](https://mine.example/a).", "instruction": "Nimm https://instr.example/b auf."},
+    ).json()["result"]["content"][0]["text"]
+    assert "(https://mine.example/a)" in text and "https://instr.example/b" in text
+    assert "evil.example" not in text
+
 
 
 def test_mcp_ask_never_passes_diversity_override_even_with_dev_referer(mcp_client, monkeypatch):

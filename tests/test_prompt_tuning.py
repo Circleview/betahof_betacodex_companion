@@ -341,11 +341,11 @@ def test_b_system_uses_current_for_varianten_and_live_for_rollout_tonality_stays
     env.claude.next_stream = FakeStream(_msg("Antwort [1]."))
     body = post(env, "b").json()
     system = env.claude.calls[-1]["system"]
-    assert "NEU-B" in system and system.endswith(routes_varianten.B_QUOTES_RULE) and body["prompt_version"] == 2
+    assert "NEU-B" in system and system.endswith(llm.QUELLEN_REGEL["de"]) and body["prompt_version"] == 2
     env.claude.next_stream = FakeStream(_msg("Antwort [1]."))
     res = routes_varianten._run_b("Was ist Beta?", "de", None)
     system = env.claude.calls[-1]["system"]
-    assert system == "SKILL-B-TEXT\n\nTONALITAET-TEXT\n\n" + routes_varianten.B_QUOTES_RULE and res["prompt_version"] == 1
+    assert system == "SKILL-B-TEXT\n\nTONALITAET-TEXT\n\n" + routes_varianten.B_QUOTES_RULE + "\n\n" + llm.QUELLEN_REGEL["de"] and res["prompt_version"] == 1
 
 
 def test_c_never_sends_a_system_prompt_even_with_stored_pair(env):

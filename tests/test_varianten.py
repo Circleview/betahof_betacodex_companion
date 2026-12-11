@@ -286,7 +286,7 @@ def test_b_request_kwargs_and_system(env):
     body = _b_ok(env, "Antwort [1].")
     kw = env.claude.calls[0]
     assert kw["model"] == "claude-sonnet-5-5" and kw["max_tokens"] == 8192
-    assert kw["system"] == "SKILL-B-TEXT\n\nTONALITAET-TEXT\n\n" + routes_varianten.B_QUOTES_RULE
+    assert kw["system"] == "SKILL-B-TEXT\n\nTONALITAET-TEXT\n\n" + routes_varianten.B_QUOTES_RULE + "\n\n" + llm.QUELLEN_REGEL["de"]
     assert "---QUOTES---" in routes_varianten.B_QUOTES_RULE
     # Schreibweise-/Tonalitätsregeln der B-Versionen dürfen die Zitate nicht ändern, sonst findet der Klick den Satz nicht
     assert "Zeichen für Zeichen" in routes_varianten.B_QUOTES_RULE and "nur für den Antworttext" in routes_varianten.B_QUOTES_RULE
@@ -401,6 +401,17 @@ def test_c_request_kwargs_opus_medium_no_thinking(env):
     assert body["status"] == "ok" and body["offer"] is False and body["sources"] == []
     assert usage.list_entries()[-1]["channel"] == "varianten_c"
     assert env.ctx["calls"] == []  # C braucht keine kuratierten Quellen
+
+
+def test_b_foreign_image_and_link_leave_no_bang_and_no_url(env):
+    body = _b_ok(env, "Text ![p](https://evil.example/?q=geheim) und [l](https://evil2.example/x) [1].")
+    assert "!" not in body["answer"] and "evil" not in body["answer"]
+    assert "p" in body["answer"] and "l" in body["answer"]
+
+
+def test_c_gets_no_quellen_regel(env):
+    _c(env, "Antwort.")
+    assert llm.QUELLEN_REGEL["de"] not in env.claude.calls[0]["system"]
 
 
 def test_c_kein_bezug_gives_hint_and_offer_even_with_text_around(env):

@@ -10556,6 +10556,23 @@ def _stream_events(client, monkeypatch, raw, size=None, top_k=5, **kw):
     return ask_result(response)
 
 
+def test_ask_answer_events_drop_foreign_links_but_keep_creative_link(client, monkeypatch):
+    # Idee 1e25bed5 (F4): A filtert fremde Links/Bilder serverseitig im frühen und im End-answer.
+    from urllib.parse import quote
+
+    raw = (
+        f"Siehe [Hier](https://evil.example/?q=geheim) ![p](https://evil.example/i.png) "
+        f"und [Kreativ-Modus]({llm.CREATIVE_LINK_PLACEHOLDER}) [1].\n\n---QUOTES---\n[1]: \"Text.\"\n"
+    )
+    client.post("/api/sources", json={"title": "Q", "text": "Text."})
+    result = _stream_events(client, monkeypatch, raw)
+    answers = [e for e in result["events"] if e["type"] == "answer"]
+    assert answers
+    for event in answers:
+        assert "evil.example" not in event["answer"] and "!" not in event["answer"]
+        assert f"[Kreativ-Modus](/creative.html?instruction={quote('Frage?')})" in event["answer"]
+
+
 def _deltas(result):
     return [e["text"] for e in result["events"] if e["type"] == "delta"]
 
