@@ -110,3 +110,53 @@ def test_drop_protocol_relative_and_backslash_links_are_foreign():
     assert _drop("[a](//evil.example/x)") == "a"
     assert _drop("[a](/\\evil.example/x)") == "a"
     assert "evil.example" not in _drop("Text //evil.example/x Ende")
+
+
+# --- Fehler-Check: Erlaubnisliste statt Sperrliste ---
+
+import pytest
+
+
+@pytest.mark.parametrize(
+    "target",
+    [
+        "&#104;ttps://evil.example/x",
+        "https&colon;//evil.example/x",
+        "https\\://evil.example/x",
+        "\\//evil.example/x",
+        "&#x2F;&#x2F;evil.example/x",
+        "ftp://evil.example/x",
+        "mailto:evil@evil.example",
+        "evil.example/x",
+    ],
+)
+def test_drop_tricky_targets_become_text(target):
+    assert _drop(f"![a]({target})") == "a"
+    assert _drop(f"[a]({target})") == "a"
+    out = _drop(f"Text ![z][r]\n\n[r]: {target}\n")
+    assert "evil" not in out and "[r]:" not in out
+
+
+@pytest.mark.parametrize("target", ["/x/y?a=b", "#abschnitt", "?q=1"])
+def test_drop_safe_relative_targets_stay(target):
+    assert _drop(f"[a]({target})") == f"[a]({target})"
+
+
+def test_drop_autolink_with_other_scheme_is_removed():
+    assert "evil" not in _drop("Text <ftp://evil.example/x> Ende")
+
+
+def test_drop_keeps_allowed_url_with_apostrophe_and_parentheses():
+    u1, u2 = "https://en.wikipedia.org/wiki/O'Reilly_Media", "https://de.wikipedia.org/wiki/Foo_(Buch)"
+    assert _drop(f"- Web: O'Reilly {u1}", {u1}) == f"- Web: O'Reilly {u1}"
+    assert _drop(f"Siehe ({u2}).", {u2}) == f"Siehe ({u2})."
+
+
+def test_drop_foreign_bare_url_keeps_trailing_text():
+    assert _drop("Siehe [https://evil.example/x] ok") == "Siehe [] ok"
+
+
+def test_extract_urls_strips_markdown_decoration():
+    text = "**https://mine.example/a** `https://mine.example/c` | https://mine.example/t| https://mine.example/d*"
+    got = web_search_tool.extract_urls(text)
+    assert {"https://mine.example/a", "https://mine.example/c", "https://mine.example/t", "https://mine.example/d"} <= got

@@ -409,6 +409,17 @@ def test_b_foreign_image_and_link_leave_no_bang_and_no_url(env):
     assert "p" in body["answer"] and "l" in body["answer"]
 
 
+def test_c_model_cannot_protect_link_with_private_use_marks(env):
+    body = _c(env, "Siehe \ue000x\ue001[klick](https://evil.example/?d=x)\ue001 und \ue0025\ue002 Ende.")
+    assert body["status"] == "ok" and "evil.example" not in body["answer"]
+    assert "klick" in body["answer"]
+
+
+def test_b_model_cannot_protect_link_with_private_use_marks(env):
+    body = _b_ok(env, "Siehe \ue000x\ue001[klick](https://evil.example/?d=x)\ue001 und \ue0025\ue002 Ende [1].")
+    assert body["status"] == "ok" and "evil.example" not in body["answer"]
+
+
 def test_c_gets_no_quellen_regel(env):
     _c(env, "Antwort.")
     assert llm.QUELLEN_REGEL["de"] not in env.claude.calls[0]["system"]
