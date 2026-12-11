@@ -230,6 +230,15 @@ def _text_with_cite_marks(content) -> str:
     return "".join(parts).strip()
 
 
+_CITE_NUMBER_RE = re.compile(r" ?\[(\d+)\]")
+
+
+def _drop_unknown_numbers(text: str, count: int) -> str:
+    """[n] ohne kuratierte Quelle (0 oder über count) entfernen, bevor die Web-Karten ab count+1
+    zählen: sonst zeigte ein vom Modell erfundenes [n] auf eine fremde Web-Karte."""
+    return _CITE_NUMBER_RE.sub(lambda m: m.group(0) if 1 <= int(m.group(1)) <= count else "", text)
+
+
 def _number_cite_marks(text: str, cited: list[str], offset: int) -> str:
     numbers = {u: offset + i + 1 for i, u in enumerate(cited)}
     return _CITE_MARK_RE.sub(lambda m: f" [{numbers[m.group(1)]}]" if m.group(1) in numbers else "", text)
@@ -387,7 +396,7 @@ def _finish_claude_unchecked(variant, model, started, message, usage_dict, stop,
     text = llm.filter_image_markers(_drop_unreal_links(_CONTROL_RE.sub("", text), real), offered)
     cited = _cited_urls(message.content, text, real)
     if cite_marks:  # Nummern wie _links_to_cards: Web-Karten hinter den kuratierten Quellen
-        text = _number_cite_marks(text, cited, len(sources or []))
+        text = _number_cite_marks(_drop_unknown_numbers(text, len(sources or [])), cited, len(sources or []))
     titles = _titles(message.content)
     web_images_out = web_image_entries(cited) if web_pics else []
     return _result(

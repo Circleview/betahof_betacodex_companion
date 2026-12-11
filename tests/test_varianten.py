@@ -334,6 +334,12 @@ def test_b_web_citations_become_numbers_at_sentence_end_like_a(env):
     assert [r["url"] for r in body["web_refs"]] == [REAL, other]
 
 
+def test_b_unknown_curated_numbers_removed_before_web_numbers(env):
+    # eine kuratierte Quelle: [1] bleibt, [0] und [2] (wäre sonst die Web-Karte) fallen weg
+    body = _b_ok(env, f"Eins [1]. Erfunden [2]. Null [0]. Bild [bild:1.1] bleibt. Web [x]({REAL}).")
+    assert body["answer"] == "Eins [1]. Erfunden. Null. Bild [bild:1.1] bleibt. Web x [2]."
+
+
 def test_b_invalid_image_marker_removed_valid_one_kept(env):
     body = _b_ok(env, "Eins [bild:1.1] und zwei [bild:9.9] drei.")
     assert "[bild:1.1]" in body["answer"] and "[bild:9.9]" not in body["answer"]
