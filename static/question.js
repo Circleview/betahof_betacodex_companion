@@ -1,5 +1,7 @@
 import { initI18n, t, getLang, setLang, detectTextLanguage } from '/i18n.js';
 import { renderMarkdown } from '/markdown.js';
+// Chat-Antwort: fremde Links nur als Text (Prompt-Injection-Schutz).
+const EXT = { external: false };
 import { initAuth, onAuthChange } from '/auth.js';
 import { createTurnstileWidget } from '/turnstile.js';
 import { createSpeechController, stripMarkdownForSpeech } from '/speech.js';
@@ -246,7 +248,7 @@ function buildCopyAnswerButton(answer) {
     try {
       await navigator.clipboard.write([
         new ClipboardItem({
-          'text/html': new Blob([renderMarkdown(text)], { type: 'text/html' }),
+          'text/html': new Blob([renderMarkdown(text, EXT)], { type: 'text/html' }),
           'text/plain': new Blob([text], { type: 'text/plain' }),
         }),
       ]);
@@ -448,7 +450,7 @@ let questionSentInConversation = false;
 const controlsByBubble = new WeakMap();
 
 function renderAnswerText(bubble, question, answer, turn) {
-  bubble.innerHTML = renderMarkdown(answer);
+  bubble.innerHTML = renderMarkdown(answer, EXT);
   // Unabhängig von Quellen/Zitaten (die ggf. erst später/asynchron
   // eintreffen, siehe attachAnswerSources) - fett hervorgehobene Begriffe
   // stehen schon jetzt fest, einmalig statt bei jedem Zwischenstand während
@@ -536,7 +538,7 @@ function rerenderConversation() {
     // Antworttext, Zitate, Karten und Bildleiste neu; die Knöpfe bleiben
     // (Feedback-Sperre, Vorlese-Zustand).
     [...bubble.childNodes].filter((node) => !controls.includes(node)).forEach((node) => node.remove());
-    controls[0].insertAdjacentHTML('beforebegin', renderMarkdown(turn.answer));
+    controls[0].insertAdjacentHTML('beforebegin', renderMarkdown(turn.answer, EXT));
     makeTermsClickable(bubble);
     attachAnswerSources(bubble, turn.sources);
   });
@@ -807,7 +809,7 @@ questionForm.addEventListener('submit', async (e) => {
         // während des Streamings werden die Zahlen deshalb gar nicht erst
         // angezeigt (\s* frisst ein eventuelles Leerzeichen davor mit, damit
         // keine Lücke vor dem folgenden Satzzeichen entsteht).
-        assistantBubble.innerHTML = renderMarkdown(liveText.replace(/\s*\[\d+\]/g, ''));
+        assistantBubble.innerHTML = renderMarkdown(liveText.replace(/\s*\[\d+\]/g, ''), EXT);
         // Bildmarker: Skeleton-Platzhalter statt Markertext (Idee fe44f080).
         placeInlineImage(assistantBubble, null);
       },

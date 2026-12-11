@@ -3359,7 +3359,7 @@ def test_splice_creative_section_replaces_only_section_in_single_section_documen
 def _run_render_markdown(text):
     js_source = (STATIC_DIR / "markdown.js").read_text()
     match = re.search(
-        r"function escapeHtml.*?\nexport function renderMarkdown\(text\) \{.*?\n\}",
+        r"function escapeHtml.*?\nexport function renderMarkdown\(text.*?\) \{.*?\n\}",
         js_source,
         re.S,
     )

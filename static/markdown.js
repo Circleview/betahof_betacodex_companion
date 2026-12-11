@@ -11,7 +11,7 @@ function escapeHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
-export function renderMarkdown(text) {
+export function renderMarkdown(text, { external = true } = {}) {
   let html = escapeHtml(text);
   // Nutzerwunsch (2026-08-28): der Konversationsmodus verweist bei
   // Generierungsanfragen per Markdown-Link auf den Kreativ-Modus (siehe
@@ -19,7 +19,10 @@ export function renderMarkdown(text) {
   // renderMarkdown keine Links. Nur http(s)- und interne (mit "/"
   // beginnende) Ziele erlaubt, gegen zufällige/eingeschleuste andere
   // Protokoll-Handler (z.B. javascript:) in KI-generiertem Freitext.
-  html = html.replace(/\[([^[\]]+)\]\(((?:https?:\/\/|\/(?!\/))[^\s()]+)\)/g, '<a href="$2">$1</a>');
+  // external:false (Chat-Antwort, Prompt-Injection-Schutz): fremde Links nur als Text.
+  // "Relativ" = "/" gefolgt von weder "/" noch "\" (sonst fremder Host).
+  html = html.replace(/\[([^[\]]+)\]\(((?:https?:\/\/|\/(?![\/\\]))[^\s()]+)\)/g, (_, label, url) =>
+    url[0] === "/" || external ? `<a href="${url}">${label}</a>` : label);
   // Nutzerwunsch (2026-09-11): Überschriften dürfen nicht als klickbarer,
   // rot eingefärbter Schlagwort-Link (siehe question.js: makeTermsClickable,
   // .term-followup) enden. Schreibt das Modell eine Überschrift zusätzlich
