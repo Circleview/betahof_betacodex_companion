@@ -37,10 +37,11 @@ MD_LINK_RE = re.compile(
     r"!?\[([^\[\]]*)\]\(\s*<?((?:[^\s()<>]|\((?:[^\s()]|\([^\s()]*\))*\))+)>?(?:\s+\"[^\"]*\")?\s*\)"
 )
 _REF_DEF_RE = re.compile(r"^[ \t]*\[[^\]\n]*\]:[ \t]*<?(\S+?)>?(?:[ \t]+\"[^\"\n]*\")?[ \t]*$", re.MULTILINE)
-_AUTOLINK_RE = re.compile(r"<((?:https?:)?//[^\s<>]+)>", re.IGNORECASE)
-_BARE_URL_RE = re.compile(r"(?:(?<![\w:/])//|https?://)[^\s<>\"'\]]+", re.IGNORECASE)
-_FOREIGN_RE = re.compile(r"(?:https?:)?//|/\\|https?:", re.IGNORECASE)
-_TRAIL = ".,;:!?)"
+_AUTOLINK_RE = re.compile(r"<((?:[a-z][a-z0-9+.-]*:|//)[^\s<>]*)>", re.IGNORECASE)
+_BARE_URL_RE = re.compile(r"(?:(?<![\w:/])//|https?://)[^\s<>\"]+", re.IGNORECASE)
+# Erlaubnisliste: / (nicht // oder /\), # oder ? am Anfang, kein & (Entity) und kein \ (Escape).
+_SAFE_REL_RE = re.compile(r"(?:/(?![/\\])|#|\?)[^&\\]*\Z")
+_TRAIL = ".,;:!?)'\"]*_`|~"
 
 
 def extract_urls(text: str) -> set[str]:
@@ -62,7 +63,7 @@ def drop_foreign_links(text: str, allowed: set[str]) -> str:
         return f"\x00{len(kept) - 1}\x00"
 
     def foreign(url: str) -> bool:
-        return bool(_FOREIGN_RE.match(url)) and url not in allowed
+        return url not in allowed and not _SAFE_REL_RE.match(url)
 
     def link(m: re.Match) -> str:
         return m.group(1) if foreign(m.group(2)) else keep(m.group(0))
@@ -77,9 +78,9 @@ def drop_foreign_links(text: str, allowed: set[str]) -> str:
 
     def bare(m: re.Match) -> str:
         url = m.group(0)
-        if url in allowed or url.rstrip(_TRAIL) in allowed:
+        if any(url.startswith(a) and not url[len(a):].strip(_TRAIL) for a in allowed):
             return url
-        return ""
+        return url[len(url.rstrip(_TRAIL)):]  # Satzzeichen am Ende bleiben
 
     text = _BARE_URL_RE.sub(bare, text)
     return re.sub(r"\x00(\d+)\x00", lambda m: kept[int(m.group(1))], text)

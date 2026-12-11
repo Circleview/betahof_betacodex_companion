@@ -220,6 +220,7 @@ def _text_after_last_search(content) -> str:
         return ""
 
 
+_PRIVATE_RE = re.compile("[\ue000-\ue002]")
 _CITE_MARK_RE = re.compile("\ue000([^\ue001]*)\ue001")
 _CITE_TAIL_RE = re.compile(r"[.!?:;,]?\s*\Z")
 
@@ -235,7 +236,7 @@ def _text_with_cite_marks(content) -> str:
     for block in content[last + 1:]:
         if block.type != "text":
             continue
-        text = block.text
+        text = _PRIVATE_RE.sub("", block.text)  # Marken setzt nur der Code, nie das Modell
         urls = dict.fromkeys(u for c in getattr(block, "citations", None) or [] if (u := getattr(c, "url", None)))
         if urls:
             cut = _CITE_TAIL_RE.search(text).start()
@@ -418,6 +419,8 @@ def _finish_claude_unchecked(variant, model, started, message, usage_dict, stop,
     if offer_allowed and KEIN_BEZUG in text:
         text, offer, real = NO_TOPIC_HINT[lang], True, set()
     offered = [len(s["images"]) for s in sources or []]
+    if not cite_marks:
+        text = _PRIVATE_RE.sub("", text)
     text = llm.filter_image_markers(_drop_unreal_links(_CONTROL_RE.sub("", text), real), offered)
     cited = _cited_urls(message.content, text, real)
     if cite_marks:  # Nummern wie _links_to_cards: Web-Karten hinter den kuratierten Quellen
