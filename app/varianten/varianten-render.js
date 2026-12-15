@@ -142,3 +142,23 @@ export function proposalState(proposal) {
 export function recheckHintKey(variant) {
   return variant === 'a' ? 'varianten.fbRecheckCostA' : 'varianten.fbRecheckCostBC';
 }
+
+// Idee 9f8e4d27: Vorschlag bearbeiten. opus = Originaltext des Modells (gesetzt beim ersten Bearbeiten).
+export const isEdited = (pr) => pr.opus !== undefined && pr.prompt !== pr.opus;
+
+// Übernehmbar? Leer/zu lang sperrt immer; Server-Regelfehler gelten nur für den unveränderten Opus-Text
+// (der Server prüft beim Übernehmen erneut und liefert 422 mit Grund).
+export function editState(pr, maxLen) {
+  const edited = isEdited(pr);
+  const problems = [];
+  if (!pr.prompt.trim()) problems.push('empty');
+  else if (pr.prompt.length > maxLen) problems.push('tooLong');
+  const reasons = edited ? [] : pr.rule_errors || [];
+  return { edited, adoptable: !problems.length && !reasons.length, reasons, problems };
+}
+
+// Nur noch offene Feedbacks senden (zwischen Vorschlag und Übernehmen können welche gelöscht/erledigt werden).
+export const openAdoptIds = (ids, openIds) => ids.filter((id) => openIds.includes(id));
+
+// Im Bearbeiten-Feld übernimmt nur Cmd/Strg+Enter; Shift+Enter bleibt Zeilenumbruch.
+export const isFieldSubmitShortcut = (e) => e.key === 'Enter' && Boolean(e.metaKey || e.ctrlKey) && !e.shiftKey && !e.repeat && !e.isComposing;
