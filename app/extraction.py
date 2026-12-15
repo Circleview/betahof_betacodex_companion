@@ -980,7 +980,9 @@ def _epub_encrypted_paths(z: zipfile.ZipFile, names: set[str]) -> set[str]:
 
 def extract_epub(data: bytes) -> dict:
     """Spine-Reihenfolge, h1-h3 als #-###. Jeder Fehler -> extracted False.
-    # ponytail: NCX/nav werden nicht ausgewertet."""
+    nav-Dateien und guide-"toc" (ohne #Fragment) werden übersprungen; bleibt
+    dadurch kein Text, zählt der Text mit ihnen.
+    # ponytail: NCX wird nicht ausgewertet."""
     empty = {"title": "", "authors": [], "date": "", "text": "", "extracted": False}
     try:
         with zipfile.ZipFile(io.BytesIO(data)) as z:
@@ -994,7 +996,14 @@ def extract_epub(data: bytes) -> dict:
             opf = _parse_xml_safe(_read_capped(z, opf_path))
             ns_local = lambda el: el.tag.rsplit("}", 1)[-1]  # noqa: E731
             hrefs = {el.get("id"): el.get("href") for el in opf.iter() if ns_local(el) == "item"}
-            title, authors, parts = "", [], []
+            opf_dir = posixpath.dirname(opf_path)
+            toc_paths = {
+                posixpath.normpath(posixpath.join(opf_dir, el.get("href", "")))
+                for el in opf.iter()
+                if (ns_local(el) == "item" and "nav" in (el.get("properties") or "").split())
+                or (ns_local(el) == "reference" and el.get("type") == "toc" and el.get("href") and "#" not in el.get("href"))
+            }
+            title, authors, parts, toc_parts = "", [], [], []
             seen: set[str] = set()
             budget = _EPUB_MAX_UNCOMPRESSED
             for el in opf.iter():
@@ -1014,8 +1023,8 @@ def extract_epub(data: bytes) -> dict:
                     seen.add(path)
                     raw = _read_capped(z, path, budget)
                     budget -= len(raw)
-                    parts.append(_xhtml_to_text(raw.decode("utf-8", errors="replace")))
-        text = "\n".join(p for p in parts if p).strip()
+                    (toc_parts if path in toc_paths else parts).append(_xhtml_to_text(raw.decode("utf-8", errors="replace")))
+        text = "\n".join(p for p in parts if p).strip() or "\n".join(p for p in toc_parts if p).strip()
         return {"title": title, "authors": authors, "date": "", "text": text, "extracted": bool(text)}
     except Exception:
         return empty
