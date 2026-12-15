@@ -285,13 +285,13 @@ def _b_ok(env, text, **kw):
 def test_b_request_kwargs_and_system(env):
     body = _b_ok(env, "Antwort [1].")
     kw = env.claude.calls[0]
-    assert kw["model"] == "claude-sonnet-5-5" and kw["max_tokens"] == 8192
+    assert kw["model"] == "claude-haiku-4-5-20251001" and kw["max_tokens"] == 8192
     assert kw["system"] == "SKILL-B-TEXT\n\nTONALITAET-TEXT\n\n" + routes_varianten.B_QUOTES_RULE + "\n\n" + llm.QUELLEN_REGEL["de"]
     assert "---QUOTES---" in routes_varianten.B_QUOTES_RULE
     # Schreibweise-/Tonalitätsregeln der B-Versionen dürfen die Zitate nicht ändern, sonst findet der Klick den Satz nicht
     assert "Zeichen für Zeichen" in routes_varianten.B_QUOTES_RULE and "nur für den Antworttext" in routes_varianten.B_QUOTES_RULE
     assert kw["tool_choice"] == {"type": "auto"} and kw["tools"][0]["max_uses"] == 3
-    assert kw["output_config"] == {"effort": "medium"} and "thinking" not in kw
+    assert "output_config" not in kw and "thinking" not in kw  # Haiku 4.5 lehnt effort mit 400 ab
     assert env.claude.options[0] == {"timeout": 180, "max_retries": 0}
     assert body["status"] == "ok" and body["sources"][0]["title"] == "Quelle Eins"
     assert "Kontext-Textausschnitte" in kw["messages"][0]["content"] and "Was ist Beta?" in kw["messages"][0]["content"]
@@ -374,7 +374,7 @@ def test_b_records_cost_with_web_search_and_channel(env):
     body = _b_ok(env, "x", searches=2)
     entry = usage.list_entries()[-1]
     assert entry["channel"] == "varianten_b" and entry["web_search_enabled"] is True
-    assert entry["model"] == "claude-sonnet-5-5" and entry["web_search_requests"] == 2 and entry["email"] == ADMIN
+    assert entry["model"] == "claude-haiku-4-5-20251001" and entry["web_search_requests"] == 2 and entry["email"] == ADMIN
     expected = (2000 * 2.0 + 1000 * 10.0) / 1_000_000 + 0.02
     assert entry["cost_usd"] == pytest.approx(expected) and body["cost_usd"] == pytest.approx(expected)
 
@@ -764,6 +764,16 @@ def test_call_claude_hands_every_stream_event_to_on_event(env):
     env.claude.next_stream = FakeStream(_msg("x"), events=3)
     routes_varianten._call_claude("m", "s", "u", "varianten_b", None, "de", on_event=seen.append)
     assert [e.type for e in seen] == ["content_block_delta"] * 3
+
+
+@pytest.mark.parametrize("model,effort", [("claude-haiku-4-5-20251001", False), ("claude-haiku-5", False),
+                                          ("claude-opus-5-5", True), ("claude-sonnet-5-5", True)])
+def test_call_claude_sends_effort_only_to_models_that_know_it(env, model, effort):
+    env.claude.next_stream = FakeStream(_msg("x"))
+    routes_varianten._call_claude(model, "s", "u", "varianten_b", None, "de")
+    kw = env.claude.calls[-1]
+    assert ("output_config" in kw) is effort
+    assert not effort or kw["output_config"] == {"effort": "medium"}
 
 
 def test_error_in_on_event_stops_only_the_callback_not_the_run(env):
