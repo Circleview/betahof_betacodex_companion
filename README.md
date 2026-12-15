@@ -549,7 +549,14 @@ Fragen stellen (den Chat nutzen).
 2. **Zerlegen (Chunking)** – Der Text wird in kleine, satzgrenzen-bewusste
    Abschnitte von je bis zu 900 Tokens zerlegt (`app/chunking.py`): zuerst an
    Markdown-Überschriften (`#`–`###`), innerhalb langer Kapitel mit etwas
-   Überlappung, damit an den Schnittstellen kein Sinn verloren geht. Jeder Chunk erhält zusätzlich **Metadaten zur Herkunft**
+   Überlappung, damit an den Schnittstellen kein Sinn verloren geht. Ein
+   **Inhaltsverzeichnis** (Kopfzeile „Inhalt“/„Contents“ mit Seitenzahlen am Zeilenende)
+   wird vorher weggelassen (`strip_toc`); der gespeicherte Volltext bleibt unverändert.
+   Grenzen: Verzeichnisse ohne Seitenzahlen (EPUB-/Web-Verzeichnis) bleiben; beim
+   EPUB-Import wird die Navigationsdatei übersprungen, schon gespeicherte EPUB-Texte
+   behalten sie. Geänderte Quellen bettet der Start-Reindex lokal neu ein.
+   `scripts/toc_report.py PFAD/sources.json` zeigt, welche Quellen betroffen sind.
+   Jeder Chunk erhält zusätzlich **Metadaten zur Herkunft**
    (Quell-ID, Titel, Autor, Datum, URL, ggf. Zeitstempel/Seitenzahl).
 3. **Embedding erzeugen** – Für jeden Chunk wird ein Embedding berechnet
    (siehe Kasten unten) und zusammen mit dem Original-Text in **ChromaDB**

@@ -31,7 +31,11 @@ details that made the difference in practice.
 - **Import:** URL, PDF, EPUB, YouTube, audio, or pasted text (`app/extraction.py`).
   The text is split by chapter (`app/chunking.py`): headings (`#` to `###`) bound
   the chunks, small chapters are merged, long ones are split into overlapping
-  pieces that end at sentence boundaries. Each chunk carries title, authors, date, and URL. That is
+  pieces that end at sentence boundaries. A table of contents (heading "Contents" or
+  similar, lines ending in page numbers) is left out of the chunks; the stored full text
+  stays unchanged. Limits: a contents list without page numbers (EPUB, web) stays, and
+  texts of EPUBs already stored keep it. The start-up reindex re-embeds changed
+  sources locally. Each chunk carries title, authors, date, and URL. That is
   the only reason every answer can name its source.
 - **Local embeddings:** a multilingual model (`app/embeddings.py`) runs on our own
   server. Search costs nothing per request and works across languages: an English
