@@ -1798,3 +1798,44 @@ def test_web_images_ignore_img_without_src():
     landete als "Bild" in der Leiste (LinkedIn-Artikel)."""
     body = '<figure><img src="" data-delayed-url="/x.jpg" width="800" height="600" alt="Bild ohne src"></figure>'
     assert _web_images(body) == []
+
+
+def _opf_custom(items, guide=""):
+    """items: Liste (href, properties). Spine in dieser Reihenfolge."""
+    man = "".join(
+        f'<item id="c{i}" href="{h}" media-type="application/xhtml+xml"' + (f' properties="{p}"' if p else "") + "/>"
+        for i, (h, p) in enumerate(items)
+    )
+    refs = "".join(f'<itemref idref="c{i}"/>' for i in range(len(items)))
+    g = f"<guide>{guide}</guide>" if guide else ""
+    return (
+        '<package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/">'
+        f"<dc:title>B</dc:title></metadata><manifest>{man}</manifest><spine>{refs}</spine>{g}</package>"
+    )
+
+
+def test_extract_epub_skips_nav_item():
+    chapters = {"nav.xhtml": _xhtml("<p>Navigationseintrag Alpha</p>"), "a.xhtml": _xhtml("<p>Kapiteltext Beta</p>")}
+    opf = _opf_custom([("nav.xhtml", "nav scripted"), ("a.xhtml", "")])
+    text = extract_epub(_make_epub(chapters, opf=opf))["text"]
+    assert "Navigationseintrag" not in text and "Kapiteltext Beta" in text
+
+
+def test_extract_epub_skips_guide_toc_without_fragment():
+    chapters = {"toc.xhtml": _xhtml("<p>Verzeichnis Alpha</p>"), "a.xhtml": _xhtml("<p>Kapiteltext Beta</p>")}
+    opf = _opf_custom([("toc.xhtml", ""), ("a.xhtml", "")], guide='<reference type="toc" title="T" href="toc.xhtml"/>')
+    text = extract_epub(_make_epub(chapters, opf=opf))["text"]
+    assert "Verzeichnis Alpha" not in text and "Kapiteltext Beta" in text
+
+
+def test_extract_epub_keeps_guide_toc_with_fragment():
+    chapters = {"a.xhtml": _xhtml("<p>Kapiteltext Beta</p><h2 id='t'>Inhalt</h2>")}
+    opf = _opf_custom([("a.xhtml", "")], guide='<reference type="toc" href="a.xhtml#t"/>')
+    assert "Kapiteltext Beta" in extract_epub(_make_epub(chapters, opf=opf))["text"]
+
+
+def test_extract_epub_single_file_marked_toc_keeps_text():
+    chapters = {"a.xhtml": _xhtml("<p>Einziger Text Gamma</p>")}
+    opf = _opf_custom([("a.xhtml", "nav")], guide='<reference type="toc" href="a.xhtml"/>')
+    result = extract_epub(_make_epub(chapters, opf=opf))
+    assert result["extracted"] is True and "Einziger Text Gamma" in result["text"]
