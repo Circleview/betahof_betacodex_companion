@@ -658,3 +658,87 @@ def test_served_b_logs_its_prompt_version(env):
     serve(env, "b", [("text", LONG)])
     post(env)
     assert entry()["prompts"]["b"] == 4
+
+
+# --- Idee 01a4f0bd: zitierte Quellen im Log ---
+
+def _highlights(env, passages=("Text eins.",)):
+    env.monkeypatch.setattr(main_module, "_compute_occurrence_highlights", lambda a, docs, q: [list(passages) for _ in docs])
+
+
+def _logged(e, key):
+    return (e.get("variant_sources") or {}).get(key)
+
+
+def test_chat_a_logs_its_cited_sources_with_highlights_under_a(env):
+    _highlights(env)
+    env.monkeypatch.setattr(llm, "stream_answer_question", lambda *a, **kw: iter(["Das stimmt [1]."]))
+    serve(env, "a")
+    post(env)
+    (s,) = _logged(entry(), "a")
+    assert s["title"] == "Quelle Eins" and s["text"] == "Text eins." and s["highlighted_texts"] == ["Text eins."]
+    assert "images" not in s and set(entry()["variant_sources"]) == {"a"}
+
+
+def test_chat_a_after_a_fallback_logs_sources_only_under_a(env):
+    _highlights(env)
+    env.monkeypatch.setattr(llm, "stream_answer_question", lambda *a, **kw: iter(["Das stimmt [1]."]))
+    env.picked = "b"
+    env.client.next = RuntimeError("API weg")
+    post(env)
+    assert set(entry()["variant_sources"]) == {"a"} and _logged(entry(), "a")[0]["text"] == "Text eins."
+
+
+def test_chat_b_logs_corpus_and_web_cards_in_the_number_order_of_the_text(env):
+    serve(env, "b", [("search",), ("text", LONG + f" Das [1] und [Der Artikel]({REAL}).")])
+    post(env)
+    sources = _logged(entry(), "b")
+    assert [s["source_id"] == "s1" or s["is_web_fallback"] for s in sources] == [True, True]
+    assert sources[0]["chunk_id"] == "c1" and sources[1]["url"] == REAL and sources[1]["text"] == ""
+
+
+def test_chat_c_logs_only_web_cards_from_number_one(env):
+    serve(env, "c", [("search",), ("text", LONG + f" [Q]({REAL}).")])
+    post(env)
+    (s,) = _logged(entry(), "c")
+    assert s["url"] == REAL and s["is_web_fallback"] is True and "a" not in entry()["variant_sources"]
+
+
+def test_chat_b_client_gone_still_logs_the_sources_of_the_ok_result(env):
+    gate = threading.Event()
+    serve(env, "b", [("text", LONG + " [1]"), ("call", lambda: gate.wait(10)), ("text", " Ende.")])
+    args = gen_args(env)
+    gen = routes_ask._ask_stream("b", **args)
+    next(gen)
+    gen.close()
+    gate.set()
+    assert wait_for(lambda: _logged(question_log.get_entry(args["log_id"]), "b"))
+    assert _logged(question_log.get_entry(args["log_id"]), "b")[0]["chunk_id"] == "c1"
+
+
+def test_chat_logs_only_the_excerpt_of_a_restricted_source_even_for_a_curator(env):
+    env.monkeypatch.setattr(main_module, "_load_sources", lambda: {"s1": {"restricted": True}})
+    _highlights(env, ("Die Stelle.", "Zweite.", "Dritte."))
+    env.monkeypatch.setattr(llm, "stream_answer_question", lambda *a, **kw: iter(["Das stimmt [1]."]))
+    args = gen_args(env, can_view_full_text=True)
+    list(routes_ask._ask_stream("a", **args))
+    (s,) = _logged(question_log.get_entry(args["log_id"]), "a")
+    assert s["text"] == "Die Stelle. … Zweite." and s["highlighted_texts"] == ["Die Stelle.", "Zweite."]
+    assert "Text eins." not in json.dumps(question_log.get_entry(args["log_id"])["variant_sources"])
+
+
+def test_a_failing_log_sources_never_stops_the_chat_answer(env):
+    env.monkeypatch.setattr(routes_varianten, "log_sources", lambda *a, **kw: 1 / 0)
+    serve(env, "a")
+    events, _ = post(env)
+    assert types(events)[-1] == "done" and entry()["variants"]["a"] == A_TEXT
+    serve(env, "b", [("text", LONG + " [1]")])
+    events, _ = post(env)
+    assert types(events)[-1] == "done"
+
+
+def test_chat_without_variants_or_log_writes_no_sources(env):
+    env.monkeypatch.setenv("ANSWER_VARIANTS_ENABLED", "")
+    serve(env, "a")
+    post(env)
+    assert "variant_sources" not in entry()

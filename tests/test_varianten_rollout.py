@@ -31,7 +31,8 @@ def env(tmp_path, monkeypatch):
         c_text="Text C", lock=threading.Lock(), b_clock=None,
     )
 
-    def run_b(question, lang, email, history=(), web_pics=True):
+    def run_b(question, lang, email, history=(), web_pics=True, **kw):
+        state.b_kw = kw
         with state.lock:
             state.calls.append(("b", question, lang, email, list(history), web_pics))
             state.active += 1
@@ -152,6 +153,61 @@ def test_a_written_after_b_and_c_still_gives_a_b_c(env):
     e = entry(entry_id)
     assert e["variants"] == {"b": "Text B", "c": "Text C", "a": "Antwort A"}
     assert question_log._variants_ok(e) is True
+
+
+# --- Idee 01a4f0bd: Quellen im Log ---
+
+def _src(i=1, **over):
+    d = {"source_id": f"s{i}", "title": f"T{i}", "authors": [], "date": None, "url": None, "is_web_fallback": False,
+         "images": [], "text": f"Volltext {i}", "chunk_id": f"c{i}", "highlighted_texts": [f"Stelle {i}"],
+         "listen_url": None, "url_reachable": None, "text_lang": "de", "title_en": None}
+    d.update(over)
+    return d
+
+
+def _with_sources(monkeypatch, env, status="ok"):
+    def run_x(key, sources, web=()):
+        def f(*a, **kw):
+            if key == "b":
+                env.calls.append(("b-kw", kw))
+            return routes_varianten._result(
+                key, "m", routes_varianten._now(), answer=f"Text {key} [1] [2]", sources=sources,
+                web_sources=list(web), status=status,
+            )
+        return f
+
+    monkeypatch.setattr(routes_varianten, "_run_a", run_x("a", [_src(1)]))
+    monkeypatch.setattr(routes_varianten, "_run_b", run_x("b", [_src(1), _src(2)], [{"url": "https://w.example/x", "title": "W"}]))
+    monkeypatch.setattr(routes_varianten, "_run_c", run_x("c", [], [{"url": "https://w.example/y", "title": "V"}]))
+
+
+def test_rollout_writes_the_sources_of_a_b_and_c_with_the_variants(env, monkeypatch):
+    _with_sources(monkeypatch, env)
+    e = run(new_entry(), todo="abc")
+    vs = e["variant_sources"]
+    assert [s["chunk_id"] for s in vs["a"]] == ["c1"] and vs["a"][0]["text"] == "Volltext 1"
+    assert [s["source_id"] for s in vs["b"]][:2] == ["s1", "s2"] and vs["b"][2]["url"] == "https://w.example/x"
+    assert vs["b"][2]["is_web_fallback"] is True
+    assert [s["url"] for s in vs["c"]] == ["https://w.example/y"]
+
+
+def test_rollout_b_runs_with_highlights(env, monkeypatch):
+    _with_sources(monkeypatch, env)
+    run(new_entry())
+    assert ("b-kw", {"web_pics": False, "highlights": True}) in env.calls
+
+
+def test_rollout_writes_no_sources_when_the_status_is_not_ok(env, monkeypatch):
+    _with_sources(monkeypatch, env, status="timeout")
+    e = run(new_entry(), todo="abc")
+    assert "variant_sources" not in e
+
+
+def test_rollout_logs_only_the_excerpt_of_a_restricted_source(env, monkeypatch):
+    _with_sources(monkeypatch, env)
+    monkeypatch.setattr(main_module, "_load_sources", lambda: {"s1": {"restricted": True}})
+    e = run(new_entry(), todo="b")
+    assert e["variant_sources"]["b"][0]["text"] == "Stelle 1" and "Volltext 1" not in str(e["variant_sources"])
 
 
 # --- F2: Text nur bei Status ok ---
@@ -485,7 +541,7 @@ def test_one_question_needs_at_most_four_log_writes(web, env, monkeypatch):
 
     monkeypatch.setattr(jsonstore, "save", counting)
     ask(web, HIST)
-    assert len(writes) <= 4
+    assert len(writes) <= 5  # Idee 01a4f0bd: +1 für die Quellen von A
 
 
 def test_stop_flag_set_by_lifespan_end_and_cleared_at_start(monkeypatch):
