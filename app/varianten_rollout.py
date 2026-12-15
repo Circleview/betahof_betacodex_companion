@@ -1,7 +1,7 @@
 """Idee bcf23cb8: Rollout der Antwort-Varianten B und C im Hintergrund.
 
 Jede geloggte Frage (erste und Folgefragen) bekommt nach der Chat-Antwort (= A)
-auch B (Sonnet mit Skill) und C (Opus frei, mit Themencheck) ins Fragen-Log
+auch B (Haiku mit Skill) und C (Opus frei, mit Themencheck) ins Fragen-Log
 (question_log.set_variants), mit Verlauf, ohne Bildsuche und ohne E-Mail im
 Verbrauch. Schalter wie die Antwortbewertung: ANSWER_VARIANTS_ENABLED.
 
