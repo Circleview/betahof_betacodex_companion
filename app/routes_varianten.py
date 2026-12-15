@@ -779,6 +779,6 @@ def prompt_suggest(k: Variant, request: Request):
     umsetzung = [{"feedback_id": u["feedback_id"], "satz": u["satz"][:500]} for u in inp.get("umsetzung") or []
                  if isinstance(u, dict) and u.get("feedback_id") in ids and isinstance(u.get("satz"), str)]
     done = {u["feedback_id"] for u in umsetzung}
-    return {**proposal, "umsetzung": umsetzung, "feedback_ids": ids, "implemented_ids": [i for i in ids if i in done],
+    return {**proposal, "umsetzung": umsetzung, "max_len": prompt_tuning.MAX_VOICE if k == "a" else prompt_tuning.MAX_PROMPT, "feedback_ids": ids, "implemented_ids": [i for i in ids if i in done],
             "missing_ids": [i for i in ids if i not in done], "rule_errors": rule_errors,
             "base_v": st.get("current") or 0, "base": base, "seconds": round(_now() - started, 1), **_with_cost(usage_dict)}
