@@ -381,7 +381,7 @@ def get_question_log(
             **{
                 k: v
                 for k, v in varianten_rollout.with_effective_status(entry).items()
-                if include_answers or k not in ("answer", "variants")
+                if k != "variant_sources" and (include_answers or k not in ("answer", "variants"))
             },
             "has_answer": bool(entry.get("answer")),
             "conversation_id": entry.get("conversation_id"),

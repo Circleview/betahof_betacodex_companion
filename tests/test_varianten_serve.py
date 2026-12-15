@@ -704,16 +704,14 @@ def test_chat_c_logs_only_web_cards_from_number_one(env):
     assert s["url"] == REAL and s["is_web_fallback"] is True and "a" not in entry()["variant_sources"]
 
 
-def test_chat_b_client_gone_still_logs_the_sources_of_the_ok_result(env):
-    gate = threading.Event()
-    serve(env, "b", [("text", LONG + " [1]"), ("call", lambda: gate.wait(10)), ("text", " Ende.")])
+def test_chat_b_client_gone_after_an_ok_result_still_logs_the_sources(env):
+    serve(env, "b", [("text", SHORT + " [1]")])
     args = gen_args(env)
     gen = routes_ask._ask_stream("b", **args)
-    next(gen)
-    gen.close()
-    gate.set()
-    assert wait_for(lambda: _logged(question_log.get_entry(args["log_id"]), "b"))
-    assert _logged(question_log.get_entry(args["log_id"]), "b")[0]["chunk_id"] == "c1"
+    assert json.loads(next(gen))["type"] == "delta"
+    gen.close()  # Client weg, bevor die Quellen kamen
+    e = question_log.get_entry(args["log_id"])
+    assert e["variant_meta"]["b"]["status"] == "ok" and e["variant_sources"]["b"][0]["chunk_id"] == "c1"
 
 
 def test_chat_logs_only_the_excerpt_of_a_restricted_source_even_for_a_curator(env):

@@ -774,7 +774,7 @@ def test_variant_history_uses_the_same_limits_as_a():
 # --- Idee 9f755652: Version der Anweisung im Log ---
 
 def test_rollout_logs_prompt_versions_and_keeps_those_of_a(env, monkeypatch):
-    def run_b(question, lang, email, history=(), web_pics=True):
+    def run_b(question, lang, email, history=(), web_pics=True, **kw):
         return routes_varianten._result("b", "m", routes_varianten._now(), answer="Text B", prompt_version=3)
 
     monkeypatch.setattr(routes_varianten, "_run_b", run_b)  # C liefert None = Repo-Text

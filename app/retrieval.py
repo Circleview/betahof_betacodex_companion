@@ -638,6 +638,19 @@ def _with_images(refs: list, image_lists: list[list]) -> list:
     return [ref.model_copy(update={"images": images}) for ref, images in zip(refs, image_lists)]
 
 
+def restricted_passages(highlights) -> list[str]:
+    """Die Passagen, die von einer geschützten Quelle sichtbar bleiben (Idee 01a4f0bd)."""
+    return [
+        h if len(h) <= RESTRICTED_EXCERPT_MAX_CHARS else h[:RESTRICTED_EXCERPT_MAX_CHARS] + "…"
+        for h in list(highlights)[:RESTRICTED_EXCERPT_MAX_PASSAGES]
+    ]
+
+
+def restricted_excerpt(highlights) -> str:
+    """Ausschnitt einer geschützten Quelle: nur die markierten Belegstellen."""
+    return " … ".join(restricted_passages(highlights))
+
+
 def _redact_restricted_refs(refs, sources: dict, can_view_full_text: bool) -> list:
     """Geschützte (restricted) Quellen verbergen nicht nur den Volltext,
     sondern auch Chunk-Auszüge: für Nicht-Pfleger:innen bleibt nur die
@@ -648,10 +661,6 @@ def _redact_restricted_refs(refs, sources: dict, can_view_full_text: bool) -> li
     out = []
     for ref in refs:
         if sources.get(ref.source_id, {}).get("restricted"):
-            passages = [
-                h if len(h) <= RESTRICTED_EXCERPT_MAX_CHARS else h[:RESTRICTED_EXCERPT_MAX_CHARS] + "…"
-                for h in ref.highlighted_texts[:RESTRICTED_EXCERPT_MAX_PASSAGES]
-            ]
-            ref = ref.model_copy(update={"text": " … ".join(passages)})
+            ref = ref.model_copy(update={"text": restricted_excerpt(ref.highlighted_texts)})
         out.append(ref)
     return out

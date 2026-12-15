@@ -20,12 +20,14 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from fastapi.responses import FileResponse, PlainTextResponse, Response
 from pydantic import BaseModel, Field
 
-from app import i18n, llm, prompt_tuning, ratelimit, routes_ask, web_images, web_search_tool
+from app import i18n, llm, prompt_tuning, question_log, ratelimit, routes_ask, web_images, web_search_tool
 from app import usage as usage_log
 from app import users
 from app import main
 from app.models import ChunkRef, ImageRef, VariantenIn
-from app.retrieval import _limit_restricted_images, _redact_restricted_refs, _with_images
+from app.retrieval import (
+    _limit_restricted_images, _redact_restricted_refs, _with_images, restricted_excerpt, restricted_passages,
+)
 
 router = APIRouter(dependencies=[Depends(main.require_role(users.SYSTEM_ADMIN))])
 
@@ -160,6 +162,92 @@ _SOURCE_KEYS = ("source_id", "title", "authors", "date", "url", "is_web_fallback
 def _slim(ref) -> dict:
     d = ref.model_dump()
     return {k: d[k] for k in _SOURCE_KEYS}
+
+
+# --- Idee 01a4f0bd: zitierte Quellen im Fragen-Log (nur für die blinde Bewertung) ---
+
+LOG_SOURCES_MAX = 20
+LOG_TEXT_MAX = 6000  # Sicherung; ein Chunk ist kürzer, die Hervorhebung am Chunk-Ende bleibt so erhalten
+_LOG_KEYS = tuple(k for k in _SOURCE_KEYS if k != "images")
+_MARKER_RE = re.compile(r"\[(\d+)\]")
+
+
+def log_sources(dicts, answer_text: str) -> list[dict]:
+    """Quellen einer Antwort fürs Log: höchstens 20, ohne Bilder und Zusammenfassung, Position = Marker-Nummer,
+    Text nicht zitierter Quellen leer. Geschützte Quellen bleiben immer beim Ausschnitt (auch für Pfleger:innen)."""
+    current = main._load_sources()
+    cited = {int(n) for n in _MARKER_RE.findall(answer_text or "")}
+    out = []
+    for number, d in enumerate(list(dicts)[:LOG_SOURCES_MAX], 1):
+        s = {k: d.get(k) for k in _LOG_KEYS}
+        s["title"] = (s["title"] or "")[:300]
+        s["url"] = s["url"][:2000] if s["url"] else s["url"]
+        highlights = list(s["highlighted_texts"] or [])
+        if current.get(s["source_id"], {}).get("restricted"):
+            s["highlighted_texts"], s["text"] = restricted_passages(highlights), restricted_excerpt(highlights)
+        else:
+            s["text"] = (s["text"] or "")[:LOG_TEXT_MAX]
+        if number not in cited:
+            s["text"] = ""
+        out.append(s)
+    return out
+
+
+def result_sources(result: dict) -> list[dict]:
+    """Kartenfolge wie im Chat: kuratierte Quellen, dann die Web-Karten von B/C."""
+    corpus = list(result.get("sources") or [])
+    return corpus + [r.model_dump() for r in _as_chat_refs(result, len(corpus))]
+
+
+def sources_arg(key: str, dicts, answer_text: str) -> dict | None:
+    """Argument `sources` für set_variants; ein Fehler hier darf Antwort und Log nie stören.
+    dicts = Quellenliste oder das ganze Ergebnis von B/C (dann mit den Web-Karten)."""
+    try:
+        return {key: log_sources(result_sources(dicts) if isinstance(dicts, dict) else dicts, answer_text)}
+    except Exception:
+        logging.getLogger("app.main").exception("Quellen von Variante %s nicht fürs Log aufbereitet", key)
+        return None
+
+
+def save_sources(log_id: str, key: str, dicts, answer_text: str) -> None:
+    """Schreibt die Quellen einer Variante (eigener Schreibvorgang). Wirft nie.
+    dicts = Quellenliste, das ganze Ergebnis oder die fertige "done"-Zeile des Chats."""
+    try:
+        if isinstance(dicts, str):
+            dicts = json.loads(dicts)["sources"]
+        arg = sources_arg(key, dicts, answer_text)
+        if arg:
+            question_log.set_variants(log_id, {}, sources=arg)
+    except Exception:
+        logging.getLogger("app.main").exception("Quellen von Variante %s nicht gespeichert", key)
+
+
+def review_view(view: dict, lang: str) -> dict:
+    """Blinde Bewertung: Quellen je Antwort auf den aktuellen Stand der Quellen bringen
+    (Zusammenfassung nach Sprache, geschützt/gelöscht neu prüfen), Web-Links im Text zu "Text [n]"."""
+    current = main._load_sources()
+    lang = lang if lang in ("de", "en") else i18n.DEFAULT_LANG
+    for turn in view["turns"]:
+        for answer in turn["answers"]:
+            stored = [dict(s) for s in answer["sources"]]
+            for s in stored:
+                s["summary"], s["summary_ai_generated"] = None, True
+                if s["is_web_fallback"]:
+                    continue
+                entry = current.get(s["source_id"])
+                if entry is None:
+                    s["text"] = ""
+                    continue
+                s["summary"] = entry.get(f"summary_{lang}") or None
+                s["summary_ai_generated"] = entry.get(f"summary_ai_generated_{lang}", True)
+                if entry.get("restricted"):
+                    highlights = s["highlighted_texts"] or []
+                    s["highlighted_texts"], s["text"] = restricted_passages(highlights), restricted_excerpt(highlights)
+            web = [i for i, s in enumerate(stored) if s["source_id"].startswith("web:")]
+            if web:
+                answer["text"] = _links_to_cards(answer["text"], {"web_sources": [stored[i] for i in web]}, web[0])
+            answer["sources"] = stored
+    return view
 
 
 def _failure(variant: str, model: str, started: float, exc: Exception, prompt_version=None) -> dict:
@@ -443,7 +531,7 @@ def _read_skill(path: Path) -> str:
 def _run_b(question: str, lang: str, email: str | None, history=(), web_pics: bool = True, on_event=None,
            context=None, stop=None, highlights: bool = False, prompt: str = "live") -> dict:
     """context = (chunks, refs, bios) aus dem Chat (Idee 6293338a): keine zweite Suche.
-    highlights: nur die Route /varianten rechnet Quellen-Highlights (Rollout/Stream sparen die CPU)."""
+    highlights: Route /varianten und Rollout rechnen Quellen-Highlights (Idee 01a4f0bd); der Chat-Stream spart die CPU."""
     started = _now()
     version = None
     try:

@@ -317,9 +317,14 @@ def _ask_event_stream(
     if not answer_sent:
         yield json.dumps({"type": "answer", "answer": answer_text, **(answer_extra or {})}) + "\n"
 
-    yield _done_event(
+    done = _done_event(
         answer_text, chunk_refs, chunk_docs, query_embedding, quotes_by_citation, sources_by_id, can_view_full_text
     )
+    if log_id and main.answer_variants_enabled():  # Idee 01a4f0bd: Quellen der Chat-Antwort fürs Log (nach Fallback ebenfalls A)
+        from app import routes_varianten  # lazy: routes_varianten importiert dieses Modul
+
+        routes_varianten.save_sources(log_id, "a", done, answer_text)
+    yield done
 
 
 def _ask_stream(served, **args):

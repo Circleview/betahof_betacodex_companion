@@ -798,7 +798,11 @@ def answer_review_next(
         if title:
             question_log.set_review_title(result["entry_id"], title)
             result["title"] = title
-    return result or {"entry": None}
+    if not result:
+        return {"entry": None}
+    from app import routes_varianten
+
+    return routes_varianten.review_view(result, x_lang)
 
 
 @router.put("/api/answer-review/{entry_id}")

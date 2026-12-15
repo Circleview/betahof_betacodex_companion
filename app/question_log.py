@@ -20,6 +20,10 @@ Antwortbewertung (Idee 6c29251b), nur bei ANSWER_VARIANTS_ENABLED befüllt:
   kam keine neue Frage. "reviews" steht nur am ersten Eintrag. Beim Schreiben wie "answer"
   gekürzt (20000 Zeichen) und von Bildmarkern befreit (set_variants);
   next_for_review kürzt nicht neu.
+- "variant_sources": {"a": [...], "b": [...], "c": [...]} (Idee 01a4f0bd) - je Variante die
+  Quellen der Antwort (Titel, Link, Ausschnitt, Hervorhebungen; geschützte Quellen nur als
+  Ausschnitt), in der Nummernfolge des Textes. Nur für die blinde Bewertung (/api/answer-review/next);
+  die Fragen-Log-Routen geben sie nicht aus. Verschwindet mit dem Eintrag (730 Tage/Löschen).
 - "reviews": {prüfer_email_normalisiert: {...}} - Bewertungen blinder
   Prüfer:innen. Die E-Mail (users._normalize_email) ist hier bewusst
   personenbezogen; sie bleibt auch nach einer Kontolöschung stehen
@@ -356,10 +360,11 @@ REVIEW_QUIET = timedelta(minutes=30)  # Konversation gilt als fertig, wenn so la
 
 
 def set_variants(entry_id: str, variants: dict[str, str], meta: dict[str, dict] | None = None,
-                 prompts: dict[str, int | None] | None = None) -> bool:
+                 prompts: dict[str, int | None] | None = None, sources: dict[str, list] | None = None) -> bool:
     """Ergänzt die übergebenen Varianten (gekürzt wie "answer") und optional
     je Schlüssel variant_meta (status, model, cost_eur, seconds, started) in
     einem Schreibvorgang; nicht übergebene Schlüssel bleiben unverändert.
+    sources = Quellen je Variante (variant_sources), je Schlüssel ersetzt.
     prompts = Version der Anweisung je Variante (None = Repo-Text), wird zusammengeführt."""
     clean = {key: _clip_variant(text) for key, text in variants.items()}
     with _question_log_lock:
@@ -374,6 +379,8 @@ def set_variants(entry_id: str, variants: dict[str, str], meta: dict[str, dict] 
                     entry.setdefault("variant_meta", {}).update(meta)
                 if prompts:
                     entry.setdefault("prompts", {}).update(prompts)
+                if sources:
+                    entry.setdefault("variant_sources", {}).update(sources)
                 return _try_save(entries)
         return False
 
@@ -466,7 +473,17 @@ def _view(entry: dict, review: dict, turns: list[dict]) -> dict:
         "text": entry["text"],
         "title": entry.get("review_title"),
         "turns": [
-            {"question": t["text"], "answers": [{"slot": i + 1, "text": t["variants"][letters[i]]} for i in range(3)]}
+            {
+                "question": t["text"],
+                "answers": [
+                    {
+                        "slot": i + 1,
+                        "text": t["variants"][letters[i]],
+                        "sources": list((t.get("variant_sources") or {}).get(letters[i]) or []),
+                    }
+                    for i in range(3)
+                ],
+            }
             for t in turns
         ],
         "ranks": dict(review.get("ranks", {})),
