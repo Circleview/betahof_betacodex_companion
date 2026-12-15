@@ -119,10 +119,18 @@
 .vr-diff-lines { padding: 0.4rem 0; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.75rem; line-height: 1.5; max-height: 24rem; overflow: auto; }
 .vr-diff-lines > * { display: block; padding: 0 0.5rem 0 1.4rem; position: relative; white-space: pre-wrap; overflow-wrap: anywhere; text-decoration: none; }
 .vr-diff-del { background: color-mix(in srgb, var(--color-danger) 14%, transparent); color: var(--color-danger); text-decoration: line-through !important; }
-.vr-diff-add { background: color-mix(in srgb, var(--color-success) 16%, transparent); color: var(--color-text); font-weight: 600; }
+.vr-diff-add { background: color-mix(in srgb, var(--color-success) 16%, transparent); color: var(--color-text); }
 .vr-diff-del::before, .vr-diff-add::before { position: absolute; left: 0.5rem; text-decoration: none; display: inline-block; }
 .vr-diff-del::before { content: "\2212"; }
 .vr-diff-add::before { content: "+"; color: var(--color-success); }
+
+/* Bearbeiten (Idee 9f8e4d27): das Feld ersetzt die rechte Zeilenliste und erbt Schrift, Zeilenhöhe, Abstände und Umbruch von .vr-diff-lines */
+.vr-diff-edit { display: block; box-sizing: border-box; width: 100%; margin: 0; border: 0; border-radius: 0; background: transparent; color: var(--color-text); padding: 0.4rem 0.5rem 0.4rem 1.4rem; white-space: pre-wrap; overflow-wrap: anywhere; resize: none; }
+.vr-diff-edit:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+.vr-fb-editbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.vr-fb-count { margin-left: auto; text-align: right; font-size: 0.75rem; color: var(--color-text-muted); }
+.vr-fb-count--over { color: var(--color-danger); font-weight: 600; }
+.vr-fb-editbar [hidden], .vr-fb-rules[hidden], .vr-fb-hint[hidden] { display: none; }
 
 /* Versionen */
 .vr-ver-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.4rem; }

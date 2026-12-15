@@ -3,7 +3,7 @@
 // (Feedback, Fragen, Antworten, Prompts) kommt ausschließlich über textContent in die Seite.
 import { t, getLang } from '/i18n.js';
 import { renderMarkdown } from '/markdown.js';
-import { el, formatCost, isSubmitShortcut, lineDiff, markdownEl, proposalState, recheckHintKey } from '/varianten/varianten-render.js?v=9f755652';
+import { editState, el, formatCost, isSubmitShortcut, lineDiff, markdownEl, openAdoptIds, proposalState, recheckHintKey } from '/varianten/varianten-render.js?v=9f8e4d27';
 
 const MAX_RECHECK = 5;
 const panels = {};
@@ -32,25 +32,35 @@ async function api(path, body, method = body === undefined ? 'GET' : 'POST') {
 
 const formatDate = (iso) => (iso ? new Date(iso).toLocaleString(getLang() === 'en' ? 'en-GB' : 'de-DE', { dateStyle: 'short', timeStyle: 'short' }) : '');
 
+function fillLines(lines, ops, kind) {
+  lines.replaceChildren(...ops.flatMap((op) => {
+    if (op.type === 'same') return [el('div', 'vr-diff-same', op.text || ' ')];
+    if (op.type !== kind) return [];
+    return [el(op.type === 'del' ? 'del' : 'ins', op.type === 'del' ? 'vr-diff-del' : 'vr-diff-add', op.text || ' ')];
+  }));
+}
+
 function diffPane(label, ops, kind) {
-  const pane = el('div', 'vr-diff-pane');
+  const pane = el('div', `vr-diff-pane vr-diff-pane--${kind === 'del' ? 'old' : 'new'}`);
   pane.append(el('div', 'vr-diff-head', label));
   const lines = el('div', 'vr-diff-lines');
-  ops.forEach((op) => {
-    if (op.type === 'same') lines.append(el('div', 'vr-diff-same', op.text || ' '));
-    else if (op.type === kind) lines.append(el(op.type === 'del' ? 'del' : 'ins', op.type === 'del' ? 'vr-diff-del' : 'vr-diff-add', op.text || ' '));
-  });
+  fillLines(lines, ops, kind);
   pane.append(lines);
   return pane;
 }
 
-function diffNode(label, oldText, newText, oldLabel) {
+// editTa: steht das Bearbeiten-Feld, ersetzt es an Ort und Stelle die rechte Zeilenliste.
+function diffNode(label, oldText, newText, oldLabel, editTa) {
   const ops = lineDiff(oldText, newText);
   const box = el('div', 'vr-diff');
   if (label) box.append(el('div', 'vr-diff-title', label));
-  if (!ops.some((o) => o.type !== 'same')) box.append(el('p', 'vr-fb-hint', t('varianten.fbDiffSame')));
+  const same = el('p', 'vr-fb-hint vr-diff-same-hint', t('varianten.fbDiffSame'));
+  same.hidden = ops.some((o) => o.type !== 'same');
+  box.append(same);
   const grid = el('div', 'vr-diff-grid');
-  grid.append(diffPane(oldLabel, ops, 'del'), diffPane(t('varianten.fbDiffNew'), ops, 'add'));
+  const right = diffPane(t('varianten.fbDiffNew'), ops, 'add');
+  if (editTa) right.querySelector('.vr-diff-lines').replaceWith(editTa);
+  grid.append(diffPane(oldLabel, ops, 'del'), right);
   box.append(grid);
   return box;
 }
@@ -60,6 +70,16 @@ function createPanel(k) {
   const p = { k, st: null, ctx: null, proposal: null, busy: false, error: '', notice: '', versionsOpen: false, confirmV: null, confirmDel: null, recheck: null, textOpen: new Set() };
   const root = el('section', 'vr-fb');
   root.dataset.variant = k;
+
+  // Bearbeiten-Feld des Vorschlags: einmal angelegt, damit Fokus, Cursor und Rückgängig fremde draw()-Aufrufe überstehen.
+  const editTa = el('textarea', 'vr-diff-lines vr-diff-edit');
+  editTa.spellcheck = false;
+  editTa.addEventListener('input', onEdit);
+  editTa.addEventListener('keydown', (e) => { // nur Cmd/Strg+Enter übernimmt; Shift+Enter ist Zeilenumbruch
+    if (!isSubmitShortcut(e, true)) return;
+    e.preventDefault();
+    if (p.proposal && editState(p.proposal, maxLen(p.proposal)).adoptable) adopt();
+  });
 
   const form = el('div', 'vr-fb-form');
   const labelEl = el('label', 'vr-fb-label');
@@ -109,8 +129,9 @@ function createPanel(k) {
   const view = () => (p.st && !p.st.versions.length ? { ...p.st, versions: [{ v: 1, author: 'Repo', created_at: null }], current: 1, live: 1 } : p.st);
 
   function fail(err) {
-    p.error = err.status === 409 ? t('varianten.fbStale') : t('varianten.fbError', { detail: err.message });
-    if (err.status === 409) p.proposal = null;
+    const edited = Boolean(p.proposal && editState(p.proposal, maxLen(p.proposal)).edited);
+    p.error = err.status === 409 ? t(edited ? 'varianten.fbStaleEdited' : 'varianten.fbStale') : t('varianten.fbError', { detail: err.message });
+    if (err.status === 409 && !edited) p.proposal = null; // bearbeiteter Text bleibt stehen
   }
 
   async function reload() {
@@ -143,21 +164,30 @@ function createPanel(k) {
   });
 
   const suggest = () => run(async () => {
-    p.notice = ''; p.recheck = null; p.proposal = null;
+    p.notice = ''; p.recheck = null; p.proposal = null; p.confirmDiscard = false;
     p.loading = true; draw();
     try { p.proposal = await api(`/api/varianten/prompt/${k}/vorschlag`, {}); } finally { p.loading = false; }
     await reload();
   });
 
-  const adopt = () => run(async () => {
+  const adopt = () => (p.busy ? undefined : run(async () => {
     const pr = p.proposal;
+    if (!editState(pr, maxLen(pr)).adoptable) return;
     const text = pr.prompt;
-    const { v, answers = {} } = await api(`/api/varianten/prompt/${k}/versionen`, { base_v: pr.base_v, text, feedback_ids: proposalState(pr).adoptIds });
+    const ids = openAdoptIds(proposalState(pr).adoptIds, openFeedback().map((f) => f.id));
+    let res;
+    try {
+      res = await api(`/api/varianten/prompt/${k}/versionen`, { base_v: pr.base_v, text, feedback_ids: ids });
+    } catch (err) {
+      await reload(); // frischer Stand für die nächste IDs-Auswahl; der Text bleibt
+      throw err;
+    }
+    const { v, answers = {} } = res;
     p.proposal = null;
     await reload();
     const questions = [...new Set((p.st.feedback || []).filter((f) => f.done_in === v && f.question).map((f) => f.question))];
     p.notice = { v, live: p.st.live || 1, questions: questions.slice(0, MAX_RECHECK), feedback: p.st.feedback.filter((f) => f.done_in === v).map((f) => ({ ...f, answer: answers[f.id] || '' })) };
-  });
+  }));
 
   // Frühere Version als neue Version anlegen (Verlauf bleibt vollständig); wird current, nicht live
   const restore = (ver) => run(async () => {
@@ -166,7 +196,50 @@ function createPanel(k) {
     status.textContent = t('varianten.fbRestored', { v, from: ver.v });
   });
 
-  const discard = () => { p.proposal = null; p.error = ''; draw(); };
+  const maxLen = (pr) => pr.max_len; // kommt immer vom Server
+  const discard = () => {
+    if (p.busy) return;
+    if (!p.confirmDiscard && editState(p.proposal, maxLen(p.proposal)).edited) { p.confirmDiscard = true; draw(); root.querySelector('.vr-fb-discard-yes')?.focus(); return; }
+    p.proposal = null; p.error = ''; p.confirmDiscard = false; draw();
+  };
+
+  // Bearbeiten: rechte Spalte wird zum Feld (gleiche Höhe und Scrollstand), „Fertig“ macht sie wieder zur Diff-Spalte.
+  const rightLines = () => proposalEl.querySelector('.vr-diff-pane--new .vr-diff-lines');
+  function toggleEdit() {
+    const pr = p.proposal;
+    const cur = rightLines();
+    const { offsetHeight: h, scrollTop: top } = cur;
+    if (pr.editing) { pr.editing = false; draw(); const back = rightLines(); if (back) back.scrollTop = top; return; }
+    pr.opus ??= pr.prompt;
+    pr.editing = true;
+    draw();
+    editTa.style.height = `${h}px`;
+    editTa.focus({ preventScroll: true });
+    editTa.setSelectionRange(0, 0);
+    editTa.scrollTop = top; // nach dem Fokus: sonst springt das Feld zum Cursor
+  }
+
+  function onEdit() {
+    const pr = p.proposal;
+    pr.prompt = editTa.value;
+    p.error = ''; errorEl.textContent = '';
+    const left = proposalEl.querySelector('.vr-diff-pane--old .vr-diff-lines');
+    const top = left.scrollTop;
+    const ops = lineDiff(pr.base ?? '', pr.prompt);
+    fillLines(left, ops, 'del');
+    left.scrollTop = top;
+    proposalEl.querySelector('.vr-diff-same-hint').hidden = ops.some((o) => o.type !== 'same');
+    p.update();
+  }
+
+  function resetEdit() {
+    const pr = p.proposal;
+    pr.prompt = pr.opus;
+    pr.editing = true;
+    draw();
+    onEdit();
+    editTa.focus({ preventScroll: true });
+  }
 
   async function recheck() {
     if (p.recheck && !p.recheck.done) return;
@@ -197,20 +270,34 @@ function createPanel(k) {
 
   function proposalNode() {
     const pr = p.proposal;
+    const max = maxLen(pr);
     const box = el('div', 'vr-fb-proposal-inner');
     box.append(el('h5', 'vr-fb-subtitle', t('varianten.fbProposalTitle')));
     const cur = p.st?.current || 1;
-    box.append(diffNode('', pr.base ?? '', pr.prompt, t('varianten.fbDiffOld', { v: cur })));
-    const ps = proposalState(pr);
-    if (!ps.adoptable) {
-      const rules = el('div', 'vr-fb-rules');
-      rules.setAttribute('role', 'alert');
-      rules.append(el('p', null, t('varianten.fbRuleErrors')));
-      const rl = el('ul');
-      ps.reasons.forEach((r) => rl.append(el('li', null, r)));
-      rules.append(rl);
-      box.append(rules);
-    }
+    if (pr.editing && editTa.value !== pr.prompt) editTa.value = pr.prompt;
+    editTa.readOnly = p.busy; // nicht disabled: sonst geht der Fokus verloren
+    editTa.setAttribute('aria-label', t('varianten.fbEditLabel'));
+    box.append(diffNode('', pr.base ?? '', pr.prompt, t('varianten.fbDiffOld', { v: cur }), pr.editing ? editTa : null));
+
+    const bar = el('div', 'vr-fb-editbar');
+    const editBtn = button('vr-fb-edit', '', toggleEdit);
+    editBtn.setAttribute('aria-expanded', String(Boolean(pr.editing)));
+    editBtn.textContent = t(pr.editing ? 'varianten.fbEditDone' : 'varianten.fbEdit');
+    editBtn.title = t(pr.editing ? 'varianten.fbEditDoneTitle' : 'varianten.fbEditTitle');
+    editBtn.disabled = p.busy;
+    const resetBtn = button('vr-fb-reset', t('varianten.fbEditReset'), resetEdit);
+    resetBtn.title = t('varianten.fbEditResetTitle');
+    resetBtn.disabled = p.busy;
+    const count = el('span', 'vr-fb-count');
+    count.setAttribute('aria-live', 'polite');
+    editTa.setAttribute('aria-describedby', 'vr-fb-count-' + k);
+    count.id = `vr-fb-count-${k}`;
+    bar.append(editBtn, resetBtn, count);
+    box.append(bar);
+
+    const rules = el('div', 'vr-fb-rules');
+    rules.setAttribute('role', 'alert');
+    box.append(rules);
     box.append(el('h5', 'vr-fb-subtitle', t('varianten.fbImplTitle')));
     const ul = el('ul', 'vr-fb-umsetzung');
     (pr.umsetzung || []).forEach((u) => {
@@ -219,18 +306,53 @@ function createPanel(k) {
       li.append(el('span', 'vr-fb-quote', f ? f.text : ''), el('span', 'vr-fb-arrow', ' → '), el('span', null, u.satz));
       ul.append(li);
     });
-    ps.missingIds.forEach((id) => {
+    proposalState(pr).missingIds.forEach((id) => {
       const f = (p.st?.feedback || []).find((x) => x.id === id);
       const li = el('li', 'vr-fb-missing');
       li.append(el('span', 'vr-fb-quote', f ? f.text : ''), el('span', 'vr-pill vr-pill--missing', t('varianten.fbMissing')));
       ul.append(li);
     });
     box.append(ul);
+    const idsHint = el('p', 'vr-fb-hint', t('varianten.fbEditIdsHint'));
+    box.append(idsHint);
     const actions = el('div', 'vr-fb-actions');
     const adoptBtn = button('vr-fb-adopt', t('varianten.fbAdopt', { v: nextV() }), adopt);
-    adoptBtn.disabled = !ps.adoptable;
     actions.append(adoptBtn, button('vr-fb-discard', t('varianten.fbDiscard'), discard));
     box.append(actions);
+    if (p.confirmDiscard) {
+      const conf = el('div', 'vr-ver-confirm-box');
+      conf.setAttribute('role', 'group');
+      conf.append(el('p', null, t('varianten.fbDiscardConfirm')));
+      conf.append(button('vr-ver-confirm vr-fb-discard-yes', t('varianten.fbDiscardYes'), discard));
+      conf.append(button('vr-ver-cancel', t('varianten.fbCancel'), () => { p.confirmDiscard = false; draw(); root.querySelector('.vr-fb-discard')?.focus(); }));
+      box.append(conf);
+    }
+
+    // Zähler, Regelhinweise, Knöpfe: ändert sich bei jedem Tastendruck, ohne den Rest neu zu bauen.
+    const update = () => {
+      const st = editState(pr, max);
+      const n = st.length;
+      const tooLong = st.problems.includes('tooLong');
+      count.hidden = !pr.editing && !tooLong; // zu lang bleibt als Grund für das gesperrte Übernehmen sichtbar
+      count.classList.toggle('vr-fb-count--over', tooLong);
+      count.textContent = tooLong ? t('varianten.fbEditTooLong', { n, max }) : t('varianten.fbEditCount', { n, max });
+      resetBtn.hidden = !st.edited;
+      idsHint.hidden = !st.edited;
+      rules.replaceChildren();
+      const hint = st.edited && (pr.rule_errors || []).length > 0;
+      rules.hidden = !(st.reasons.length || st.problems.includes('empty') || hint);
+      if (st.reasons.length) {
+        rules.append(el('p', null, t('varianten.fbRuleErrors')));
+        const rl = el('ul');
+        st.reasons.forEach((r) => rl.append(el('li', null, r)));
+        rules.append(rl);
+      }
+      if (st.problems.includes('empty')) rules.append(el('p', null, t('varianten.fbEditEmpty')));
+      if (hint) rules.append(el('p', null, t('varianten.fbEditRulesHint')));
+      adoptBtn.disabled = p.busy || !st.adoptable;
+    };
+    p.update = update;
+    update();
     return box;
   }
 
@@ -347,7 +469,13 @@ function createPanel(k) {
     suggestBtn.title = p.proposal ? t('varianten.fbSuggestReviewing') : open.length ? '' : t('varianten.fbSuggestNeedsFeedback');
     loading.textContent = p.loading ? t('varianten.fbLoading') : '';
     loading.hidden = !p.loading;
+    const hadFocus = document.activeElement === editTa;
+    const { selectionStart, selectionEnd, scrollTop } = editTa;
     proposalEl.replaceChildren(...(p.proposal ? [proposalNode()] : []));
+    if (p.proposal?.editing) { // Entfernen aus dem DOM nimmt Fokus und Scrollstand: wiederherstellen
+      if (hadFocus) { editTa.focus({ preventScroll: true }); editTa.setSelectionRange(selectionStart, selectionEnd); }
+      editTa.scrollTop = scrollTop;
+    }
     proposalEl.hidden = !p.proposal;
     noticeEl.replaceChildren();
     noticeEl.hidden = !p.notice;
@@ -383,6 +511,18 @@ function createPanel(k) {
 }
 
 // Die Karte ruft das bei jedem Neuaufbau: Feld bleibt (samt Eingabe), nur Kontext und Beschriftung werden frisch.
+// Bearbeiten-Feld über ein Neu-Einhängen der Seite retten (varianten.js render): Fokus, Auswahl, Scrollstand.
+export function keepEditField(root) {
+  const ta = root.querySelector('.vr-diff-edit');
+  if (!ta) return () => {};
+  const kept = { focus: document.activeElement === ta, start: ta.selectionStart, end: ta.selectionEnd, top: ta.scrollTop };
+  return () => {
+    if (!ta.isConnected) return;
+    if (kept.focus) { ta.focus({ preventScroll: true }); ta.setSelectionRange(kept.start, kept.end); }
+    ta.scrollTop = kept.top;
+  };
+}
+
 export function panelFor(variant, ctx) {
   const p = panels[variant] || (panels[variant] = createPanel(variant));
   p.setContext(ctx);

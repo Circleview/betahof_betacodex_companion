@@ -339,7 +339,7 @@ _VR = routes_varianten.VARIANTEN_DIR
 def test_feintuning_script_is_served_and_page_busts_cache(env):
     res = env.client.get("/varianten/varianten-feintuning.js")
     assert res.status_code == 200 and "javascript" in res.headers["content-type"]
-    assert "?v=9f755652" in (_VR / "varianten.html").read_text(encoding="utf-8")
+    assert "?v=9f8e4d27" in (_VR / "varianten.html").read_text(encoding="utf-8")
 
 
 def test_all_i18n_keys_of_feintuning_exist_in_both_languages_and_names_are_set():
@@ -509,3 +509,13 @@ def test_feintuning_offers_delete_only_on_open_feedback_with_corner_x():
     assert re.search(r"\.vr-fb-item--open:hover \.vr-fb-del", css)
     assert re.search(r"\.vr-fb-item--open:focus-within \.vr-fb-del", css)
     assert re.search(r"@media \(hover: none\)\s*\{[^@]*\.vr-fb-del\s*\{[^}]*opacity:\s*1", css)
+
+
+def test_vorschlag_reports_max_len_per_variant(env):
+    """Idee 9f8e4d27: die UI braucht die Obergrenze für den Zähler beim Bearbeiten."""
+    _fb(env, "a")
+    env.claude.next_stream = FakeStream(_tool_msg({"prompt": OK_VOICE, "umsetzung": []}))
+    assert _vorschlag(env, "a").json()["max_len"] == 6500
+    _fb(env, "b")
+    env.claude.next_stream = FakeStream(_tool_msg({"prompt": B_TEXT, "umsetzung": []}))
+    assert _vorschlag(env, "b").json()["max_len"] == 20000

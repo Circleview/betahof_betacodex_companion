@@ -867,5 +867,20 @@
   "varianten.fbRuleErrors": "Der Vorschlag verletzt Schutzregeln und lässt sich so nicht übernehmen:",
   "varianten.fbMissing": "nicht umgesetzt",
   "varianten.fbRecheckCostA": "Kostet je Frage einen Modellaufruf.",
-  "varianten.fbRecheckCostBC": "Kostet je Frage einen Modellaufruf, bis ca. 0,30 €."
+  "varianten.fbRecheckCostBC": "Kostet je Frage einen Modellaufruf, bis ca. 0,30 €.",
+  "varianten.fbEdit": "Bearbeiten",
+  "varianten.fbEditDone": "Fertig",
+  "varianten.fbEditLabel": "Vorschlag bearbeiten",
+  "varianten.fbEditCount": "{n} / {max} Zeichen",
+  "varianten.fbEditTooLong": "Zu lang: {n} von höchstens {max} Zeichen. Bitte kürzen, sonst lässt sich der Text nicht übernehmen.",
+  "varianten.fbEditEmpty": "Der Text ist leer und lässt sich nicht übernehmen.",
+  "varianten.fbEditReset": "Auf Vorschlag zurücksetzen",
+  "varianten.fbEditTitle": "Rechte Spalte als Textfeld bearbeiten",
+  "varianten.fbEditDoneTitle": "Bearbeiten beenden, Text bleibt erhalten",
+  "varianten.fbEditResetTitle": "Text wieder auf den Vorschlag von Opus setzen",
+  "varianten.fbEditRulesHint": "Du hast den Text geändert. Die Schutzregeln prüft der Server beim Übernehmen erneut.",
+  "varianten.fbEditIdsHint": "Die Liste zeigt, was Opus umgesetzt hat. Dein geänderter Text kann davon abweichen.",
+  "varianten.fbDiscardConfirm": "Deine Änderungen am Vorschlag gehen verloren. Wirklich verwerfen?",
+  "varianten.fbDiscardYes": "Ja, verwerfen",
+  "varianten.fbStaleEdited": "Der Stand hat sich geändert. Dein bearbeiteter Text bleibt stehen. Kopiere ihn, bevor du neu vorschlagen lässt."
 }

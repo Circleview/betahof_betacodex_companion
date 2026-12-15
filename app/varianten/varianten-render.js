@@ -82,8 +82,10 @@ export function createRunGuard() {
 
 // Wie im Kreativmodus (static/creative.js): Cmd+Enter (Mac), Strg+Enter oder
 // Umschalt+Enter sendet; Enter allein bleibt Zeilenumbruch, IME nie.
-export function isSubmitShortcut(e) {
-  return e.key === 'Enter' && Boolean(e.shiftKey || e.metaKey || e.ctrlKey) && !e.isComposing;
+// fieldOnly (Bearbeiten-Feld, Idee 9f8e4d27): nur Cmd/Strg+Enter, Shift+Enter bleibt Zeilenumbruch, Wiederholung zählt nicht.
+export function isSubmitShortcut(e, fieldOnly = false) {
+  if (e.key !== 'Enter' || e.isComposing) return false;
+  return fieldOnly ? Boolean(e.metaKey || e.ctrlKey) && !e.shiftKey && !e.repeat : Boolean(e.shiftKey || e.metaKey || e.ctrlKey);
 }
 
 // Idee 9f755652: Zeilen-Diff (längste gemeinsame Teilfolge) für den Vorschlag der Anweisung.
@@ -135,10 +137,26 @@ export function markdownEl(className, text, renderMarkdown) {
 export function proposalState(proposal) {
   const reasons = proposal.rule_errors || [];
   const adoptIds = proposal.implemented_ids || proposal.feedback_ids || [];
-  return { adoptable: reasons.length === 0, adoptIds, missingIds: proposal.missing_ids || [], reasons };
+  return { adoptIds, missingIds: proposal.missing_ids || [], reasons };
 }
 
 // Kostenhinweis der Gegenprobe: für A gibt es keine Zahl in den Kostendaten, B und C nennen die Obergrenze je Lauf.
 export function recheckHintKey(variant) {
   return variant === 'a' ? 'varianten.fbRecheckCostA' : 'varianten.fbRecheckCostBC';
 }
+
+// Idee 9f8e4d27: Vorschlag bearbeiten. opus = Originaltext des Modells (gesetzt beim ersten Bearbeiten).
+// Übernehmbar? Leer/zu lang sperrt immer; Server-Regelfehler gelten nur für den unveränderten Opus-Text
+// (der Server prüft beim Übernehmen erneut und liefert 422 mit Grund).
+export function editState(pr, maxLen) {
+  const edited = pr.opus !== undefined && pr.prompt !== pr.opus;
+  const length = [...pr.prompt].length; // Codepunkte wie len() im Server
+  const problems = [];
+  if (!pr.prompt.trim()) problems.push('empty');
+  else if (length > maxLen) problems.push('tooLong');
+  const reasons = edited ? [] : proposalState(pr).reasons;
+  return { edited, adoptable: !problems.length && !reasons.length, reasons, problems, length };
+}
+
+// Nur noch offene Feedbacks senden (zwischen Vorschlag und Übernehmen können welche gelöscht/erledigt werden).
+export const openAdoptIds = (ids, openIds) => ids.filter((id) => openIds.includes(id));

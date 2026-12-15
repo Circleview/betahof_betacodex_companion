@@ -5,8 +5,8 @@ import { initAuth } from '/auth.js';
 import { renderMarkdown } from '/markdown.js';
 import { createAutosize } from '/autosize-input.js';
 import { makeCitationsClickable } from '/question-sources.js';
-import { panelFor } from '/varianten/varianten-feintuning.js?v=9f755652';
-import { answerHtml, createRunGuard, el, formatCost, formatTotalCost, isSubmitShortcut, safeHref, safeImageSrc, splitAtImageMarker } from '/varianten/varianten-render.js?v=9f755652';
+import { keepEditField, panelFor } from '/varianten/varianten-feintuning.js?v=9f8e4d27';
+import { answerHtml, createRunGuard, el, formatCost, formatTotalCost, isSubmitShortcut, safeHref, safeImageSrc, splitAtImageMarker } from '/varianten/varianten-render.js?v=9f8e4d27';
 
 await initI18n();
 await initAuth();
@@ -218,6 +218,8 @@ function render() {
   propsToggle.textContent = t(state.showProps ? 'varianten.propsHide' : 'varianten.propsShow');
   propsToggle.setAttribute('aria-pressed', String(state.showProps));
   if (!state.question) return;
+  // Das Neu-Einhängen der Spalten nimmt dem Bearbeiten-Feld Fokus, Auswahl und Scrollstand: vorher sichern, nachher zurück.
+  const restoreEdit = keepEditField(columnsEl);
   resultEl.hidden = false;
   titleEl.textContent = state.title || state.question.slice(0, 60);
   questionTextEl.textContent = `${t('varianten.questionPrefix')} ${state.question}`;
@@ -233,6 +235,7 @@ function render() {
     columnCache[v] = { key, node };
     return node;
   }));
+  restoreEdit();
 }
 
 async function call(variant, body) {
