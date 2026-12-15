@@ -1,3 +1,4 @@
+import logging
 import re
 
 import tiktoken
@@ -105,11 +106,114 @@ def _split_long_section(section: str, chunk_size: int, overlap: int) -> list[str
     return chunks[:1] + [prefix + c for c in chunks[1:]]
 
 
+_TOC_HEADERS = {"inhalt", "inhaltsverzeichnis", "contents", "table of contents"}
+_ROMAN_RE = re.compile(r"^m{0,3}(cm|cd|d?c{0,3})(xc|xl|l?x{0,3})(ix|iv|v?i{0,3})$")
+_ROMAN_NOT_PAGES = {"mm", "cd", "cm", "mix", "mi", "di", "li", "mc", "md", "cc", "dc", "lc", "dl", "ml"}
+_TOC_GAP = 4  # Zeilen ohne Seitenzahl, nach denen das Verzeichnis als zu Ende gilt
+_TOC_MIN_LINES = 5
+_TOC_MAX_CHARS = 12000
+_TOC_MAX_SHARE = 0.15
+_TOC_HEAD_SHARE = 0.2
+_TOC_LINE_MAX = 200
+_log = logging.getLogger(__name__)
+
+
+def _page_number(line: str) -> str | None:
+    """Letztes Wort der Zeile, wenn es eine Seitenzahl ist (1-4 Ziffern oder
+    römisch, einheitlich groß/klein), sonst None. Nur auf kurzen Zeilen."""
+    if len(line) > _TOC_LINE_MAX:
+        return None
+    words = line.split()
+    if not words:
+        return None
+    w = words[-1]
+    if w.isascii() and w.isdigit() and len(w) <= 4:
+        return w
+    if len(w) <= 8 and (w.islower() or w.isupper()) and w.isalpha() and w.lower() not in _ROMAN_NOT_PAGES and _ROMAN_RE.match(w.lower()):
+        return w
+    return None
+
+
+def _toc_block_end(lines: list[str], start: int, limit_chars: int) -> int | None:
+    """Index (einschließlich) der letzten Seitenzahl-Zeile ab der Kopfzeile
+    `start`; None, wenn keine folgt."""
+    last = None
+    gap = 0
+    chars = 0
+    for i in range(start + 1, len(lines)):
+        chars += len(lines[i])
+        if chars > limit_chars:
+            break
+        if not lines[i].strip():
+            continue
+        if _page_number(lines[i].strip()):
+            last, gap = i, 0
+        else:
+            gap += 1
+            if gap > _TOC_GAP:
+                break
+    return last
+
+
+def _toc_ok(block: list[str]) -> bool:
+    filled = [ln.strip() for ln in block if ln.strip()]
+    if len(filled) < _TOC_MIN_LINES:
+        return False
+    numbers = [_page_number(ln) for ln in filled]
+    if sum(n is not None for n in numbers) * 2 < len(filled):
+        return False
+    arabic = [int(n) for n in numbers if n and n.isdigit()]
+    pairs = list(zip(arabic, arabic[1:]))
+    return not pairs or sum(b >= a for a, b in pairs) >= 0.7 * len(pairs)
+
+
+def _strip_toc_once(text: str) -> str:
+    lines = text.splitlines(keepends=True)
+    head_limit = len(text) * _TOC_HEAD_SHARE
+    max_chars = min(_TOC_MAX_CHARS, len(text) * _TOC_MAX_SHARE)
+    out: list[str] = []
+    pos = i = 0
+    while i < len(lines):
+        ln = lines[i]
+        if pos < head_limit and ln.strip().lstrip("#|").strip().rstrip(":").strip().lower() in _TOC_HEADERS:
+            end = _toc_block_end(lines, i, max_chars)
+            if end is not None:
+                block = lines[i:end + 1]
+                size = sum(len(b) for b in block)
+                if size <= max_chars and _toc_ok(block):
+                    out.append("\n\n")
+                    pos += size
+                    i = end + 1
+                    continue
+        out.append(ln)
+        pos += len(ln)
+        i += 1
+    return "".join(out)
+
+
+def strip_toc(text: str) -> str:
+    """Entfernt Inhaltsverzeichnisse (Kopfzeile + Zeilen mit Seitenzahl am Ende)
+    vor dem Zerlegen; der gespeicherte Volltext bleibt unberührt. Im Zweifel
+    unverändert. Deterministisch.
+    # ponytail: feste Grenzwerte; Verzeichnisse ohne Seitenzahlen (EPUB/Web) und
+    # Punktreihen bleiben; anpassen erst bei Fällen aus scripts/toc_report.py."""
+    result = text
+    for _ in range(3):
+        nxt = _strip_toc_once(result)
+        if nxt == result or not nxt.strip():
+            break
+        result = nxt
+    if result != text:
+        _log.info("Inhaltsverzeichnis entfernt: %d Zeichen", len(text) - len(result))
+    return result
+
+
 def chunk_text(text: str, chunk_size: int = CHUNK_SIZE, overlap: int = CHUNK_OVERLAP) -> list[str]:
     """Zerlegt Text kapitelweise (Markdown-Überschriften # bis ###); ohne
     Überschriften exakt das Token-Fenster-Verfahren."""
     if chunk_size <= overlap:
         raise ValueError("chunk_size muss größer als overlap sein")
+    text = strip_toc(text)
     starts = _section_starts(text)
     if not starts:
         return _chunk_plain(text, chunk_size, overlap)
