@@ -2150,7 +2150,10 @@ button.send-button {
    (Rot erreicht auf Cover-Farben keinen ausreichenden Kontrast). */
 #chat-messages .citation-card .citation-title-link,
 #chat-messages .citation-card .citation-author-link,
-#chat-messages .citation-card .external-link {
+#chat-messages .citation-card .external-link,
+.review-card-body .citation-card .citation-title-link,
+.review-card-body .citation-card .citation-author-link,
+.review-card-body .citation-card .external-link {
   color: var(--color-text);
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -2158,7 +2161,10 @@ button.send-button {
 
 #chat-messages .citation-card .citation-title-link:hover,
 #chat-messages .citation-card .citation-author-link:hover,
-#chat-messages .citation-card .external-link:hover {
+#chat-messages .citation-card .external-link:hover,
+.review-card-body .citation-card .citation-title-link:hover,
+.review-card-body .citation-card .citation-author-link:hover,
+.review-card-body .citation-card .external-link:hover {
   color: var(--color-accent-hover);
 }
 
@@ -7193,6 +7199,24 @@ details a {
   letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--color-text-muted);
+}
+
+/* Quellen je Runde (Idee 01a4f0bd): gleiche Liste wie im Chat, in der Karte begrenzt. */
+.review-turn-sources {
+  margin-top: 1rem;
+  min-width: 0;
+}
+
+.review-turn-sources-heading {
+  margin: 0 0 0.25rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.review-card-body .citation-card,
+.review-card-body .chat-sources-list {
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .review-turn-question {
