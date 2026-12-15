@@ -511,6 +511,18 @@ function createPanel(k) {
 }
 
 // Die Karte ruft das bei jedem Neuaufbau: Feld bleibt (samt Eingabe), nur Kontext und Beschriftung werden frisch.
+// Bearbeiten-Feld über ein Neu-Einhängen der Seite retten (varianten.js render): Fokus, Auswahl, Scrollstand.
+export function keepEditField(root) {
+  const ta = root.querySelector('.vr-diff-edit');
+  if (!ta) return () => {};
+  const kept = { focus: document.activeElement === ta, start: ta.selectionStart, end: ta.selectionEnd, top: ta.scrollTop };
+  return () => {
+    if (!ta.isConnected) return;
+    if (kept.focus) { ta.focus({ preventScroll: true }); ta.setSelectionRange(kept.start, kept.end); }
+    ta.scrollTop = kept.top;
+  };
+}
+
 export function panelFor(variant, ctx) {
   const p = panels[variant] || (panels[variant] = createPanel(variant));
   p.setContext(ctx);
