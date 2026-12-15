@@ -1182,7 +1182,12 @@ global.fetch = (url, opts) => {{
 
 const controller = createSpeechController({{}});
 controller.speak('Erster Satz. Zweiter Satz.');
-setTimeout(() => console.log(JSON.stringify(playedOrder)), 50);
+// Warten, bis beide Sätze gespielt sind (feste 50 ms reichten unter -n auto nicht); Obergrenze 5 s
+const started = Date.now();
+(function report() {{
+  if (playedOrder.length >= 2 || Date.now() - started > 5000) console.log(JSON.stringify(playedOrder));
+  else setTimeout(report, 5);
+}})();
 """
     played_order = _run_node(script)
     assert played_order == ["buf-for:Erster Satz.", "buf-for:Zweiter Satz."]
