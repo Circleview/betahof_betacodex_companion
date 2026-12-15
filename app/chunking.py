@@ -109,7 +109,7 @@ def _split_long_section(section: str, chunk_size: int, overlap: int) -> list[str
 _TOC_HEADERS = {"inhalt", "inhaltsverzeichnis", "contents", "table of contents"}
 _ROMAN_RE = re.compile(r"^m{0,3}(cm|cd|d?c{0,3})(xc|xl|l?x{0,3})(ix|iv|v?i{0,3})$")
 _ROMAN_NOT_PAGES = {"mm", "cd", "cm", "mix", "mi", "di", "li", "mc", "md", "cc", "dc", "lc", "dl", "ml"}
-_TOC_GAP = 4  # Zeilen ohne Seitenzahl, nach denen das Verzeichnis als zu Ende gilt
+_TOC_GAP = 3  # Zeilen ohne Seitenzahl, nach denen das Verzeichnis als zu Ende gilt
 _TOC_MIN_LINES = 5
 _TOC_MAX_CHARS = 12000
 _TOC_MAX_SHARE = 0.15
