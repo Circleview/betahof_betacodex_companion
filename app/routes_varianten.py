@@ -85,6 +85,7 @@ _TITLE_SYSTEM = {
     "en": "Write a short title for the question in the <frage> block: at most 8 words, no quotation marks, no trailing period. Do NOT answer the question. Reply with the title only, on one line.",
 }
 
+_TITLE_PLACEHOLDERS = {"frage", "question", "titel", "title"}  # Platzhalter statt Titel: Ersatz der Aufrufer greift
 _STOP_STATUS = {"refusal", "pause_turn", "max_tokens"}
 # Steuerzeichen (außer Tab/Zeilenumbruch): Python-\s und JS-\s decken sie verschieden ab.
 _CONTROL_RE = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
@@ -541,8 +542,9 @@ def titel(body: VariantenIn, request: Request, x_lang: str = Header(default=i18n
 def clean_title(text: str) -> str | None:
     """Nur die erste Zeile, ohne Markdown/Anführungszeichen; beginnt das Modell doch zu antworten, bleibt der Titel kurz."""
     line = next((l for l in text.splitlines() if l.strip()), "")
+    line = re.sub(r"</?\w+>", "", line)  # Idee f5b1b3f3: Haiku echot bei kurzen Fragen den Tag <frage>
     line = re.sub(r"[*_#`]+", "", line).strip().strip("\"„“").rstrip(":.").strip()
-    return line[:80] or None
+    return None if line.lower() in _TITLE_PLACEHOLDERS else line[:80] or None
 
 
 def short_title(question: str, lang: str, channel: str, email: str | None) -> str | None:
