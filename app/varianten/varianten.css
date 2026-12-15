@@ -128,7 +128,7 @@
 .vr-diff-edit { display: block; box-sizing: border-box; width: 100%; margin: 0; border: 0; border-radius: 0; background: transparent; color: var(--color-text); padding: 0.4rem 0.5rem 0.4rem 1.4rem; white-space: pre-wrap; overflow-wrap: anywhere; resize: none; }
 .vr-diff-edit:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
 .vr-fb-editbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
-.vr-fb-count { margin-left: auto; font-size: 0.75rem; color: var(--color-text-muted); }
+.vr-fb-count { margin-left: auto; text-align: right; font-size: 0.75rem; color: var(--color-text-muted); }
 .vr-fb-count--over { color: var(--color-danger); font-weight: 600; }
 .vr-fb-editbar [hidden], .vr-fb-rules[hidden], .vr-fb-hint[hidden] { display: none; }
 

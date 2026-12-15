@@ -206,8 +206,9 @@ function createPanel(k) {
     pr.editing = true;
     draw();
     editTa.style.height = `${h}px`;
-    editTa.scrollTop = top;
-    editTa.focus();
+    editTa.focus({ preventScroll: true });
+    editTa.setSelectionRange(0, 0);
+    editTa.scrollTop = top; // nach dem Fokus: sonst springt das Feld zum Cursor
   }
 
   function onEdit() {
@@ -227,7 +228,7 @@ function createPanel(k) {
     pr.editing = true;
     draw();
     onEdit();
-    editTa.focus();
+    editTa.focus({ preventScroll: true });
   }
 
   async function recheck() {
