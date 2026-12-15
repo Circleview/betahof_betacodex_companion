@@ -51,7 +51,7 @@ test('übernehmbar: geändert mit Regelfehlern des Servers ist frei', () => {
 });
 
 test('übernehmbar: leer oder nur Leerzeichen ist gesperrt', () => {
-  assert.deepEqual(editState({ opus: 'x', prompt: '' }, 100), { edited: true, adoptable: false, reasons: [], problems: ['empty'] });
+  assert.deepEqual(editState({ opus: 'x', prompt: '' }, 100), { edited: true, adoptable: false, reasons: [], problems: ['empty'], length: 0 });
   assert.equal(editState({ opus: 'x', prompt: ' \n\t ' }, 100).adoptable, false);
 });
 

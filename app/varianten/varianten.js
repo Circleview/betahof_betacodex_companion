@@ -218,6 +218,9 @@ function render() {
   propsToggle.textContent = t(state.showProps ? 'varianten.propsHide' : 'varianten.propsShow');
   propsToggle.setAttribute('aria-pressed', String(state.showProps));
   if (!state.question) return;
+  // Das Neu-Einhängen der Spalten nimmt dem Bearbeiten-Feld Fokus, Auswahl und Scrollstand: vorher sichern, nachher zurück.
+  const ta = columnsEl.querySelector('.vr-diff-edit');
+  const kept = ta && { focus: document.activeElement === ta, start: ta.selectionStart, end: ta.selectionEnd, top: ta.scrollTop };
   resultEl.hidden = false;
   titleEl.textContent = state.title || state.question.slice(0, 60);
   questionTextEl.textContent = `${t('varianten.questionPrefix')} ${state.question}`;
@@ -233,6 +236,10 @@ function render() {
     columnCache[v] = { key, node };
     return node;
   }));
+  if (kept && ta.isConnected) {
+    if (kept.focus) { ta.focus({ preventScroll: true }); ta.setSelectionRange(kept.start, kept.end); }
+    ta.scrollTop = kept.top;
+  }
 }
 
 async function call(variant, body) {
