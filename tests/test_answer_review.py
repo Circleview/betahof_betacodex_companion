@@ -568,6 +568,15 @@ def test_clean_title_keeps_first_line_without_markdown():
     assert clean_title("  \n") is None
 
 
+def test_clean_title_drops_placeholder_and_tags():
+    # Idee f5b1b3f3: Haiku echot bei kurzen Fragen den Eingabe-Tag oder ein Platzhalterwort.
+    from app.routes_varianten import clean_title
+
+    for junk in ("<frage>", "<FRAGE>", "Frage", "Question:", "<frage></frage>", "Titel"):
+        assert clean_title(junk) is None, junk
+    assert clean_title("<frage>Was ist Beta?</frage>") == "Was ist Beta?"
+
+
 # --- Ganze Konversationen (drei vollständige Gespräche vergleichen) ---
 
 
