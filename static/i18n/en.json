@@ -867,5 +867,20 @@
   "varianten.fbRuleErrors": "The proposal breaks protection rules and cannot be adopted as it is:",
   "varianten.fbMissing": "not applied",
   "varianten.fbRecheckCostA": "Each question costs one model call.",
-  "varianten.fbRecheckCostBC": "Each question costs one model call, up to about €0.30."
+  "varianten.fbRecheckCostBC": "Each question costs one model call, up to about €0.30.",
+  "varianten.fbEdit": "Edit",
+  "varianten.fbEditDone": "Done",
+  "varianten.fbEditLabel": "Edit proposal",
+  "varianten.fbEditCount": "{n} / {max} characters",
+  "varianten.fbEditTooLong": "Too long: {n} of at most {max} characters. Please shorten it, or it cannot be adopted.",
+  "varianten.fbEditEmpty": "The text is empty and cannot be adopted.",
+  "varianten.fbEditReset": "Reset to proposal",
+  "varianten.fbEditTitle": "Edit the right column as a text field",
+  "varianten.fbEditDoneTitle": "Stop editing, the text is kept",
+  "varianten.fbEditResetTitle": "Set the text back to the Opus proposal",
+  "varianten.fbEditRulesHint": "You changed the text. The server checks the protection rules again when you adopt it.",
+  "varianten.fbEditIdsHint": "The list shows what Opus implemented. Your changed text may differ from it.",
+  "varianten.fbDiscardConfirm": "Your changes to the proposal will be lost. Discard anyway?",
+  "varianten.fbDiscardYes": "Yes, discard",
+  "varianten.fbStaleEdited": "The state changed. Your edited text stays in place. Copy it before you request a new proposal."
 }
