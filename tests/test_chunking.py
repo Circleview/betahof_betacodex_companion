@@ -1,4 +1,4 @@
-from app.chunking import _encoding, chunk_text, split_sentences
+from app.chunking import _encoding, chunk_text, split_sentences, strip_toc
 
 
 def test_empty_text_returns_no_chunks():
@@ -387,7 +387,7 @@ def test_toc_removal_deterministic():
 def test_toc_pathological_input_is_fast():
     for raw in ("Inhalt\n" + "." * 200_000 + "\n" + _BODY, "\n" * 40_000 + _BODY, "Inhalt" + "\n" * 40_000 + _BODY):
         start = time.perf_counter()
-        chunk_text(raw)
+        strip_toc(raw)
         assert time.perf_counter() - start < 1
 
 
@@ -438,8 +438,10 @@ def test_toc_overview_header_glued_and_range_page_numbers():
 
 def test_toc_header_flood_is_fast():
     raw = "Inhalt\n9\n8\n7\n6\n5\n" * 170_000
+    # Nur strip_toc messen: chunk_text selbst braucht für 1 Mio. Zeichen ~0,5 s
+    # (Tokenizer) und reißt unter pytest -n auto die Grenze ohne TOC-Bezug.
     start = time.perf_counter()
-    chunk_text(raw[:1_000_000])
+    strip_toc(raw[:1_000_000])
     assert time.perf_counter() - start < 1
 
 
