@@ -375,7 +375,7 @@ def test_b_records_cost_with_web_search_and_channel(env):
     entry = usage.list_entries()[-1]
     assert entry["channel"] == "varianten_b" and entry["web_search_enabled"] is True
     assert entry["model"] == "claude-haiku-4-5-20251001" and entry["web_search_requests"] == 2 and entry["email"] == ADMIN
-    expected = (2000 * 2.0 + 1000 * 10.0) / 1_000_000 + 0.02
+    expected = (2000 * 1.0 + 1000 * 5.0) / 1_000_000 + 0.02
     assert entry["cost_usd"] == pytest.approx(expected) and body["cost_usd"] == pytest.approx(expected)
 
 
