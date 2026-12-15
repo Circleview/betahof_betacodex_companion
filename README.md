@@ -434,7 +434,7 @@ Andere MCP-Clients brauchen die Adresse `https://companion.betahof.com/mcp`
 - Antwort-Varianten im Hintergrund (Idee bcf23cb8, gleicher Schalter
   `ANSWER_VARIANTS_ENABLED`): Zu jeder geloggten Frage (erste und Folgefragen)
   erzeugt ein Hintergrundlauf nach der gespeicherten Chat-Antwort auch die nicht ausgespielten
-  Varianten aus A (Haiku, kuratierte Quellen), B (Sonnet 5.5 mit
+  Varianten aus A (Haiku, kuratierte Quellen), B (Haiku 4.5 mit
   Skill) und C (Opus 5.5 frei, mit Themencheck) und legt sie im Fragen-Log ab
   (`variants`, `variant_meta` mit Status, Modell, Kosten). Jede Variante führt das
   Gespräch mit ihren EIGENEN früheren Antworten aus dem Fragen-Log fort (Verlauf
