@@ -43,7 +43,7 @@ def test_question_below_intro_and_title_only_for_long_questions():
 def test_whole_conversation_per_variant_follow_ups_with_full_question():
     # Nutzerwunsch 2026-12-09: drei vollständige Konversationen; Runde 1 ohne Frage, Folgefragen voll
     js = (STATIC / "answer-review.js").read_text(encoding="utf-8")
-    assert "data.turns.map((turn) => ({ question: turn.question, text: turn.answers[i].text }))" in js
+    assert "entry.turns.map((turn) => ({ question: turn.question, text: turn.answers[i].text, sources: turn.answers[i].sources }))" in js
     assert "if (i > 0) {" in js and "q.textContent = turn.question;" in js
     de = json.loads((STATIC / "i18n" / "de.json").read_text(encoding="utf-8"))
     assert de["answerReview.answerLabel"] == "Variante {n}"
