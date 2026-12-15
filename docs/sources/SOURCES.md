@@ -6,7 +6,7 @@ All curated sources, sorted by the (first) author's last name. Full texts are de
 
 License: [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), attribution “BetaCodex Chat (https://companion.betahof.com)” – see [LICENSE.md](LICENSE.md). Machine-readable: [sources.json](sources.json).
 
-Number of sources: 424
+Number of sources: 429
 
 ### Ackoff, Russell – Systems explained
 
@@ -79,6 +79,14 @@ Date: 2026-07-25 · Link: <https://betacodex.org/learning-beta>
 **Summary (AI-generated):**
 
 > The BetaCodex Network adopts a critical stance toward traditional learning. It rejects conventional training formats as ineffective and proposes diverse alternatives instead. For personal learning, it recommends online resources, books, community platforms, and network projects. For teams and organizations, the network offers specialized formats: thought clinics in collaborative format without lectures, courses and masterclasses from partners, impulse sessions and interactive workshops. Additionally, social technologies such as OpenSpace Beta, Cell Structure Design, and Relative Targets are provided to implement Beta principles practically. Knowledge conferences and consulting services complete the offering.
+
+### betacodex.org – OpenSpace Beta
+
+Date: 2023-06-07 · Link: <https://betacodex.org/the-betacodex/laws-and-concepts/openspace-beta>
+
+**Summary (AI-generated):**
+
+> OpenSpace Beta is an open source social technology for rapid organizational transformation, developed in 2018 by Silke Hermann and Niels Pflaeging (Red42). The model enables organizations to accomplish organizational change from Alpha to Beta models—from command-and-control to decentralized, self-organized and democratic structures—within just 90 days. The process follows a 180-day plan in three phases: 60 days of preparation with executive coaching and invitation socialization, 90 days of practical implementation of Cell Structure Design with BetaCodex constraints, and 30 days of quiet period for practice without external coaches. OpenSpace Beta employs the Change-as-Flipping concept and is based on open source principles. It works across industries and in organizations of any size.
 
 ### betacodex.org – OpenSpace DEV
 
@@ -631,6 +639,14 @@ Date: 2019-04-02 · Link: <https://www.infoq.com/articles/book-review-openspace-
 **Summary (AI-generated):**
 
 > OpenSpace Beta is an open source approach for rapid and sustainable organizational transformation developed by Silke Hermann and Niels Pflaeging. It builds on OpenSpace (Harrison Owen), OpenSpace Agility (Daniel Mezick), and the BetaCodex. The concept replaces traditional change management with "radical invitation" rather than imposition. A transformation initiative unfolds over approximately 90 days, beginning and ending in OpenSpace workshops with a learning phase in between. The approach follows five core principles: principle-driven, time-boxed, radically inviting, whole-system, and simultaneous. Game mechanics create social dynamics and enable self-organization. OpenSpace Beta is an open source technology accessible to all organizations and sizes, requires no external consultants, and activates employees' intrinsic motivation.
+
+### Hermann, Silke; Niels Pflaeging – qomenius Impressum
+
+Date: 2026-01-01 · Link: <https://www.qomenius.com/de/imprint>
+
+**Summary (AI-generated):**
+
+> The imprint contains contact information and legal details for qomenius GmbH. The company is registered in Wiesbaden, Germany, and listed in the commercial register of the Wiesbaden district court under registration number HRB 30660. The managing directors are Silke Hermann and Niels Pflaeging. The company's address is located at Matthias-Claudius-Straße 16, 65185 Wiesbaden. These imprint details comply with German legal requirements and serve to ensure transparency and accessibility of the company.
 
 ### Hermann, Silke; Niels Pflaeging – Technologie, Didaktik, Content: Der Dreiklang des Diskurslernens
 
@@ -1266,6 +1282,14 @@ Date: 2014-01-20 · Link: <https://mintzberg.org/sites/default/files/article/dow
 
 > Henry Mintzberg discusses how theories are developed in this essay. He argues that all theories are fundamentally false since they simplify reality rather than represent it directly. Therefore, theories should be evaluated by their usefulness, not their truth. Mintzberg criticizes the excessive emphasis on deductive, theory-testing research in the social sciences. Instead, he advocates for inductive theory building—the creative invention of explanations. This is hindered by overly strict methodological requirements that eliminate the human dimension of imagination and insight. The author emphasizes that great theories are idiosyncratic creations, and that science should promote alternative theories to stimulate critical thinking rather than promote single theories as truth.
 
+### Newman, Pia – 11 Days to a New Organization With the Beta Codex — Case Study of the Restructuring of IDEAL-Werk
+
+Date: 2020-09-08 · Link: <https://eurac.com/11-days-new-organization-beta-codex/>
+
+**Summary (AI-generated):**
+
+> IDEAL-Werk, a German machinery manufacturer founded in 1923 with 200 employees, faced typical hierarchy-related challenges: unclear responsibilities, lack of customer focus, and slow decision-making. In 2016, Managing Director Rainer Pumpe initiated a radical restructuring based on the BetaCodex. In March 2020, the organization was transformed into functionally integrated "Business Units" (cells) in just eleven days—autonomous teams of 5–15 members from sales, production, and development. Each unit operates as a mini-enterprise with its own profit-and-loss account. The restructuring emphasizes personal responsibility over hierarchy, customer orientation over profit maximization, and transparency over information control. The immediate resignation of long-serving executives symbolized a radical break from established structures.
+
 ### Oestereich, Bernd – Der Einsatz von KI-Agentensystemen bei Team-Entscheidungen
 
 Date: 2026-03-24 · Link: <https://kollegiale-fuehrung.de/ki-agentensystemen-bei-team-entscheidungen/>
@@ -1649,6 +1673,14 @@ Date: 2025-10-01 · Link: <https://betacodex.org/white-papers/paper/introducing-
 **Summary (AI-generated):**
 
 > The white paper introduces Time-Oriented Software Development (TOSD), a novel approach to software development that employs time as a fundamental organizational structure. The authors argue that traditional Agile methods such as Scrum and Kanban have failed to overcome command-and-control patterns. TOSD is based on seven principles emphasizing time orientation, flow, and self-organization. Rather than fixing capacity and varying delivery times, TOSD reverses this: delivery times are constant while capacity adapts. The concept abandons sprints, backlogs, and formal development teams in favor of continuous collaboration, daily work portions, and direct communication. The goal is to provide employees with a daily sense of accomplishment and enable genuine self-organization.
+
+### Pflaeging, Niels – Is it foot-dragging, or is it really transformation?
+
+Date: 2025-05-13 · Link: <https://betacodexnetwork.substack.com/p/is-it-foot-dragging-or-is-it-really>
+
+**Summary (AI-generated):**
+
+> Author Niels Pflaeging argues that conventional organizational transformation taking 18 months or longer is too slow and ineffective. Linear, announcement-based change approaches result in systemic incoherence rather than genuine transformation. OpenSpace Beta offers a superior alternative: a time-boxed 90-day approach grounded in proven theories that enables transformation through engagement of all willing organizational members in parallel with daily operations. This invitation-based, self-organizing method requires minimal external support and delivers sustainable results. Despite decades of organizational development, Lean, and Agile initiatives, reality shows few authentic transformations—not due to bad intentions, but flawed methodologies. With time-boxed, participatory transformation methods, organizations can now successfully implement self-organization and decentralization.
 
 ### Pflaeging, Niels – It's ‘Independence Day‘ for organizational transformation that deserves the name
 
@@ -2369,6 +2401,14 @@ Date: 2026-01-01 · Link: <https://www.qomenius.com/de/tech-faqs>
 **Summary (AI-generated):**
 
 > qomenius is a learning platform for discourse learning in small groups of four to six people. It offers two product lines: qomenius Nano for team development and qomenius Ninety for organizational development. Learning sessions last 90 minutes and can be conducted online or at a table with laptops. A learning cycle consists of four (Nano) or five (Ninety) sessions on different topics. Modules are individual learning materials for 90-minute sessions. The platform operates without a moderator and uses reading aloud as a cultural technique. Content is available in six languages. qomenius differs from individual learning platforms through its social didactics and focuses on collaborative, discursive learning through dialogue.
+
+### Roberts, Andi – OpenSpace Beta book summary: 90-day organisational transformation
+
+Date: 2026-01-03 · Link: <https://andiroberts.com/leadership/openspace-beta-pflaeging-hermann-book-summary>
+
+**Summary (AI-generated):**
+
+> *OpenSpace Beta* by Niels Pflaeging and Silke Hermann demonstrates how organizations can fundamentally change their way of working within approximately 90 days. The book employs Open Space meetings, invitation instead of mandate, and a protected transition period to shift from command-and-control management toward trust, transparency, and peer coordination. The BetaCodex outlines twelve laws for organizations that move faster, adapt more easily, and rely more on human judgment than on rules. Core concepts include self-organization instead of management, invitation instead of mandate, understanding the three organizational structures (formal, informal, value-creation), and the game mechanics of good systems: clear purpose, principles, feedback, and voluntary participation.
 
 ### Roeder, Martin; Herbert Schober-Ehmer; Michael von Kutzschenbach – Führung, Entscheidung - und KI
 

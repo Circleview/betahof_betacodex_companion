@@ -6,7 +6,7 @@ Alle kuratierten Quellen, sortiert nach Nachname der (ersten) Autor:in. Volltext
 
 Lizenz: [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), Namensnennung „BetaCodex Chat (https://companion.betahof.com)“ – siehe [LICENSE.md](LICENSE.md). Maschinenlesbar: [sources.json](sources.json).
 
-Anzahl Quellen: 424
+Anzahl Quellen: 429
 
 ### Ackoff, Russell – Systems explained
 
@@ -79,6 +79,14 @@ Datum: 2026-07-25 · Link: <https://betacodex.org/learning-beta>
 **Zusammenfassung (KI-generiert):**
 
 > Das Beta-Kodex-Netzwerk verfolgt einen kritischen Ansatz zur Wissensvermittlung. Es lehnt traditionelle Schulungsformate als ineffektiv ab und bietet stattdessen vielfältige Alternativen. Für persönliches Lernen werden Online-Ressourcen, Bücher, Community-Plattformen und Netzwerk-Projekte empfohlen. Für Teams und Organisationen stellt das Netzwerk spezialisierte Formate bereit: Thought Clinics im kollaborativen Format ohne Vorträge, Kurse und Masterclassen von Partnern, Impuls-Sessions und interaktive Workshops. Zusätzlich werden Social Technologies wie OpenSpace Beta, Cell Structure Design und Relative Targets angeboten, um Beta-Prinzipien praktisch umzusetzen. Knowledge Conferences und Beratung runden das Angebot ab.
+
+### betacodex.org – OpenSpace Beta
+
+Datum: 2023-06-07 · Link: <https://betacodex.org/the-betacodex/laws-and-concepts/openspace-beta>
+
+**Zusammenfassung (KI-generiert):**
+
+> OpenSpace Beta ist eine offene Sozialtechnologie für schnelle organisationale Transformation, entwickelt 2018 von Silke Hermann und Niels Pflaeging (Red42). Das Modell ermöglicht es Organisationen, in nur 90 Tagen einen Wandel vom Alpha- zum Beta-Modell – von Kommando-und-Kontrolle zu dezentralisierter, selbstorganisierter und demokratischer Struktur – zu vollziehen. Der Prozess folgt einem 180-Tage-Plan in drei Phasen: 60 Tage Vorbereitung mit Exec-Coaching und Einladungs-Socialization, 90 Tage praktische Implementierung der Cell Structure Design mit Beta-Kodex-Constraints, und 30 Tage stille Periode zum Üben ohne externe Coaches. OpenSpace Beta nutzt das Konzept der Change-as-Flipping und basiert auf Open-Source-Prinzipien. Es funktioniert branchenübergreifend und in Organisationen jeder Größe.
 
 ### betacodex.org – OpenSpace DEV
 
@@ -631,6 +639,14 @@ Datum: 2019-04-02 · Link: <https://www.infoq.com/articles/book-review-openspace
 **Zusammenfassung (KI-generiert):**
 
 > OpenSpace Beta ist ein offene-Source-Ansatz für schnelle und nachhaltige Organisationstransformation, entwickelt von Silke Hermann und Niels Pflaeging. Er basiert auf OpenSpace (Harrison Owen), OpenSpace Agility (Daniel Mezick) und dem Beta-Kodex. Das Konzept ersetzt traditionelles Change Management durch "radikale Einladung" statt Auferlegung. Eine Transformationsinitiative verläuft in etwa 90 Tagen und beginnt sowie endet in OpenSpace-Workshops, mit einer Lernphase dazwischen. Der Ansatz folgt fünf Kernprinzipien: prinzipiengetrieben, zeitgebunden, radikal einladend, systemweit und simultan. Spielmechaniken erzeugen soziale Dynamik und ermöglichen Selbstorganisation. OpenSpace Beta ist als offene Technologie für alle Organisationen und Größen zugänglich, benötigt keine externen Berater und aktiviert die intrinsische Motivation der Mitarbeiter.
+
+### Hermann, Silke; Niels Pflaeging – qomenius Impressum
+
+Datum: 2026-01-01 · Link: <https://www.qomenius.com/de/imprint>
+
+**Zusammenfassung (KI-generiert):**
+
+> Das Impressum enthält die Kontaktinformationen und rechtlichen Angaben der qomenius GmbH. Das Unternehmen ist in Wiesbaden, Deutschland, ansässig und im Handelsregister des Amtsgerichts Wiesbaden unter der Nummer HRB 30660 registriert. Die Geschäftsführer sind Silke Hermann und Niels Pflaeging. Die Adresse der Gesellschaft befindet sich in der Matthias-Claudius-Straße 16, 65185 Wiesbaden. Diese Impressum-Angaben entsprechen den gesetzlichen Anforderungen in Deutschland und dienen der Transparenz und Erreichbarkeit des Unternehmens.
 
 ### Hermann, Silke; Niels Pflaeging – Technologie, Didaktik, Content: Der Dreiklang des Diskurslernens
 
@@ -1266,6 +1282,14 @@ Datum: 2014-01-20 · Link: <https://mintzberg.org/sites/default/files/article/do
 
 > Henry Mintzberg erörtert in diesem Essay, wie Theorien entwickelt werden. Er argumentiert, dass alle Theorien grundsätzlich falsch sind, da sie die Realität vereinfachen – nicht die Realität selbst darstellen. Daher sollten Theorien nach ihrer Nützlichkeit, nicht ihrer Wahrheit bewertet werden. Mintzberg kritisiert die zu starke Fokussierung auf deduktive, testende Forschung in den Sozialwissenschaften. Er plädiert stattdessen für induktive Theoriebildung, die kreative Erfindung von Erklärungen. Diese wird durch zu strikte methodologische Anforderungen gehemmt, die die menschliche Dimension wie Phantasie und Einsicht ausblenden. Der Autor betont, dass große Theorien idiosynkratische Schöpfungen sind und dass Wissenschaft alternative Theorien fördern sollte, um kritisches Denken zu stimulieren.
 
+### Newman, Pia – 11 Days to a New Organization With the Beta Codex — Case Study of the Restructuring of IDEAL-Werk
+
+Datum: 2020-09-08 · Link: <https://eurac.com/11-days-new-organization-beta-codex/>
+
+**Zusammenfassung (KI-generiert):**
+
+> IDEAL-Werk, ein 1923 gegründeter deutscher Maschinenbauer mit 200 Mitarbeitern, litt unter klassischen Hierarchie-Problemen: unklare Verantwortungen, fehlende Kundenorientierung und langsame Entscheidungsprozesse. 2016 initiierte Geschäftsführer Rainer Pumpe eine radikale Neustrukturierung basierend auf dem Beta-Kodex. Im März 2020 wurde die Organisation in nur elf Tagen in funktional integrierte „Business Units" (Zellen) umgewandelt – autonome Teams mit 5–15 Mitarbeitern aus Sales, Produktion und Entwicklung. Jede Unit operiert als Mini-Unternehmen mit eigenem Profit-und-Loss-Konto. Die Neustrukturierung betont Eigenverantwortung statt Hierarchie, Kundenorientierung statt Profit-Maximierung und Transparenz statt Informationskontrolle. Die unmittelbare Resignation der langjährigen Führungskräfte symbolisierte den radikalen Bruch mit alten Strukturen.
+
 ### Oestereich, Bernd – Der Einsatz von KI-Agentensystemen bei Team-Entscheidungen
 
 Datum: 2026-03-24 · Link: <https://kollegiale-fuehrung.de/ki-agentensystemen-bei-team-entscheidungen/>
@@ -1649,6 +1673,14 @@ Datum: 2025-10-01 · Link: <https://betacodex.org/white-papers/paper/introducing
 **Zusammenfassung (KI-generiert):**
 
 > Das Whitepaper führt die „Time-Oriented Software Development" (TOSD) ein, einen neuen Ansatz zur Softwareentwicklung, der Zeit als grundlegende Organisationsstruktur nutzt. Die Autoren argumentieren, dass traditionelle Agile-Methoden wie Scrum und Kanban nicht genug erreicht haben, um Command-and-Control-Muster zu überwinden. TOSD basiert auf sieben Prinzipien, die Zeitausrichtung, Flow und Selbstorganisation in den Mittelpunkt stellen. Anstatt Kapazität zu fixieren und Lieferzeiten variabel zu gestalten, dreht TOSD dies um: Lieferzeiten sind konstant, Kapazität passt sich an. Das Konzept verzichtet auf Sprints, Backlogs und formale Entwicklungsteams zugunsten kontinuierlicher Zusammenarbeit, täglicher Arbeitsportionen und direkter Kommunikation. Ziel ist es, Mitarbeitern ein tägliches Erfolgserlebnis zu vermitteln und echte Selbstorganisation zu ermöglichen.
+
+### Pflaeging, Niels – Is it foot-dragging, or is it really transformation?
+
+Datum: 2025-05-13 · Link: <https://betacodexnetwork.substack.com/p/is-it-foot-dragging-or-is-it-really>
+
+**Zusammenfassung (KI-generiert):**
+
+> Der Autor Niels Pflaeging argumentiert, dass konventionelle Organisationstransformation von 18 Monaten oder länger zu langsam und ineffektiv ist. Lineare, ankündigungsbasierte Veränderungsansätze führen zu systemischer Inkohärenz statt echter Transformation. OpenSpace Beta bietet eine bessere Alternative: Ein zeitlich begrenzter 90-Tage-Ansatz, der auf bewährten Theorien basiert und Transformation durch die Beteiligung aller interessierten Organisationsmitglieder parallel zum Tagesgeschäft ermöglicht. Dieser einladungsbasierte, selbstorganisierte Ansatz benötigt weniger externe Hilfe und liefert nachhaltige Ergebnisse. Trotz jahrzehntelanger Organisationsentwicklung, Lean und Agile zeigt die Realität wenige echte Transformationen – nicht durch schlechte Absichten, sondern durch fehlerhafte Methoden. Mit zeitgesteuerten, partizipativen Transformationsmethoden können Organisationen nun Selbstorganisation und Dezentralisierung erfolgreich umsetzen.
 
 ### Pflaeging, Niels – It's ‘Independence Day‘ for organizational transformation that deserves the name
 
@@ -2369,6 +2401,14 @@ Datum: 2026-01-01 · Link: <https://www.qomenius.com/de/tech-faqs>
 **Zusammenfassung (KI-generiert):**
 
 > qomenius ist eine Lernplattform für Diskurslernen in Kleingruppen von vier bis sechs Personen. Die Plattform bietet zwei Produktlinien: qomenius Nano für Teamentwicklung und qomenius Ninety für Organisationsentwicklung. Lernsessions dauern 90 Minuten und können online oder am Tisch mit Laptops durchgeführt werden. Ein Lernzyklus (Cycle) besteht aus vier (Nano) oder fünf (Ninety) Sessions zu verschiedenen Themen. Module sind einzelne Lernunterlagen für 90-minütige Sessions. Die Plattform funktioniert ohne Moderator und nutzt Vorlesen als Kulturtechnik. Inhalte sind in sechs Sprachen verfügbar. qomenius unterscheidet sich durch seine soziale Didaktik von individuellen Lernplattformen und konzentriert sich auf gemeinschaftliches, diskursives Lernen im Dialog.
+
+### Roberts, Andi – OpenSpace Beta book summary: 90-day organisational transformation
+
+Datum: 2026-01-03 · Link: <https://andiroberts.com/leadership/openspace-beta-pflaeging-hermann-book-summary>
+
+**Zusammenfassung (KI-generiert):**
+
+> *OpenSpace Beta* von Niels Pflaeging und Silke Hermann zeigt, wie Organisationen ihre Arbeitsweise in etwa 90 Tagen grundlegend verändern können. Das Buch nutzt Open-Space-Meetings, Einladung statt Mandate und eine geschützte Übergangsfrist, um von Kommando-und-Kontrolle-Management zu Vertrauen, Transparenz und Peer-Koordination zu wechseln. Der Beta-Kodex beschreibt zwölf Gesetze für Organisationen, die schneller agieren, sich leichter anpassen und stärker auf menschlichem Urteilsvermögen als auf Regeln basieren. Kernideen sind Selbstorganisation statt Management, Einladung statt Mandat, die drei Strukturen von Organisationen (formell, informell, Wertschöpfung) sowie Spielmechaniken guter Systeme: klares Ziel, Prinzipien, Feedback und freiwillige Teilnahme.
 
 ### Roeder, Martin; Herbert Schober-Ehmer; Michael von Kutzschenbach – Führung, Entscheidung - und KI
 
