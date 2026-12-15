@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from app.chunking import _TOC_HEADERS, strip_toc  # noqa: E402
+from app.chunking import strip_toc  # noqa: E402
 
 
 def _removed_lines(old: str, new: str) -> list[str]:
@@ -26,7 +26,8 @@ def main(path: str) -> None:
         if s.get("deleted_at") or not text:
             continue
         sid = s["id"][:8]
-        new = strip_toc(text)
+        reasons: list[str] = []
+        new = strip_toc(text, reasons)
         if new != text:
             hit += 1
             gone = _removed_lines(text, new)
@@ -34,10 +35,9 @@ def main(path: str) -> None:
             if not s.get("restricted") and gone:
                 note = f' erste="{gone[0][:80]}" letzte="{gone[-1][:80]}"'
             print(f"ENTFERNT {sid} {len(text) - len(new)} Zeichen {100 * (len(text) - len(new)) / len(text):.1f}%{note}")
-        elif any(ln.strip().lstrip("#|").strip().rstrip(":").strip().lower() in _TOC_HEADERS
-                 for ln in text[: len(text) // 5].splitlines()):
+        elif reasons:
             miss += 1
-            print(f"KOPFZEILE OHNE ENTFERNUNG {sid} (Schutzregel hat gegriffen)")
+            print(f"KOPFZEILE OHNE ENTFERNUNG {sid} Grund: {'; '.join(sorted(set(reasons)))}")
     print(f"Summe: {hit} entfernt, {miss} Kopfzeile ohne Entfernung")
 
 
