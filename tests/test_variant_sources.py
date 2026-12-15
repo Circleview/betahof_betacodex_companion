@@ -195,3 +195,33 @@ def test_admin_question_log_routes_do_not_output_variant_sources(http):
     eid = seed(sources={k: [src(1)] for k in "abc"})
     for body in (http.get("/api/question-log").json(), [http.get(f"/api/question-log/{eid}").json()]):
         assert "variant_sources" not in json.dumps(body) and "Volltext 1" not in json.dumps(body)
+
+
+# --- Fehler-Check ---
+
+def test_log_sources_group_marker_cites_every_number():
+    out = routes_varianten.log_sources([src(1), src(2, source_id="s3"), src(3, source_id="s4")], "Aussage [1, 2].")
+    assert [s["text"] for s in out] == ["Volltext 1", "Volltext 2", ""]
+
+
+def test_log_sources_uncited_source_has_no_highlights():
+    out = routes_varianten.log_sources([src(1), src(2, source_id="s3")], "Nur [1].")
+    assert out[0]["highlighted_texts"] == ["Stelle 1"] and out[1]["highlighted_texts"] == []
+
+
+def test_next_deleted_source_leaks_no_passage_and_is_marked(http):
+    as_reviewer(http)
+    stored = src(9, source_id="weg", text="alter Text", highlighted_texts=["GEHEIME-PASSAGE"])
+    seed(sources={k: [stored] for k in "abc"}, texts=("A [1]", "B [1]", "C [1]"))
+    body = next_json(http)
+    (s,) = body["turns"][0]["answers"][0]["sources"]
+    assert s["deleted"] is True and s["highlighted_texts"] == [] and s["title"] == "Titel 9"
+    assert "GEHEIME-PASSAGE" not in json.dumps(body)
+
+
+def test_next_broken_stored_source_gives_200_and_an_empty_list(http):
+    as_reviewer(http)
+    seed(sources={k: [{"title": "T"}] for k in "abc"})
+    r = http.post("/api/answer-review/next")
+    assert r.status_code == 200
+    assert all(a["sources"] == [] for a in r.json()["turns"][0]["answers"])
