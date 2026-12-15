@@ -61,7 +61,7 @@ def test_sources_per_round_like_chat():
     assert "sources: turn.answers[i].sources" in js
     assert "t('index.usedSourcesHeading')" in js
     assert "makeCitationsClickable(text, sources)" in js
-    assert "buildSourcesList(extractCitedSources(text, sources))" in js
+    assert "buildSourcesList(cited)" in js
     assert "bindChatState" not in js
     assert "addEventListener('i18n:changed', onLangChange)" in js
     css = (STATIC / "style.css").read_text(encoding="utf-8")

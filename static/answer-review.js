@@ -108,7 +108,7 @@ function buildCard(answer, index) {
         const h = document.createElement('p');
         h.className = 'review-turn-sources-heading';
         h.textContent = t('index.usedSourcesHeading');
-        list.append(h, buildSourcesList(extractCitedSources(text, sources)));
+        list.append(h, buildSourcesList(cited));
       }
     }
     if (turns.length === 1) { body.appendChild(text); if (list) body.appendChild(list); return; }
