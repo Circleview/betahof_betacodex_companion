@@ -2150,10 +2150,7 @@ button.send-button {
    (Rot erreicht auf Cover-Farben keinen ausreichenden Kontrast). */
 #chat-messages .citation-card .citation-title-link,
 #chat-messages .citation-card .citation-author-link,
-#chat-messages .citation-card .external-link,
-.review-card-body .citation-card .citation-title-link,
-.review-card-body .citation-card .citation-author-link,
-.review-card-body .citation-card .external-link {
+#chat-messages .citation-card .external-link {
   color: var(--color-text);
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -2161,10 +2158,7 @@ button.send-button {
 
 #chat-messages .citation-card .citation-title-link:hover,
 #chat-messages .citation-card .citation-author-link:hover,
-#chat-messages .citation-card .external-link:hover,
-.review-card-body .citation-card .citation-title-link:hover,
-.review-card-body .citation-card .citation-author-link:hover,
-.review-card-body .citation-card .external-link:hover {
+#chat-messages .citation-card .external-link:hover {
   color: var(--color-accent-hover);
 }
 
@@ -7211,6 +7205,21 @@ details a {
   margin: 0 0 0.25rem;
   font-size: 0.875rem;
   font-weight: 600;
+}
+
+/* Karten-Links wie im Chat: Tinte unterstrichen, Rot nur beim Hover. */
+.review-card-body .citation-card .citation-title-link,
+.review-card-body .citation-card .citation-author-link,
+.review-card-body .citation-card .external-link {
+  color: var(--color-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.review-card-body .citation-card .citation-title-link:hover,
+.review-card-body .citation-card .citation-author-link:hover,
+.review-card-body .citation-card .external-link:hover {
+  color: var(--color-accent-hover);
 }
 
 .review-card-body .citation-card,

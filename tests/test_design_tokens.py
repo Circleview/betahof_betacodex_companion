@@ -250,6 +250,8 @@ ACCENT_ALLOWED = {
     ".source-image a:hover img", ".inline-source-image a:hover img",
     # Idee 6c29251b: Primärknopf und Textlinks der Antwortbewertung.
     ".review-next", ".review-card-body a",
+    # Idee 01a4f0bd: Quellenkarten der Antwortbewertung wie im Chat (Rot nur beim Hover).
+    ".review-card-body .citation-card .citation-title-link:hover, .review-card-body .citation-card .citation-author-link:hover, .review-card-body .citation-card .external-link:hover",
 }
 
 
