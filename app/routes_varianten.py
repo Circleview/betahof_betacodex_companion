@@ -169,14 +169,14 @@ def _slim(ref) -> dict:
 LOG_SOURCES_MAX = 20
 LOG_TEXT_MAX = 6000  # Sicherung; ein Chunk ist kürzer, die Hervorhebung am Chunk-Ende bleibt so erhalten
 _LOG_KEYS = tuple(k for k in _SOURCE_KEYS if k != "images")
-_MARKER_RE = re.compile(r"\[(\d+)\]")
+_MARKER_RE = re.compile(r"\[(\d+(?:\s*,\s*\d+)*)\]")  # auch Gruppen "[1, 2]" (wie question-sources.js)
 
 
 def log_sources(dicts, answer_text: str) -> list[dict]:
     """Quellen einer Antwort fürs Log: höchstens 20, ohne Bilder und Zusammenfassung, Position = Marker-Nummer,
     Text nicht zitierter Quellen leer. Geschützte Quellen bleiben immer beim Ausschnitt (auch für Pfleger:innen)."""
     current = main._load_sources()
-    cited = {int(n) for n in _MARKER_RE.findall(answer_text or "")}
+    cited = {int(n) for group in _MARKER_RE.findall(answer_text or "") for n in re.findall(r"\d+", group)}
     out = []
     for number, d in enumerate(list(dicts)[:LOG_SOURCES_MAX], 1):
         s = {k: d.get(k) for k in _LOG_KEYS}
@@ -188,7 +188,7 @@ def log_sources(dicts, answer_text: str) -> list[dict]:
         else:
             s["text"] = (s["text"] or "")[:LOG_TEXT_MAX]
         if number not in cited:
-            s["text"] = ""
+            s["text"], s["highlighted_texts"] = "", []
         out.append(s)
     return out
 
@@ -222,6 +222,27 @@ def save_sources(log_id: str, key: str, dicts, answer_text: str) -> None:
         logging.getLogger("app.main").exception("Quellen von Variante %s nicht gespeichert", key)
 
 
+def _review_answer(answer: dict, current: dict, lang: str) -> None:
+    stored = [dict(s) for s in answer["sources"]]
+    for s in stored:
+        s["summary"], s["summary_ai_generated"] = None, True
+        if s["is_web_fallback"]:
+            continue
+        entry = current.get(s["source_id"])
+        if entry is None:
+            s["text"], s["highlighted_texts"], s["deleted"] = "", [], True
+            continue
+        s["summary"] = entry.get(f"summary_{lang}") or None
+        s["summary_ai_generated"] = entry.get(f"summary_ai_generated_{lang}", True)
+        if entry.get("restricted"):
+            highlights = s["highlighted_texts"] or []
+            s["highlighted_texts"], s["text"] = restricted_passages(highlights), restricted_excerpt(highlights)
+    web = [i for i, s in enumerate(stored) if s["source_id"].startswith("web:")]
+    if web:
+        answer["text"] = _links_to_cards(answer["text"], {"web_sources": [stored[i] for i in web]}, web[0])
+    answer["sources"] = stored
+
+
 def review_view(view: dict, lang: str) -> dict:
     """Blinde Bewertung: Quellen je Antwort auf den aktuellen Stand der Quellen bringen
     (Zusammenfassung nach Sprache, geschützt/gelöscht neu prüfen), Web-Links im Text zu "Text [n]"."""
@@ -229,24 +250,11 @@ def review_view(view: dict, lang: str) -> dict:
     lang = lang if lang in ("de", "en") else i18n.DEFAULT_LANG
     for turn in view["turns"]:
         for answer in turn["answers"]:
-            stored = [dict(s) for s in answer["sources"]]
-            for s in stored:
-                s["summary"], s["summary_ai_generated"] = None, True
-                if s["is_web_fallback"]:
-                    continue
-                entry = current.get(s["source_id"])
-                if entry is None:
-                    s["text"] = ""
-                    continue
-                s["summary"] = entry.get(f"summary_{lang}") or None
-                s["summary_ai_generated"] = entry.get(f"summary_ai_generated_{lang}", True)
-                if entry.get("restricted"):
-                    highlights = s["highlighted_texts"] or []
-                    s["highlighted_texts"], s["text"] = restricted_passages(highlights), restricted_excerpt(highlights)
-            web = [i for i, s in enumerate(stored) if s["source_id"].startswith("web:")]
-            if web:
-                answer["text"] = _links_to_cards(answer["text"], {"web_sources": [stored[i] for i in web]}, web[0])
-            answer["sources"] = stored
+            try:
+                _review_answer(answer, current, lang)
+            except Exception:  # eine kaputte Quelle darf die Bewertung nicht sperren
+                logging.getLogger("app.main").exception("Quellen der Antwortbewertung nicht aufbereitet")
+                answer["sources"] = []
     return view
 
 
