@@ -512,6 +512,12 @@ def test_title_error_falls_back_to_first_60_chars(env):
     assert post(env, "titel", question).json()["title"] == question[:60]
 
 
+def test_title_placeholder_answer_falls_back_to_question(env):
+    # Idee f5b1b3f3: Haiku gab bei kurzer Frage nur den Tag zurück, die Überschrift zeigte "<FRAGE>".
+    env.claude.title = "<frage>"
+    assert post(env, "titel", "Was ist Beta?").json()["title"] == "Was ist Beta?"
+
+
 def test_title_ignores_offen(env):
     assert post(env, "titel", offen=True).json()["title"] == "Ein Titel"
 
