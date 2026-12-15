@@ -401,3 +401,54 @@ def test_toc_anchor_image_lands_in_chapter_chunk():
     refs = assign_images(chunks, [{"kind": "url", "url": "https://x/y.png", "anchor": anchor_line}])
     idx = next(i for i, r in enumerate(refs) if r)
     assert "im Kapitel steht" in chunks[idx]
+
+
+def _gone(raw, needle):
+    return needle not in _joined(chunk_text(raw))
+
+
+def test_toc_stops_before_chapter_heading():
+    raw = "Titel\n\nInhalt\n" + "\n".join(_toc_lines(8)) + "\n# Teil 1 Grundlagen\nEin Zitat aus dem Jahr\nvon Meyer, 1960\n" + _BODY
+    text = _joined(chunk_text(raw))
+    assert "Kapitel 3 über ein Thema" not in text and "# Teil 1 Grundlagen" in text
+
+
+def test_toc_prose_with_trailing_years_is_kept():
+    prose = [f"Dies ist eine lange Prosazeile Nummer {i} mit genug Text um sicher über sechzig Zeichen zu liegen" + (" 1997" if i % 3 == 2 else "") for i in range(60)]
+    raw = "Titel\n\nInhalt\n" + "\n".join(_toc_lines(45)) + "\n" + "\n".join(prose) + "\n\n" + _BODY * 4
+    text = _joined(chunk_text(raw))
+    assert "Kapitel 3 über ein Thema" not in text
+    assert all(p in text for p in prose)
+
+
+def test_toc_over_12000_chars_is_unchanged():
+    lines = [f"Kapitel {i} " + "x" * 100 + f" {i + 1}" for i in range(150)]
+    raw = "Titel\n\nInhalt\n" + "\n".join(lines) + "\n\n" + "Fließtext Satz. " * 3000
+    assert "Kapitel 3 " in _joined(chunk_text(raw)) and "Kapitel 140 " in _joined(chunk_text(raw))
+
+
+def test_toc_overview_header_glued_and_range_page_numbers():
+    lines = ["Seite", "Die Erfindung zweier Managements: Geschichte paralleler Einsichten3",
+             "Follett und Taylor: Die Gründerin und der Gründer im Vergleich 4-5",
+             "Von der Schwierigkeit, Mary P. Follett zu verorten6", "Die langlebigen Fehlinterpretationen 7",
+             "Wie Forscher unser Bild der Geschichte prägten9-10", "Die Taylor-Wanne und die Renaissance 11"]
+    raw = _book("Inhaltsübersicht", lines)
+    assert _gone(raw, "Taylor-Wanne") and "# Erstes Kapitel Anfang" in _joined(chunk_text(raw))
+
+
+def test_toc_header_flood_is_fast():
+    raw = "Inhalt\n9\n8\n7\n6\n5\n" * 170_000
+    start = time.perf_counter()
+    chunk_text(raw[:1_000_000])
+    assert time.perf_counter() - start < 1
+
+
+def test_single_uppercase_roman_is_no_page_number():
+    from app.chunking import _page_number
+    assert _page_number("Das Kapitel X") is None and _page_number("Teil I") is None
+    assert _page_number("Vorwort xi") == "xi" and _page_number("Vorwort XI") == "XI"
+
+
+def test_toc_header_detection_function_is_shared():
+    from app.chunking import is_toc_header
+    assert is_toc_header("## Inhaltsübersicht:") and not is_toc_header("Inhalt der Tasche")
