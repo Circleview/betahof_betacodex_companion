@@ -412,7 +412,8 @@ Andere MCP-Clients brauchen die Adresse `https://companion.betahof.com/mcp`
   Ø aller Runden), „Kosten je Sieg“ die Kosten aller Runden der Variante. Jede Konversation bekommt höchstens 2 Bewertungen; Zurückstellen sperrt sie 3 Tage für die
   eigene Person, höchstens 2-mal; eine Reservierung hält 7 Tage. API:
   `/api/answer-review/*`. Hinweis: Admins sehen im Fragen-Log die ausgespielte
-  Antwort, daher ist die Blindheit nicht vollständig. Das Mehr-Menü der
+  Antwort, daher ist die Blindheit nicht vollständig. Prüfer:innen sehen je
+  Antwort die zitierten Quellen wie im Chat (nur neue Einträge). Das Mehr-Menü der
   Navigation greift, sobald die Leiste nicht in eine Zeile passt.
 - Auswertung (`evaluation.html`, nur System-Admins, gleicher Schalter
   `ANSWER_VARIANTS_ENABLED`; aus = 409): zeigt je Variante, wie die Admins die
