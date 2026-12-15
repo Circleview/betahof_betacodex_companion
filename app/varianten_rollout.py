@@ -228,7 +228,7 @@ def _process(log_id: str, question: str, history: list[dict], lang: str, todo: s
         return
     runs = {
         "a": (llm.MODEL_NAME, lambda h: rv._run_a(question, lang, None, h)),
-        "b": (rv.MODEL_B, lambda h: rv._run_b(question, lang, None, h, web_pics=False)),
+        "b": (rv.MODEL_B, lambda h: rv._run_b(question, lang, None, h, web_pics=False, highlights=True)),
         "c": (rv.MODEL_C, lambda h: rv._run_c(question, lang, None, False, h, web_pics=False)),
     }
     runs = {k: v for k, v in runs.items() if k in todo}
@@ -236,7 +236,7 @@ def _process(log_id: str, question: str, history: list[dict], lang: str, todo: s
     for index, (key, (model, run)) in enumerate(runs.items()):
         own = _variant_history(log_id, key, history)
         if own is None:  # frühere Antwort dieser Variante fehlt: ihr Gespräch endet hier
-            text, meta, prompts = {}, {key: _meta("no_history", model)}, None
+            text, meta, prompts, sources = {}, {key: _meta("no_history", model)}, None, None
         else:
             try:
                 result = run(own)
@@ -248,11 +248,12 @@ def _process(log_id: str, question: str, history: list[dict], lang: str, todo: s
             text = {key: result["answer"]} if status == "ok" else {}
             meta = {key: _meta(status, model, started, result)}
             prompts = {key: result.get("prompt_version")}  # Idee 9f755652: None = Repo-Text
+            sources = rv.sources_arg(key, result, result["answer"]) if status == "ok" else None
         following = list(runs)[index + 1 :]
         if following:  # die nächste beginnt gleich: im selben Schreibvorgang als "running" markieren
             started = datetime.now(timezone.utc).isoformat()
             meta[following[0]] = _meta("running", runs[following[0]][0], started)
-        if not question_log.set_variants(log_id, text, meta=meta, prompts=prompts):
+        if not question_log.set_variants(log_id, text, meta=meta, prompts=prompts, sources=sources):
             return  # Eintrag gelöscht oder Log nicht schreibbar: kein weiterer Modellaufruf
 
 

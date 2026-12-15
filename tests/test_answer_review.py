@@ -132,7 +132,7 @@ def test_next_hides_variant_identity():
     assert not {"a", "b", "c"} & set(result) and "a@x" not in dumped
     assert sorted(a["slot"] for a in result["turns"][0]["answers"]) == [1, 2, 3]
     assert {a["text"] for a in result["turns"][0]["answers"]} == {"Antwort AAA", "Antwort BBB", "Antwort CCC"}
-    assert all(set(a) == {"slot", "text"} for a in result["turns"][0]["answers"])
+    assert all(set(a) == {"slot", "text", "sources"} for a in result["turns"][0]["answers"])
 
 
 def test_order_is_shuffled_across_entries():

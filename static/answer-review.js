@@ -1,6 +1,7 @@
 import { initI18n, t, getLang } from '/i18n.js';
 import { initAuth } from '/auth.js';
 import { renderMarkdown } from '/markdown.js';
+import { makeCitationsClickable, buildSourcesList, extractCitedSources } from '/question-sources.js';
 import { emptyState, fromPayload, toPayload, pick, toggleBad, isComplete, slotView } from '/answer-review-rank.js';
 
 // Idee 6c29251b: blinde Antwortbewertung (Rolle Antwort-Qualitätsprüfer:in, auch System-Admins). Die Rang-Logik
@@ -31,7 +32,7 @@ const errorText = async (res) => {
 };
 
 let enabled = true;
-let entry = null; // {entry_id, text, title, turns:[{question, answers:[{slot,text}]}]}
+let entry = null; // {entry_id, text, title, turns:[{question, answers:[{slot,text,sources}]}]}
 let state = emptyState();
 let chain = Promise.resolve();
 let cards = []; // {slot, el, stateEl, bars:{rank:btn}, trash, rounds:[{label, n}]}
@@ -95,7 +96,22 @@ function buildCard(answer, index) {
     const text = document.createElement('div');
     text.className = 'review-turn-text';
     text.innerHTML = renderMarkdown(turn.text || '');
-    if (turns.length === 1) { body.appendChild(text); return; }
+    // Idee 01a4f0bd: Quellen je Runde wie im Chat; ohne Quellen (Altdaten) bleibt [n] Text.
+    const sources = turn.sources || [];
+    let list = null;
+    if (sources.length) {
+      makeCitationsClickable(text, sources);
+      const cited = extractCitedSources(text, sources);
+      if (cited.length) {
+        list = document.createElement('div');
+        list.className = 'review-turn-sources';
+        const h = document.createElement('p');
+        h.className = 'review-turn-sources-heading';
+        h.textContent = t('index.usedSourcesHeading');
+        list.append(h, buildSourcesList(cited));
+      }
+    }
+    if (turns.length === 1) { body.appendChild(text); if (list) body.appendChild(list); return; }
     const box = document.createElement('section');
     box.className = 'review-turn';
     box.setAttribute('data-testid', 'review-turn');
@@ -110,6 +126,7 @@ function buildCard(answer, index) {
       box.appendChild(q);
     }
     box.appendChild(text);
+    if (list) box.appendChild(list);
     body.appendChild(box);
   });
   body.querySelectorAll('a').forEach((a) => {
@@ -217,6 +234,14 @@ function showEmpty() {
   setStatus('');
 }
 
+function renderCards() {
+  cards = [0, 1, 2].map((i) => buildCard({
+    slot: i + 1,
+    turns: entry.turns.map((turn) => ({ question: turn.question, text: turn.answers[i].text, sources: turn.answers[i].sources })),
+  }, i));
+  cardsEl.replaceChildren(...cards.map((c) => c.el));
+}
+
 function showEntry(data) {
   entry = data;
   state = fromPayload({ ranks: data.ranks, bad: data.bad });
@@ -227,11 +252,7 @@ function showEntry(data) {
   questionEl.classList.toggle('review-question--long', Boolean(data.title));
   questionEl.textContent = data.title ? data.text : t('answerReview.questionLead', { q: data.text });
   // Slot i ist in jeder Runde dieselbe Variante (Server mischt einmal je Konversation).
-  cards = [0, 1, 2].map((i) => buildCard({
-    slot: i + 1,
-    turns: data.turns.map((turn) => ({ question: turn.question, text: turn.answers[i].text })),
-  }, i));
-  cardsEl.replaceChildren(...cards.map((c) => c.el));
+  renderCards();
   cardsEl.classList.remove('review-cards--off');
   hintEl.hidden = true;
   barEl.hidden = false;
@@ -307,7 +328,12 @@ skipBtn.addEventListener('click', async () => {
   await loadNext();
 });
 
-document.addEventListener('i18n:changed', update);
+// Sprachwechsel: ausgeblendete Quellen und Marker hängen an der Sprache, also Karten aus entry neu bauen (state bleibt).
+function onLangChange() {
+  if (entry) renderCards();
+  update();
+}
+document.addEventListener('i18n:changed', onLangChange);
 
 try {
   const res = await fetch('/api/answer-review/status', { headers: headers() });

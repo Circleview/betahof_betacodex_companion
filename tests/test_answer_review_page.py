@@ -43,10 +43,26 @@ def test_question_below_intro_and_title_only_for_long_questions():
 def test_whole_conversation_per_variant_follow_ups_with_full_question():
     # Nutzerwunsch 2026-12-09: drei vollständige Konversationen; Runde 1 ohne Frage, Folgefragen voll
     js = (STATIC / "answer-review.js").read_text(encoding="utf-8")
-    assert "data.turns.map((turn) => ({ question: turn.question, text: turn.answers[i].text }))" in js
+    assert "entry.turns.map((turn) => ({ question: turn.question, text: turn.answers[i].text, sources: turn.answers[i].sources }))" in js
     assert "if (i > 0) {" in js and "q.textContent = turn.question;" in js
     de = json.loads((STATIC / "i18n" / "de.json").read_text(encoding="utf-8"))
     assert de["answerReview.answerLabel"] == "Variante {n}"
     assert de["answerReview.questionLead"] == "Die Frage: {q}"
     css = (STATIC / "style.css").read_text(encoding="utf-8")
     assert "margin: 0;" in css[css.index(".review-turn {"):][:120]
+
+
+def test_sources_per_round_like_chat():
+    # Idee 01a4f0bd WP2: Quellen je Runde wie im Chat; Sprachwechsel baut Karten aus entry neu
+    js = (STATIC / "answer-review.js").read_text(encoding="utf-8")
+    assert re.search(r"import \{[^}]*\bmakeCitationsClickable\b[^}]*\} from '/question-sources.js", js)
+    assert re.search(r"import \{[^}]*\bbuildSourcesList\b[^}]*\} from '/question-sources.js", js)
+    assert re.search(r"import \{[^}]*\bextractCitedSources\b[^}]*\} from '/question-sources.js", js)
+    assert "sources: turn.answers[i].sources" in js
+    assert "t('index.usedSourcesHeading')" in js
+    assert "makeCitationsClickable(text, sources)" in js
+    assert "buildSourcesList(cited)" in js
+    assert "bindChatState" not in js
+    assert "addEventListener('i18n:changed', onLangChange)" in js
+    css = (STATIC / "style.css").read_text(encoding="utf-8")
+    assert ".review-card-body .citation-card .citation-title-link" in css

@@ -127,6 +127,8 @@ def stream(served: str, a: dict):
             meta = {**varianten_rollout.waiting_meta(todo), key: varianten_rollout._meta(status, model, started_iso, result)}
             question_log.set_answer(a["log_id"], text, served=key, meta=meta, prompts={key: result.get("prompt_version")})
             flags["logged"] = True
+            if status == "ok":  # Idee 01a4f0bd: schon hier, damit sie auch bei weggegangenem Client im Log stehen
+                rv.save_sources(a["log_id"], key, result, text)
             if background:
                 start_background()
         except Exception:
@@ -238,11 +240,14 @@ def stream(served: str, a: dict):
                 result["web_images"] = rv.web_image_entries([s["url"] for s in result["web_sources"]])
         except Exception:
             logger.exception("Bilder der Web-Quellen fehlgeschlagen")
-        yield routes_ask._done_event(
+        done = routes_ask._done_event(
             text_chat, a["chunk_refs"] if key == "b" else [], a["chunk_docs"] if key == "b" else [],
             a["query_embedding"], result.get("quotes") or {}, sources_by_id, a["can_view_full_text"],
             rv._as_chat_refs(result, offset),
         )
+        if a["log_id"]:  # Idee 01a4f0bd: überschreibt die Quellen aus log() um die Hervorhebungen
+            rv.save_sources(a["log_id"], key, done, text_chat)
+        yield done
         return None
     except Exception:
         logger.exception("Variante %s im Chat fehlgeschlagen", key)
