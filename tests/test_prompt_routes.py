@@ -509,3 +509,13 @@ def test_feintuning_offers_delete_only_on_open_feedback_with_corner_x():
     assert re.search(r"\.vr-fb-item--open:hover \.vr-fb-del", css)
     assert re.search(r"\.vr-fb-item--open:focus-within \.vr-fb-del", css)
     assert re.search(r"@media \(hover: none\)\s*\{[^@]*\.vr-fb-del\s*\{[^}]*opacity:\s*1", css)
+
+
+def test_vorschlag_reports_max_len_per_variant(env):
+    """Idee 9f8e4d27: die UI braucht die Obergrenze für den Zähler beim Bearbeiten."""
+    _fb(env, "a")
+    env.claude.next_stream = FakeStream(_tool_msg({"prompt": OK_VOICE, "umsetzung": []}))
+    assert _vorschlag(env, "a").json()["max_len"] == 6500
+    _fb(env, "b")
+    env.claude.next_stream = FakeStream(_tool_msg({"prompt": B_TEXT, "umsetzung": []}))
+    assert _vorschlag(env, "b").json()["max_len"] == 20000
