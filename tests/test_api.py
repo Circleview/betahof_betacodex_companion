@@ -9049,6 +9049,27 @@ def test_reindex_only_changed_skips_unchanged_and_embeds_zero_chunk_sources(clie
     assert embed_calls == []
 
 
+def test_reindex_only_changed_drops_toc_from_index_keeps_text(client, embed_calls):
+    toc = "\n".join(f"Kapitel {i} über ein Thema {10 + 4 * i}" for i in range(8))
+    body = "\n".join(f"Fließtext Zeile {i} mit etwas Inhalt." for i in range(40))
+    text = f"Titel\n\nInhalt\n{toc}\n\n# Erstes Kapitel\n{body}"
+    sid = client.post("/api/sources", json={"title": "Buch", "text": text}).json()["id"]
+    # Altstand im Index: Verzeichnis steckt noch in den Chunks
+    vectorstore.delete_source_chunks(sid)
+    vectorstore.add_chunks([f"{sid}::0"], [text], [[1.0, 0.0]],
+                           [{"source_id": sid, "position": 0, "title": "Buch", "date": "", "url": "", "listen_url": ""}])
+    embed_calls.clear()
+
+    main_module._reindex_all_sources(only_changed=True)
+
+    assert len(embed_calls) == 1
+    assert "Kapitel 3 über ein Thema" not in "\n".join(vectorstore.get_source_chunk_texts(sid))
+    assert main_module._load_sources()[sid]["text"] == text
+    embed_calls.clear()
+    main_module._reindex_all_sources(only_changed=True)
+    assert embed_calls == []
+
+
 def test_reindex_only_changed_treats_zero_chunks_as_changed(client, embed_calls):
     ids = _seed_sources(client, 1)
     vectorstore.delete_source_chunks(ids[0])
