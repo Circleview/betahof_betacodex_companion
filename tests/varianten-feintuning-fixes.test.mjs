@@ -5,18 +5,17 @@ import { el, proposalState, recheckHintKey } from '../app/varianten/varianten-re
 
 test('Vorschlag: nur umgesetzte Feedbacks werden übernommen, der Rest ist „nicht umgesetzt“', () => {
   const s = proposalState({ implemented_ids: ['a'], missing_ids: ['b', 'c'], rule_errors: [] });
-  assert.deepEqual(s, { adoptable: true, adoptIds: ['a'], missingIds: ['b', 'c'], reasons: [] });
+  assert.deepEqual(s, { adoptIds: ['a'], missingIds: ['b', 'c'], reasons: [] });
 });
 
 test('Vorschlag mit Regelverstoß ist nicht übernehmbar und nennt die Gründe', () => {
   const s = proposalState({ implemented_ids: [], missing_ids: [], rule_errors: ['Text zu lang'] });
-  assert.equal(s.adoptable, false);
   assert.deepEqual(s.reasons, ['Text zu lang']);
 });
 
 test('Vorschlag ohne Felder (Altantwort) bleibt übernehmbar', () => {
   const s = proposalState({ feedback_ids: ['a', 'b'] });
-  assert.equal(s.adoptable, true);
+  assert.deepEqual(s.reasons, []);
   assert.deepEqual(s.adoptIds, ['a', 'b']);
 });
 
@@ -31,12 +30,12 @@ test('el wird aus dem Render-Modul exportiert (eine Quelle)', () => {
 });
 
 // Idee 9f8e4d27: Vorschlag im Variantentest inline bearbeiten (reine Funktionen).
-import { editState, isEdited, isFieldSubmitShortcut, openAdoptIds } from '../app/varianten/varianten-render.js';
+import { editState, isSubmitShortcut, openAdoptIds } from '../app/varianten/varianten-render.js';
 
 test('geändert?: gleicher Text nein, ein Zeichen anders ja', () => {
-  assert.equal(isEdited({ opus: 'Satz eins.', prompt: 'Satz eins.' }), false);
-  assert.equal(isEdited({ opus: 'Satz eins.', prompt: 'Satz eins!' }), true);
-  assert.equal(isEdited({ prompt: 'Satz eins.' }), false); // noch nie bearbeitet
+  assert.equal(editState({ opus: 'Satz eins.', prompt: 'Satz eins.' }, 100).edited, false);
+  assert.equal(editState({ opus: 'Satz eins.', prompt: 'Satz eins!' }, 100).edited, true);
+  assert.equal(editState({ prompt: 'Satz eins.' }, 100).edited, false); // noch nie bearbeitet
 });
 
 test('übernehmbar: unverändert mit Regelfehlern gesperrt, mit Gründen', () => {
@@ -70,11 +69,19 @@ test('IDs-Filter: erledigte und gelöschte fallen heraus, Reihenfolge bleibt', (
 
 test('Shortcut im Feld: Cmd/Ctrl+Enter ja; Shift+Enter, Enter, Wiederholung, IME nein', () => {
   const key = (o) => ({ key: 'Enter', ...o });
-  assert.equal(isFieldSubmitShortcut(key({ metaKey: true })), true);
-  assert.equal(isFieldSubmitShortcut(key({ ctrlKey: true })), true);
-  assert.equal(isFieldSubmitShortcut(key({ shiftKey: true })), false);
-  assert.equal(isFieldSubmitShortcut(key({})), false);
-  assert.equal(isFieldSubmitShortcut(key({ metaKey: true, repeat: true })), false);
-  assert.equal(isFieldSubmitShortcut(key({ metaKey: true, isComposing: true })), false);
-  assert.equal(isFieldSubmitShortcut({ key: 'a', metaKey: true }), false);
+  assert.equal(isSubmitShortcut(key({ metaKey: true }), true), true);
+  assert.equal(isSubmitShortcut(key({ ctrlKey: true }), true), true);
+  assert.equal(isSubmitShortcut(key({ shiftKey: true }), true), false);
+  assert.equal(isSubmitShortcut(key({}), true), false);
+  assert.equal(isSubmitShortcut(key({ metaKey: true, repeat: true }), true), false);
+  assert.equal(isSubmitShortcut(key({ metaKey: true, isComposing: true }), true), false);
+  assert.equal(isSubmitShortcut({ key: 'a', metaKey: true }, true), false);
+});
+
+test('Länge zählt Codepunkte wie Python: Emoji = 1 Zeichen', () => {
+  const hundred = '😀'.repeat(100); // 200 UTF-16-Einheiten
+  const s = editState({ opus: 'x', prompt: hundred }, 100);
+  assert.equal(s.length, 100);
+  assert.equal(s.adoptable, true);
+  assert.equal(editState({ opus: 'x', prompt: hundred + '😀' }, 100).adoptable, false);
 });
