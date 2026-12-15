@@ -1,3 +1,4 @@
+import logging
 import re
 
 import tiktoken
@@ -105,11 +106,151 @@ def _split_long_section(section: str, chunk_size: int, overlap: int) -> list[str
     return chunks[:1] + [prefix + c for c in chunks[1:]]
 
 
+_TOC_HEADERS = {"inhalt", "inhaltsverzeichnis", "inhaltsübersicht", "contents", "table of contents"}
+_ROMAN_RE = re.compile(r"^m{0,3}(cm|cd|d?c{0,3})(xc|xl|l?x{0,3})(ix|iv|v?i{0,3})$")
+_ROMAN_NOT_PAGES = {"mm", "cd", "cm", "mix", "mi", "di", "li", "mc", "md", "cc", "dc", "lc", "dl", "ml"}
+_ARABIC_END_RE = re.compile(r"[^0-9]*?([0-9]{1,4})(?:[-\u2013][0-9]{1,4})?")  # nur auf dem letzten Wort
+_TOC_GAP = 3  # Zeilen ohne Seitenzahl, nach denen das Verzeichnis als zu Ende gilt
+_TOC_GAP_LINE_MAX = 60  # längere Zeilen im Nachlauf sind Fließtext
+_TOC_MIN_LINES = 5
+_TOC_MAX_CHARS = 12000
+_TOC_MAX_SHARE = 0.15
+_TOC_HEAD_SHARE = 0.2
+_TOC_LINE_MAX = 200
+_log = logging.getLogger(__name__)
+
+
+def is_toc_header(line: str) -> bool:
+    return line.strip().lstrip("#|").strip().rstrip(":").strip().lower() in _TOC_HEADERS
+
+
+def _page_number(line: str) -> str | None:
+    """Letztes Wort der Zeile, wenn es eine Seitenzahl ist (1-4 Ziffern, auch
+    angeklebt oder als Bereich 4-5; römisch klein oder ab 2 Zeichen), sonst
+    None. Liefert bei Bereichen die erste Zahl. Nur auf kurzen Zeilen."""
+    if len(line) > _TOC_LINE_MAX:
+        return None
+    words = line.split()
+    if not words:
+        return None
+    w = words[-1]
+    m = _ARABIC_END_RE.fullmatch(w)
+    if m:
+        return m.group(1)
+    if (len(w) >= 2 or w.islower()) and len(w) <= 8 and (w.islower() or w.isupper()) and w.isalpha() \
+            and w.lower() not in _ROMAN_NOT_PAGES and _ROMAN_RE.match(w.lower()):
+        return w
+    return None
+
+
+def _toc_block_end(lines: list[str], start: int, limit_chars: int) -> tuple[int | None, int]:
+    """(Index der letzten Seitenzahl-Zeile ab Kopfzeile `start` oder None,
+    Index, wo der Lauf endete). Block endet vor einer #-Überschrift; bricht
+    `limit_chars` den Lauf ab, gibt es kein Ende (Block ungültig)."""
+    last = None
+    last_arabic = 0
+    gap = 0
+    chars = 0
+    for i in range(start + 1, len(lines)):
+        line = lines[i].strip()
+        chars += len(lines[i])
+        if chars > limit_chars:
+            return None, i
+        if not line:
+            continue
+        if line.startswith("#"):
+            return last, i
+        n = _page_number(line)
+        if n and gap >= 2 and (len(line) > _TOC_GAP_LINE_MAX or (n.isdigit() and int(n) < last_arabic)):
+            n = None  # im Nachlauf: Fließtext mit Zahl am Ende zählt nicht
+        if n:
+            last, gap = i, 0
+            if n.isdigit():
+                last_arabic = int(n)
+        else:
+            if gap and len(line) > _TOC_GAP_LINE_MAX:
+                return last, i
+            gap += 1
+            if gap > _TOC_GAP:
+                return last, i
+    return last, len(lines)
+
+
+def _toc_reject(block: list[str]) -> str:
+    """Grund, warum die Schutzregeln den Block ablehnen; leer = gültig."""
+    filled = [ln.strip() for ln in block if ln.strip()]
+    if len(filled) < _TOC_MIN_LINES:
+        return "weniger als 5 Zeilen"
+    numbers = [_page_number(ln) for ln in filled]
+    if sum(n is not None for n in numbers) * 2 < len(filled):
+        return "weniger als 50 % Zeilen mit Seitenzahl"
+    arabic = [int(n) for n in numbers if n and n.isdigit()]
+    pairs = list(zip(arabic, arabic[1:]))
+    if pairs and sum(b >= a for a, b in pairs) < 0.7 * len(pairs):
+        return "Seitenzahlen nicht aufsteigend"
+    return ""
+
+
+def _strip_toc_once(text: str, reasons: list[str] | None = None) -> str:
+    lines = text.splitlines(keepends=True)
+    head_limit = len(text) * _TOC_HEAD_SHARE
+    max_chars = min(_TOC_MAX_CHARS, len(text) * _TOC_MAX_SHARE)
+    out: list[str] = []
+    pos = i = 0
+
+    def note(why: str) -> None:
+        if reasons is not None:
+            reasons.append(why)
+
+    while i < len(lines):
+        ln = lines[i]
+        if pos < head_limit and is_toc_header(ln):
+            end, stop = _toc_block_end(lines, i, max_chars)
+            if end is None:
+                note("kein Ende mit Seitenzahl oder Block zu groß")
+            else:
+                block = lines[i:end + 1]
+                why = _toc_reject(block)
+                if not why:
+                    out.append("\n\n")
+                    pos += sum(len(b) for b in block)
+                    i = end + 1
+                    continue
+                note(why)
+            # Fehlschlag: bis zum Ende des Laufs weiterspringen (linear, nie Teilentfernung)
+            out.extend(lines[i:max(stop, i + 1)])
+            pos += sum(len(b) for b in lines[i:max(stop, i + 1)])
+            i = max(stop, i + 1)
+            continue
+        out.append(ln)
+        pos += len(ln)
+        i += 1
+    return "".join(out)
+
+
+def strip_toc(text: str, reasons: list[str] | None = None) -> str:
+    """Entfernt Inhaltsverzeichnisse (Kopfzeile + Zeilen mit Seitenzahl am Ende)
+    vor dem Zerlegen; der gespeicherte Volltext bleibt unberührt. Im Zweifel
+    unverändert. Deterministisch. `reasons` sammelt Ablehnungsgründe (Bericht).
+    # ponytail: feste Grenzwerte; Verzeichnisse ohne Seitenzahlen (EPUB/Web) und
+    # Punktreihen bleiben; anpassen erst bei Fällen aus scripts/toc_report.py."""
+    result = text
+    for n in range(3):
+        nxt = _strip_toc_once(result, reasons if n == 0 else None)
+        if nxt == result or not nxt.strip():
+            break
+        result = nxt
+    if result != text:
+        _log.info("Inhaltsverzeichnis entfernt: %d Zeichen", len(text) - len(result))
+    return result
+
+
 def chunk_text(text: str, chunk_size: int = CHUNK_SIZE, overlap: int = CHUNK_OVERLAP) -> list[str]:
     """Zerlegt Text kapitelweise (Markdown-Überschriften # bis ###); ohne
     Überschriften exakt das Token-Fenster-Verfahren."""
     if chunk_size <= overlap:
         raise ValueError("chunk_size muss größer als overlap sein")
+    text = strip_toc(text)
     starts = _section_starts(text)
     if not starts:
         return _chunk_plain(text, chunk_size, overlap)

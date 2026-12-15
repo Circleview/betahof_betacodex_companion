@@ -1,4 +1,4 @@
-from app.chunking import _encoding, chunk_text, split_sentences
+from app.chunking import _encoding, chunk_text, split_sentences, strip_toc
 
 
 def test_empty_text_returns_no_chunks():
@@ -280,3 +280,177 @@ def test_assign_images_skips_irrelevant_and_keeps_descriptions():
     result = assign_images(["Es geht um Teams."], images)
     assert [i["url"] for i in result[0]] == ["https://x/modell.jpg"]
     assert result[0][0]["alt_en"] == "Model"
+
+
+# --- Inhaltsverzeichnis (Idee 6f76d649) ---------------------------------------
+import time
+
+_BODY = "\n".join(f"Dieser Satz im Fließtext Nummer {i} erzählt etwas über Zellstruktur und Führung." for i in range(60))
+
+
+def _toc_lines(n=12, start=10):
+    return [f"Kapitel {i} über ein Thema {start + 4 * i}" for i in range(n)]
+
+
+def _book(header, toc_lines, first_heading="# Erstes Kapitel Anfang", body=_BODY):
+    return "Titelseite\nVorwort kurz\n\n" + header + "\n" + "\n".join(toc_lines) + "\n\n" + first_heading + "\n" + body
+
+
+def _joined(chunks):
+    return "\n".join(chunks)
+
+
+def test_toc_german_inhalt_removed_chapter_kept():
+    lines = _toc_lines()
+    lines.insert(3, "10")  # Zahl auf eigener Zeile (Seitenumbruch)
+    lines[8] = "Titel ohne Zahl in der Zeile"
+    chunks = chunk_text(_book("Inhalt", lines))
+    text = _joined(chunks)
+    assert "Kapitel 4 über ein Thema" not in text
+    assert "# Erstes Kapitel Anfang" in text
+
+
+def test_toc_inhaltsverzeichnis_uppercase_narrow_lines_removed():
+    lines = ["1 SUBSIDIARITÄT IN DER ZUSAMMENARBEIT –", "HERAUSFORDERUNG FÜR DIE FÜHRUNG 9 ",
+             "1.1 UNTERNEHMENSGESTALTUNG: INITIATIVE ZUSAMMEN-", "ARBEIT DER EINZELNEN 9", "1.2 FÜHREN UND GEFÜHRT 14",
+             "1.3 SUBSIDIARITÄT UND FÜHRUNG 22", "2 DURCH FÜHRUNG ZUM", "MARKENWERT 25", "2.1 BEGEGNUNG MIT DER MARKE 26"]
+    text = _joined(chunk_text(_book("Inhaltsverzeichnis ", lines)))
+    assert "2.1 BEGEGNUNG MIT DER MARKE" not in text
+    assert "# Erstes Kapitel Anfang" in text
+
+
+def test_toc_table_of_contents_columns_removed():
+    lines = ["Introduction       3", "Myths About Motivation     5", "Hygiene vs. Motivators    8",
+             "Steps for Job Enrichment     17", "Exhibit 1 Factors affecting job attitudes   7", "reported in 12 investigation",
+             "Exhibit 2 Principles of vertical job loading   13"]
+    text = _joined(chunk_text(_book("Table of Contents ", lines)))
+    assert "Hygiene vs. Motivators" not in text
+    assert "# Erstes Kapitel Anfang" in text
+
+
+def test_toc_with_page_header_is_all_or_nothing():
+    first = ["Contributors ix Acknowledgments xi", "1 Lean Production 2", "Unions and Management 20", "Workers Roles 41"]
+    second = ["6 Transformation of Relations 108", "7 Beyond Management 131", "8 Are Transplants Restoring 156", "9 Assembly Plant Study 181"]
+    raw = _book("Contents ", first + ["| CONTENTS"] + second)
+    text = _joined(chunk_text(raw))
+    removed = "Unions and Management 20" not in text
+    also = "Assembly Plant Study 181" not in text
+    assert removed == also
+
+
+def test_toc_duplicate_block_both_removed():
+    toc = _toc_lines(8)
+    raw = "Titel\n\nInhalt\n" + "\n".join(toc) + "\n\nFußzeile Verlag und Adresse\nZweite Zeile Impressum\nDritte Zeile Impressum\nVierte Zeile Impressum\nFünfte Zeile Impressum\n\nInhalt\n" + "\n".join(toc) + "\n\n# Erstes Kapitel Anfang\n" + _BODY
+    text = _joined(chunk_text(raw))
+    assert "Kapitel 3 über ein Thema" not in text
+    assert "# Erstes Kapitel Anfang" in text
+
+
+def test_toc_with_three_entries_unchanged():
+    raw = _book("Inhalt", _toc_lines(3))
+    assert "Kapitel 1 über ein Thema" in _joined(chunk_text(raw))
+
+
+def test_toc_header_after_20_percent_unchanged():
+    raw = _BODY + "\n\nInhalt\n" + "\n".join(_toc_lines()) + "\n\n" + _BODY + "\n" + _BODY
+    assert "Kapitel 4 über ein Thema" in _joined(chunk_text(raw))
+
+
+def test_toc_block_over_15_percent_unchanged():
+    raw = "Inhalt\n" + "\n".join(_toc_lines(12)) + "\n\nEin kurzer Rest."
+    assert "Kapitel 4 über ein Thema" in _joined(chunk_text(raw))
+
+
+def test_list_with_years_and_words_unchanged():
+    lines = ["Gegründet im Jahr 1998.", "Das Wetter war mild", "Er kam im", "Es war ein Zeitraum von 2001 bis 2005.",
+             "Ein ruhiger Tag war es im", "Wir treffen uns im Mai 2020"]
+    raw = _book("Inhalt", lines)
+    assert "Das Wetter war mild" in _joined(chunk_text(raw))
+
+
+def test_toc_descending_numbers_unchanged():
+    lines = [f"Eintrag {i} Zahl {90 - 7 * i}" for i in range(10)]
+    assert "Eintrag 3 Zahl" in _joined(chunk_text(_book("Inhalt", lines)))
+
+
+def test_text_only_toc_unchanged_and_not_empty():
+    raw = "Inhalt\n" + "\n".join(_toc_lines(10))
+    chunks = chunk_text(raw)
+    assert chunks and "Kapitel 4 über ein Thema" in _joined(chunks)
+
+
+def test_toc_removal_deterministic():
+    raw = _book("Inhalt", _toc_lines())
+    assert chunk_text(raw) == chunk_text(raw)
+
+
+def test_toc_pathological_input_is_fast():
+    for raw in ("Inhalt\n" + "." * 200_000 + "\n" + _BODY, "\n" * 40_000 + _BODY, "Inhalt" + "\n" * 40_000 + _BODY):
+        start = time.perf_counter()
+        strip_toc(raw)
+        assert time.perf_counter() - start < 1
+
+
+def test_toc_anchor_image_lands_in_chapter_chunk():
+    from app.chunking import assign_images
+    anchor_line = "Zellstruktur Anker Zeile Besonders"
+    toc = _toc_lines(8)
+    toc.append(anchor_line + " 99")
+    raw = _book("Inhalt", toc, body=anchor_line + " im Kapitel steht.\n" + _BODY)
+    chunks = chunk_text(raw)
+    refs = assign_images(chunks, [{"kind": "url", "url": "https://x/y.png", "anchor": anchor_line}])
+    idx = next(i for i, r in enumerate(refs) if r)
+    assert "im Kapitel steht" in chunks[idx]
+
+
+def _gone(raw, needle):
+    return needle not in _joined(chunk_text(raw))
+
+
+def test_toc_stops_before_chapter_heading():
+    raw = "Titel\n\nInhalt\n" + "\n".join(_toc_lines(8)) + "\n# Teil 1 Grundlagen\nEin Zitat aus dem Jahr\nvon Meyer, 1960\n" + _BODY
+    text = _joined(chunk_text(raw))
+    assert "Kapitel 3 über ein Thema" not in text and "# Teil 1 Grundlagen" in text
+
+
+def test_toc_prose_with_trailing_years_is_kept():
+    prose = [f"Dies ist eine lange Prosazeile Nummer {i} mit genug Text um sicher über sechzig Zeichen zu liegen" + (" 1997" if i % 3 == 2 else "") for i in range(60)]
+    raw = "Titel\n\nInhalt\n" + "\n".join(_toc_lines(45)) + "\n" + "\n".join(prose) + "\n\n" + _BODY * 4
+    text = _joined(chunk_text(raw))
+    assert "Kapitel 3 über ein Thema" not in text
+    assert all(p in text for p in prose)
+
+
+def test_toc_over_12000_chars_is_unchanged():
+    lines = [f"Kapitel {i} " + "x" * 100 + f" {i + 1}" for i in range(150)]
+    raw = "Titel\n\nInhalt\n" + "\n".join(lines) + "\n\n" + "Fließtext Satz. " * 3000
+    assert "Kapitel 3 " in _joined(chunk_text(raw)) and "Kapitel 140 " in _joined(chunk_text(raw))
+
+
+def test_toc_overview_header_glued_and_range_page_numbers():
+    lines = ["Seite", "Die Erfindung zweier Managements: Geschichte paralleler Einsichten3",
+             "Follett und Taylor: Die Gründerin und der Gründer im Vergleich 4-5",
+             "Von der Schwierigkeit, Mary P. Follett zu verorten6", "Die langlebigen Fehlinterpretationen 7",
+             "Wie Forscher unser Bild der Geschichte prägten9-10", "Die Taylor-Wanne und die Renaissance 11"]
+    raw = _book("Inhaltsübersicht", lines)
+    assert _gone(raw, "Taylor-Wanne") and "# Erstes Kapitel Anfang" in _joined(chunk_text(raw))
+
+
+def test_toc_header_flood_is_fast():
+    raw = "Inhalt\n9\n8\n7\n6\n5\n" * 170_000
+    # Nur strip_toc messen: chunk_text selbst braucht für 1 Mio. Zeichen ~0,5 s
+    # (Tokenizer) und reißt unter pytest -n auto die Grenze ohne TOC-Bezug.
+    start = time.perf_counter()
+    strip_toc(raw[:1_000_000])
+    assert time.perf_counter() - start < 1
+
+
+def test_single_uppercase_roman_is_no_page_number():
+    from app.chunking import _page_number
+    assert _page_number("Das Kapitel X") is None and _page_number("Teil I") is None
+    assert _page_number("Vorwort xi") == "xi" and _page_number("Vorwort XI") == "XI"
+
+
+def test_toc_header_detection_function_is_shared():
+    from app.chunking import is_toc_header
+    assert is_toc_header("## Inhaltsübersicht:") and not is_toc_header("Inhalt der Tasche")

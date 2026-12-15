@@ -33,7 +33,11 @@ Details, die in der Praxis den Unterschied gemacht haben.
   (`app/extraction.py`). Der Text wird kapitelweise zerlegt
   (`app/chunking.py`): Überschriften (`#` bis `###`) begrenzen Abschnitte,
   kleine Kapitel werden zusammengefasst, lange in überlappende Stücke geteilt,
-  die an Satzgrenzen enden. Jeder Abschnitt trägt Titel,
+  die an Satzgrenzen enden. Ein Inhaltsverzeichnis (Kopfzeile „Inhalt“ o. ä., Zeilen
+  mit Seitenzahl am Ende) wird beim Zerlegen weggelassen; der gespeicherte Volltext
+  bleibt unverändert. Grenzen: Verzeichnisse ohne Seitenzahlen (EPUB, Web) bleiben,
+  schon gespeicherte EPUB-Texte behalten es. Der Start-Reindex bettet geänderte
+  Quellen lokal neu ein. Jeder Abschnitt trägt Titel,
   Autor:innen, Datum und URL mit. Nur deshalb kann jede Antwort ihre Quelle nennen.
 - **Embeddings lokal:** Ein mehrsprachiges Modell (`app/embeddings.py`) läuft auf
   dem eigenen Server. Die Suche kostet dadurch nichts pro Anfrage und funktioniert
