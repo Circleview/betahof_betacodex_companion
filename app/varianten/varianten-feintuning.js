@@ -292,7 +292,7 @@ function createPanel(k) {
     count.setAttribute('aria-live', 'polite');
     editTa.setAttribute('aria-describedby', 'vr-fb-count-' + k);
     count.id = `vr-fb-count-${k}`;
-    bar.append(editBtn, resetBtn, count);
+    bar.append(count, editBtn, resetBtn);
     box.append(bar);
 
     const rules = el('div', 'vr-fb-rules');
