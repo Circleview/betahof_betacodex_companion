@@ -97,3 +97,10 @@ test('Gesamtsumme: unbekannte Kosten zählen nie als 0', () => {
   assert.equal(formatTotalCost([0.1, 0.2], true, 'en'), '≥ 0.3000 €');
   assert.equal(formatTotalCost([], false, 'de'), '0,0000 €');
 });
+
+test('needsTitle: nur Fragen über 140 Zeichen bekommen Kurztitel (wie die Antwortbewertung)', async () => {
+  const { needsTitle } = await import('../app/varianten/varianten-render.js');
+  assert.equal(needsTitle('x'.repeat(140)), false);
+  assert.equal(needsTitle('x'.repeat(141)), true);
+  assert.equal(needsTitle('Was ist Beta?'), false);
+});
