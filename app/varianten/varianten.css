@@ -13,8 +13,8 @@
 .vr-ask-row--expanded { justify-content: flex-end; }
 .vr-ask-row--expanded textarea { flex-basis: 100%; }
 .vr-ask-meta { margin: 0 0 1rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; font-size: 0.85rem; color: var(--color-text-muted); }
-/* Pille wie .question-log-filter-btn */
-.vr-props-toggle, .vr-force { min-height: 44px; border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-bg); color: var(--color-text-muted); padding: 0.3rem 0.85rem; font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+/* Nebenknopf wie im Chat: eckig (--radius), 1px Rahmen wie .answer-rating-btn */
+.vr-props-toggle, .vr-force { min-height: 44px; border: 1px solid var(--color-border); border-radius: var(--radius); background: var(--color-bg); color: var(--color-text-muted); padding: 0.3rem 0.85rem; font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
 .vr-props-toggle[aria-pressed="true"] { background: var(--color-surface); border-color: var(--color-text); color: var(--color-text); }
 .vr-status { min-height: 1.4em; color: var(--color-text-muted); font-size: 0.85rem; }
 
@@ -60,12 +60,13 @@
 .vr-fb-label { margin: 0; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--color-text-muted); }
 .vr-fb-text { margin: 0; box-sizing: border-box; width: 100%; min-height: 4.5rem; padding: 0.5rem 0.6rem; border: 1px solid var(--color-border); background: var(--color-bg); color: var(--color-text); font: inherit; font-size: 1rem; line-height: 1.4; resize: vertical; }
 .vr-fb-text:focus-visible, .vr-fb button:focus-visible, .vr-fb summary:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.vr-fb button { min-height: 44px; border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-bg); color: var(--color-text); padding: 0.3rem 0.95rem; font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; align-self: flex-start; }
+.vr-fb button { min-height: 44px; border: 1px solid var(--color-border); border-radius: var(--radius); background: var(--color-bg); color: var(--color-text); padding: 0.3rem 0.95rem; font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; align-self: flex-start; }
 .vr-fb button:hover:not(:disabled) { border-color: var(--color-text); background: var(--color-surface); }
 .vr-fb button:disabled { color: var(--color-text-muted); cursor: not-allowed; opacity: 0.7; }
 .vr-fb .vr-fb-adopt:disabled { background: var(--color-surface); color: var(--color-text-muted); border-color: var(--color-border); }
-.vr-fb .vr-fb-adopt, .vr-fb .vr-ver-confirm { background: var(--color-text); color: var(--color-bg); border-color: var(--color-text); }
-.vr-fb .vr-fb-adopt:hover:not(:disabled), .vr-fb .vr-ver-confirm:hover:not(:disabled) { background: var(--color-text); opacity: 0.88; }
+/* Hauptaktion wie .send-button im Chat */
+.vr-fb .vr-fb-adopt, .vr-fb .vr-ver-confirm { background: var(--color-accent); color: var(--color-on-accent); border-color: var(--color-accent); }
+.vr-fb .vr-fb-adopt:hover:not(:disabled), .vr-fb .vr-ver-confirm:hover:not(:disabled) { background: var(--color-accent-hover); border-color: var(--color-accent-hover); }
 .vr-fb-status, .vr-fb-error, .vr-fb-hint, .vr-fb-loading { margin: 0; color: var(--color-text-muted); }
 .vr-fb-status:empty, .vr-fb-error:empty { display: none; }
 .vr-fb-error { color: var(--color-danger); font-weight: 600; }
@@ -127,8 +128,9 @@
 /* Bearbeiten (Idee 9f8e4d27): das Feld ersetzt die rechte Zeilenliste und erbt Schrift, Zeilenhöhe, Abstände und Umbruch von .vr-diff-lines */
 .vr-diff-edit { display: block; box-sizing: border-box; width: 100%; margin: 0; border: 0; border-radius: 0; background: transparent; color: var(--color-text); padding: 0.4rem 0.5rem 0.4rem 1.4rem; white-space: pre-wrap; overflow-wrap: anywhere; resize: none; }
 .vr-diff-edit:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
-.vr-fb-editbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
-.vr-fb-count { margin-left: auto; text-align: right; font-size: 0.75rem; color: var(--color-text-muted); }
+/* Knöpfe rechtsbündig mit der Vorschlag-Box, Zähler links davor */
+.vr-fb-editbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.5rem; }
+.vr-fb-count { margin-right: auto; font-size: 0.75rem; color: var(--color-text-muted); }
 .vr-fb-count--over { color: var(--color-danger); font-weight: 600; }
 .vr-fb-editbar [hidden], .vr-fb-rules[hidden], .vr-fb-hint[hidden] { display: none; }
 

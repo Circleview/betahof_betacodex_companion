@@ -3,7 +3,7 @@
 // (Feedback, Fragen, Antworten, Prompts) kommt ausschließlich über textContent in die Seite.
 import { t, getLang } from '/i18n.js';
 import { renderMarkdown } from '/markdown.js';
-import { editState, el, formatCost, isSubmitShortcut, lineDiff, markdownEl, openAdoptIds, proposalState, recheckHintKey } from '/varianten/varianten-render.js?v=643cc250';
+import { editState, el, formatCost, isSubmitShortcut, lineDiff, markdownEl, openAdoptIds, proposalState, recheckHintKey } from '/varianten/varianten-render.js?v=knoepfe1';
 
 const MAX_RECHECK = 5;
 const panels = {};
@@ -292,7 +292,7 @@ function createPanel(k) {
     count.setAttribute('aria-live', 'polite');
     editTa.setAttribute('aria-describedby', 'vr-fb-count-' + k);
     count.id = `vr-fb-count-${k}`;
-    bar.append(editBtn, resetBtn, count);
+    bar.append(count, editBtn, resetBtn);
     box.append(bar);
 
     const rules = el('div', 'vr-fb-rules');
