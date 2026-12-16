@@ -5,8 +5,8 @@ import { initAuth } from '/auth.js';
 import { renderMarkdown } from '/markdown.js';
 import { createAutosize } from '/autosize-input.js';
 import { makeCitationsClickable } from '/question-sources.js';
-import { keepEditField, panelFor } from '/varianten/varianten-feintuning.js?v=9f8e4d27';
-import { answerHtml, createRunGuard, el, formatCost, formatTotalCost, isSubmitShortcut, safeHref, safeImageSrc, splitAtImageMarker } from '/varianten/varianten-render.js?v=9f8e4d27';
+import { keepEditField, panelFor } from '/varianten/varianten-feintuning.js?v=643cc250';
+import { answerHtml, createRunGuard, el, formatCost, formatTotalCost, isSubmitShortcut, needsTitle, safeHref, safeImageSrc, splitAtImageMarker } from '/varianten/varianten-render.js?v=643cc250';
 
 await initI18n();
 await initAuth();
@@ -221,8 +221,11 @@ function render() {
   // Das Neu-Einhängen der Spalten nimmt dem Bearbeiten-Feld Fokus, Auswahl und Scrollstand: vorher sichern, nachher zurück.
   const restoreEdit = keepEditField(columnsEl);
   resultEl.hidden = false;
-  titleEl.textContent = state.title || state.question.slice(0, 60);
-  questionTextEl.textContent = `${t('varianten.questionPrefix')} ${state.question}`;
+  // Kurze Frage: nur als Überschrift, keine zweite Zeile (Idee 643cc250).
+  const long = needsTitle(state.question);
+  titleEl.textContent = long ? (state.title || state.question.slice(0, 60)) : state.question;
+  questionTextEl.hidden = !long;
+  questionTextEl.textContent = long ? `${t('varianten.questionPrefix')} ${state.question}` : '';
   const costs = VARIANTS.map((v) => state.cols[v].data).filter(Boolean).map((d) => d.cost_eur ?? null);
   const anyIncomplete = VARIANTS.some((v) => state.cols[v].data?.incomplete);
   totalEl.textContent = t('varianten.total', { cost: formatTotalCost(costs, anyIncomplete, getLang()) });
@@ -279,7 +282,7 @@ form.addEventListener('submit', async (event) => {
   statusEl.textContent = t('varianten.sending');
   render();
   const runId = state.runId;
-  const title = call('titel', { question }).then((d) => { if (runs.isCurrent(runId)) { state.title = d.title; render(); } }).catch(() => {});
+  const title = !needsTitle(question) ? Promise.resolve() : call('titel', { question }).then((d) => { if (runs.isCurrent(runId)) { state.title = d.title; render(); } }).catch(() => {});
   await Promise.all([title, ...VARIANTS.map((v) => run(v))]);
   statusEl.textContent = '';
   sendEl.disabled = false;

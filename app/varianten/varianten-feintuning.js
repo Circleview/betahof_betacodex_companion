@@ -3,7 +3,7 @@
 // (Feedback, Fragen, Antworten, Prompts) kommt ausschließlich über textContent in die Seite.
 import { t, getLang } from '/i18n.js';
 import { renderMarkdown } from '/markdown.js';
-import { editState, el, formatCost, isSubmitShortcut, lineDiff, markdownEl, openAdoptIds, proposalState, recheckHintKey } from '/varianten/varianten-render.js?v=9f8e4d27';
+import { editState, el, formatCost, isSubmitShortcut, lineDiff, markdownEl, openAdoptIds, proposalState, recheckHintKey } from '/varianten/varianten-render.js?v=643cc250';
 
 const MAX_RECHECK = 5;
 const panels = {};
