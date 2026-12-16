@@ -339,7 +339,7 @@ _VR = routes_varianten.VARIANTEN_DIR
 def test_feintuning_script_is_served_and_page_busts_cache(env):
     res = env.client.get("/varianten/varianten-feintuning.js")
     assert res.status_code == 200 and "javascript" in res.headers["content-type"]
-    assert "?v=9f8e4d27" in (_VR / "varianten.html").read_text(encoding="utf-8")
+    assert "?v=643cc250" in (_VR / "varianten.html").read_text(encoding="utf-8")
 
 
 def test_all_i18n_keys_of_feintuning_exist_in_both_languages_and_names_are_set():

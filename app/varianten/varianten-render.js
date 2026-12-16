@@ -160,3 +160,7 @@ export function editState(pr, maxLen) {
 
 // Nur noch offene Feedbacks senden (zwischen Vorschlag und Übernehmen können welche gelöscht/erledigt werden).
 export const openAdoptIds = (ids, openIds) => ids.filter((id) => openIds.includes(id));
+
+// Idee 643cc250: nur lange Fragen bekommen einen Kurztitel; Grenze wie REVIEW_TITLE_MIN_CHARS (app/routes_pflege.py, andere Prozessseite).
+export const TITLE_MIN_CHARS = 140;
+export const needsTitle = (question) => question.length > TITLE_MIN_CHARS;
