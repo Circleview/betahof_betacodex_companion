@@ -5,8 +5,8 @@ import { initAuth } from '/auth.js';
 import { renderMarkdown } from '/markdown.js';
 import { createAutosize } from '/autosize-input.js';
 import { makeCitationsClickable } from '/question-sources.js';
-import { keepEditField, panelFor } from '/varianten/varianten-feintuning.js?v=643cc250';
-import { answerHtml, createRunGuard, el, formatCost, formatTotalCost, isSubmitShortcut, needsTitle, safeHref, safeImageSrc, splitAtImageMarker } from '/varianten/varianten-render.js?v=643cc250';
+import { keepEditField, panelFor } from '/varianten/varianten-feintuning.js?v=knoepfe1';
+import { answerHtml, createRunGuard, el, formatCost, formatTotalCost, isSubmitShortcut, needsTitle, safeHref, safeImageSrc, splitAtImageMarker } from '/varianten/varianten-render.js?v=knoepfe1';
 
 await initI18n();
 await initAuth();
