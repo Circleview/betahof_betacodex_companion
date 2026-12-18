@@ -51,13 +51,17 @@ Assistent das offen, statt zu spekulieren.
   nach langem Warten auf einmal.
 - Englische Oberfläche: Fremdsprachige Quellen zeigen den englischen Titel,
   das Label „translated“ und zwei Links: „Original source (German)“ und
-  „Translate source with Google“. Quellen, die sich so nicht übersetzen lassen (PDF, Audio, Video, YouTube, LinkedIn,
-  defekter Link), bleiben sichtbar (Link zum Original); nur geschützte
-  (eingeschränkte) Quellen blendet die englische Oberfläche aus. Der
-  Textausschnitt in der Quellenkarte lässt sich per Klick („Show AI
-  translation“, Idee daea2459) durch eine KI-Übersetzung ersetzen
-  (`POST /api/chunk-translation`, nur `chunk_id`, Zielsprache fest Englisch;
-  Haiku 4.5, Kanal `translate`). Gäste und Embed dürfen. Cache in
+  „Translate source with Google“. Quellen, die Google nicht übersetzen kann
+  (PDF, Audio, Video, YouTube, LinkedIn), bleiben im Chat sichtbar und
+  zeigen nur den Original-Link, ein defekter Link entfällt ganz. Geschützte
+  (eingeschränkte) Quellen blendet die englische Oberfläche aus, der
+  Kreativmodus zusätzlich alle nicht per Google übersetzbaren.
+- KI-Übersetzung des Textausschnitts in der Quellenkarte per Klick („Show AI
+  translation“, Idee daea2459): `POST /api/chunk-translation`, Zielsprache
+  fest Englisch, Haiku 4.5, Kanal `translate`. Gäste und Embed dürfen. Der
+  Body trägt `chunk_id` und den gezeigten Text; der Server übersetzt nur,
+  wenn der Text genau dem gespeicherten Ausschnitt entspricht (sonst 409).
+  So lassen sich Volltexte nicht über geratene Kennungen auslesen. Cache in
   `data/chunk_translations.json` (je Chunk-Hash und Prompt-Version; Löschen
   einer Quelle entfernt ihre Einträge). Grenzen: 60/Min je IP, bei neuer
   Übersetzung 30/Std je IP und 300/Tag gesamt (aus dem Verbrauchsprotokoll).
