@@ -65,7 +65,7 @@ def test_sources_per_round_like_chat():
     assert "bindChatState" not in js
     assert "addEventListener('i18n:changed', onLangChange)" in js
     css = (STATIC / "style.css").read_text(encoding="utf-8")
-    assert ".review-card-body .citation-card .citation-title-link" in css
+    assert ".review-card-body .citation-card .citation-author-link" in css
 
 
 # --- Idee f92ffd8c: Feedback je Variante ---

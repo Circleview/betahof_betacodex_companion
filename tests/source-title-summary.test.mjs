@@ -115,3 +115,26 @@ test('Quellenliste: Titel im <summary> ist einfacher Text ohne Link', () => {
     assert.ok(texts(s).includes('Titel'));
   }
 });
+
+test('nach Bearbeiten (refreshHeading): aria-expanded passt zum offenen Bereich, neue Zusammenfassung', async () => {
+  const card = buildSourceInfo(SRC(), null);
+  await toggle(card).dispatch('click');
+  card.refreshHeading({ ...SRC(), title: 'Neuer Titel', summary: 'Neu gefasst.' });
+  const btn = toggle(card);
+  assert.equal(btn.textContent, 'Neuer Titel');
+  assert.equal(btn.getAttribute('aria-expanded'), 'true');
+  assert.equal(panel(card).hidden, false);
+  assert.ok(texts(panel(card)).includes('Neu gefasst.'));
+  assert.ok(!texts(panel(card)).includes('Die Zusammenfassung.'));
+  await btn.dispatch('click');
+  assert.equal(panel(card).hidden, true);
+  assert.equal(toggle(card).getAttribute('aria-expanded'), 'false');
+});
+
+test('nach Bearbeiten ohne Zusammenfassung: kein Knopf, Bereich zu', async () => {
+  const card = buildSourceInfo(SRC(), null);
+  await toggle(card).dispatch('click');
+  card.refreshHeading({ ...SRC(), summary: null });
+  assert.equal(toggle(card), undefined);
+  assert.equal(panel(card).hidden, true);
+});

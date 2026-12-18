@@ -5596,35 +5596,16 @@ def test_source_lang_translated_badge_only_for_foreign_text_in_en_ui():
     assert shown == {
         "cls": "source-translated-badge",
         "text": "common.translatedBadge",
-        "title": "common.translatedBadgeTooltip",
+        "title": "common.translatedTitleTooltip",
     }
     assert badge("de", _lang_src()) is None
     assert badge("en", _lang_src(text_lang="en")) is None
     assert badge("en", _lang_src(text_lang=None)) is None
 
 
-def test_source_lang_translated_link_has_machine_translation_label():
-    label = lambda s, lang="en": _run_lang(lang, f"citationLinkLabel({json.dumps(s)})")  # noqa: E731
-    assert label(_lang_src()) == "common.machineTranslatedLink"
-    assert label(_lang_src(), "de") == "common.openSource"
-    assert label(_lang_src(url="https://beispiel.org/a.pdf")) == "common.openOriginalLang"  # Idee daea2459
-
-
-def test_source_lang_link_label_names_source_language_when_google_cannot_translate():
-    """Idee daea2459 Nachtrag 6: Label nennt die Sprache aus text_lang, nicht fest "German"."""
-    def label(lang, src):
-        script = (
-            "function t(k, p) { return p ? k + '|' + JSON.stringify(p) : k; }\n" + _source_lang_js()
-            + f"\nglobalThis.__UI_LANG = {json.dumps(lang)};\nconsole.log(JSON.stringify(citationLinkLabel({json.dumps(src)})));"
-        )
-        return _run_node(script)
-
-    pdf = _lang_src(url="https://beispiel.org/a.pdf")
-    assert label("en", pdf) == 'common.openOriginalLang|{"lang":"German"}'
-    assert label("en", {**pdf, "text_lang": "fr"}) == 'common.openOriginalLang|{"lang":"French"}'
-    assert label("en", _lang_src()) == "common.machineTranslatedLink"
-    assert label("de", pdf) == "common.openSource"
-    assert label("en", {**pdf, "text_lang": "en"}) == "common.openSource"
+def _kinds(data):
+    """Das Original steht immer zuerst; Google-Links erkennt man am Ziel."""
+    return ["translate" if d["href"].startswith("https://translate.google.com/") else "original" for d in data]
 
 
 def _run_links(lang, src):
@@ -5651,7 +5632,7 @@ function t(k, p) { return p ? k + '|' + JSON.stringify(p) : k; }
 def test_source_links_two_labeled_links_for_translatable_foreign_source():
     """Nutzerwunsch 2026-12-19: Original (Sprache aus text_lang) und Google Translate als zwei Links."""
     r = _run_links("en", _lang_src())
-    assert [d["kind"] for d in r["data"]] == ["original", "translate"]
+    assert _kinds(r["data"]) == ["original", "translate"]
     assert r["data"][0]["href"] == _DE_URL
     assert r["data"][0]["label"] == 'common.openOriginalLang|{"lang":"German"}'
     assert r["data"][1]["href"] == _TRANSLATE + "https%3A%2F%2Fbeispiel.org%2Fartikel%3Fx%3D1%26y%3D2"
@@ -5683,7 +5664,7 @@ def test_source_links_language_follows_text_lang():
 )
 def test_source_links_single_or_none(lang, src, kinds):
     r = _run_links(lang, src)
-    assert [d["kind"] for d in r["data"]] == kinds
+    assert _kinds(r["data"]) == kinds
     if kinds:  # ein Link: nur Symbol mit Tooltip und aria-label, kein sichtbarer Text
         assert r["els"][0]["text"] == "" and r["els"][0]["aria"] == r["data"][0]["label"]
 
@@ -5793,7 +5774,8 @@ const strip = buildImageStrip(extractCitedSources(container, sources));
 console.log(JSON.stringify(summarize(strip).figures.map((f) => [f.img.src, f.caption, f.links[0].href])));
 """
     result = _run_question_js(script, "makeCitationsClickable", "extractCitedSources", *_STRIP_FUNCS)
-    assert result == [[_src(2), "English title", _TRANSLATE + "https%3A%2F%2Fbeispiel.org%2Fartikel%3Fx%3D1%26y%3D2"]]
+    # Idee daea2459: der Bild-Link führt immer zum Original, nie zu Google Translate
+    assert result == [[_src(2), "English title", _DE_URL]]
 
 
 def test_creative_source_label_uses_english_title_for_foreign_text_in_en_ui():
@@ -5967,11 +5949,11 @@ console.log(JSON.stringify({{ en, de, hit, missDe }}));
     assert _run_node(script) == {"en": ["1", "2"], "de": ["2", "1"], "hit": True, "missDe": False}
 
 
-def test_translated_badge_tooltip_mentions_link_only_with_translate_link():
+def test_translated_badge_tooltip_says_only_the_title_is_translated():
     def tip(src):
         return _run_lang("en", f"translatedBadge({json.dumps(src)}).title")
 
-    assert tip(_lang_src()) == "common.translatedBadgeTooltip"
+    assert tip(_lang_src()) == "common.translatedTitleTooltip"  # Titel ist kein Link mehr
     assert tip(_lang_src(url="https://beispiel.org/a.pdf")) == "common.translatedTitleTooltip"
     assert tip(_lang_src(restricted=True)) == "common.translatedTitleTooltip"
 
