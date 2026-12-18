@@ -307,11 +307,36 @@ def test_conversation_rating_alone_counts():
 
 
 @pytest.mark.parametrize("where", ["first", "later"])
-def test_conversation_rating_counts_despite_fallback(where):
+def test_conversation_rating_counts_despite_fallback_for_the_assigned_variant(where):
+    # Zugeteilt war B; A sprang ein. Note zählt für B, nie für A.
     fb = {"variant_meta": {"b": {"fallback_from": "b"}}}
     entries = _conv(5, [None, None, None], first_extra=fb if where == "first" else None, **(fb if where == "later" else {}))
     out = evaluation.aggregate(entries)
-    assert out["a"]["usefulness"]["n"] == 1 and out["a"]["usefulness"]["mean"] == 5
+    assert out["b"]["usefulness"]["n"] == 1 and out["b"]["usefulness"]["mean"] == 5
+    assert out["a"]["usefulness"]["n"] == 0
+
+
+def _fallback_conversation():
+    """Zugeteilt B: Runde 1 fiel auf A zurück (variant "A", fallback_from "b"), Runden 2-3 liefen als B."""
+    fb = {"variant_meta": {"b": {"fallback_from": "b", "status": "skipped_budget"}}, "prompts": {"a": 1, "b": 1}}
+    entries = _conv(5, [None, None, None], first_extra=fb)
+    for e in entries[1:]:
+        e["variant"] = "B"
+        e["prompts"] = {"a": 1, "b": 2}
+    return entries
+
+
+def test_conversation_rating_after_first_round_fallback_counts_for_assigned_variant():
+    out = evaluation.aggregate(_fallback_conversation())
+    assert out["b"]["usefulness"]["n"] == 1 and out["a"]["usefulness"]["n"] == 0
+
+
+def test_conversation_rating_after_first_round_fallback_does_not_depend_on_filter():
+    all_entries = _fallback_conversation()
+    kept = [e for e in all_entries if e["prompts"]["b"] == 2]  # Runde 1 fällt heraus
+    out = evaluation.aggregate(kept, all_entries)
+    assert out["b"]["usefulness"]["n"] == 1 and out["b"]["usefulness"]["mean"] == 5
+    assert out["a"]["usefulness"]["n"] == 0
 
 
 def test_without_conversation_rating_fallback_rule_still_applies():
