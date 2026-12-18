@@ -52,8 +52,16 @@ Assistent das offen, statt zu spekulieren.
 - Englische Oberfläche: Fremdsprachige Quellen zeigen den englischen Titel,
   das Label „translated“ und einen Link über Google Translate. Quellen, die
   sich so nicht übersetzen lassen (PDF, Audio, Video, YouTube, LinkedIn,
-  eingeschränkt), blendet die englische Oberfläche aus; die Antwort nutzt sie
-  weiter, ihr Marker `[n]` entfällt.
+  defekter Link), bleiben sichtbar (Link zum Original); nur geschützte
+  (eingeschränkte) Quellen blendet die englische Oberfläche aus. Der
+  Textausschnitt in der Quellenkarte lässt sich per Klick („Show AI
+  translation“, Idee daea2459) durch eine KI-Übersetzung ersetzen
+  (`POST /api/chunk-translation`, nur `chunk_id`, Zielsprache fest Englisch;
+  Haiku 4.5, Kanal `translate`). Gäste und Embed dürfen. Cache in
+  `data/chunk_translations.json` (je Chunk-Hash und Prompt-Version; Löschen
+  einer Quelle entfernt ihre Einträge). Grenzen: 60/Min je IP, bei neuer
+  Übersetzung 30/Std je IP und 300/Tag gesamt (aus dem Verbrauchsprotokoll).
+  Code: `app/chunk_translation.py`, `static/source-translation.js`.
 - Jede Aussage trägt einen klickbaren Verweis (`[1]`, `[2]` …) auf die
   tatsächlich verwendete Textstelle – ein Klick springt zur passierten
   Original-Quelle und hebt die exakte Textpassage hervor, bei
@@ -436,7 +444,8 @@ Andere MCP-Clients brauchen die Adresse `https://companion.betahof.com/mcp`
   Das Mehr-Menü der Navigation greift, sobald die Leiste nicht in eine Zeile passt.
 - Quellen-Tracking (Idee ec21da55): zählt anonym, welche Quellen-Aktionen
   Gäste im Chat und Embed nutzen (Quellenangabe, Kurzbeschreibung, Original,
-  Autor:in, je Chat/Verwendete Quellen/Quellenliste) und wie viele neue
+  Autor:in, angeforderte KI-Übersetzung, davon über Google Translate geöffnete
+  Links, je Chat/Verwendete Quellen/Quellenliste) und wie viele neue
   Gast-Konversationen beginnen. Nur Tageszähler je Klickart in
   `data/source_tracking.json` (730 Tage), keine IP, Quelle oder Konto;
   Angemeldete zählen nie; `POST /api/track` (60/Min je IP, nicht im
