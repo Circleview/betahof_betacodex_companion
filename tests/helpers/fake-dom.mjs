@@ -68,6 +68,7 @@ export function installDom({ ids = {}, search = '' } = {}) {
   globalThis.window = win;
   Object.defineProperty(globalThis, 'location', { value: win.location, configurable: true });
   Object.defineProperty(globalThis, 'history', { value: { replaceState() {} }, configurable: true });
+  globalThis.getComputedStyle = () => ({});
   globalThis.SpeechSynthesisUtterance = class {};
   globalThis.Node = { TEXT_NODE: 3 };
   return { byId, doc, win };
@@ -77,8 +78,7 @@ export function installDom({ ids = {}, search = '' } = {}) {
 export function installFakeRecognition() {
   const log = { starts: 0, stops: 0, aborts: 0, last: null };
   class FakeRecognition {
-    constructor() { log.last = this; }
-    start() { log.starts += 1; }
+    start() { log.starts += 1; log.last = this; }
     stop() { log.stops += 1; queueMicrotask(() => this.onend?.()); }
     abort() { log.aborts += 1; queueMicrotask(() => this.onend?.()); }
   }
