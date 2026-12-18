@@ -2,7 +2,7 @@ import { areaOf } from '/source-tracking.js?v=ec21da55';
 import { t, getLang } from '/i18n.js';
 import { renderMarkdown } from '/markdown.js';
 import { hasRole } from '/auth.js';
-import { displayTitle, citationHref, citationLinkLabel, isHiddenForLang, translatedBadge, isForeignText, languageName, buildSourceLinkEls } from '/source-lang.js';
+import { displayTitle, isHiddenForLang, translatedBadge, isForeignText, languageName, sourceLinks, buildSourceLinkEls } from '/source-lang.js';
 import { buildSourceTranslation } from '/source-translation.js';
 import { createConversationHandoffToken } from '/conversation-handoff.js';
 
@@ -352,8 +352,6 @@ function updateCitedSource(sourceId, changes) {
   document
     .querySelectorAll(`.citation-card-content[data-source-id="${CSS.escape(sourceId)}"]`)
     .forEach((wrapper) => {
-      const heading = wrapper.querySelector('.citation-card-heading');
-      heading.replaceChildren();
       wrapper.refreshHeading(cited || { source_id: sourceId, ...changes });
       if (changes.deleted) wrapper.querySelector('.citation-card-text .external-link:last-child')?.remove();
     });
@@ -466,7 +464,7 @@ function appendTitleText(container, s, toggle) {
     btn.type = 'button';
     btn.className = 'citation-title-toggle';
     btn.textContent = displayTitle(s);
-    btn.setAttribute('aria-expanded', 'false');
+    btn.setAttribute('aria-expanded', String(!toggle.panel.hidden)); // nach refreshHeading: Zustand des Bereichs
     btn.setAttribute('aria-controls', toggle.id);
     btn.addEventListener('click', () => {
       const open = toggle.panel.hidden;
@@ -582,6 +580,13 @@ function appendTextWithHighlight(container, text, highlight) {
 
 let summaryPanelCounter = 0;
 
+function buildSummaryText(src) {
+  const sp = document.createElement('p');
+  if (src.summary_ai_generated !== false) sp.append(aiIcon('import.aiSummaryTooltip'), ' ');
+  sp.append(src.summary);
+  return sp;
+}
+
 export function buildSourceInfo(s, highlight) {
   const wrapper = document.createElement('div');
   wrapper.className = 'citation-card-content';
@@ -606,17 +611,21 @@ export function buildSourceInfo(s, highlight) {
     summaryPanel.className = 'citation-card-summary';
     summaryPanel.id = `citation-summary-${++summaryPanelCounter}`;
     summaryPanel.hidden = true;
-    const sp = document.createElement('p');
-    if (s.summary_ai_generated !== false) sp.append(aiIcon('import.aiSummaryTooltip'), ' ');
-    sp.append(s.summary);
-    summaryPanel.appendChild(sp);
+    summaryPanel.appendChild(buildSummaryText(s));
     toggle = { id: summaryPanel.id, panel: summaryPanel };
   }
   const webBadge = heading.firstChild;
   wrapper.refreshHeading = (src) => {
     heading.replaceChildren();
     if (webBadge && s.is_web_fallback) heading.appendChild(webBadge);
-    appendCitationHeading(heading, src, src.deleted ? undefined : toggle);
+    // Nach Bearbeiten: neue Zusammenfassung zeigen; ohne Zusammenfassung oder gelöscht: kein Knopf, Bereich zu.
+    const usable = summaryPanel && src.summary && !src.deleted;
+    if (summaryPanel) {
+      summaryPanel.replaceChildren();
+      if (usable) summaryPanel.appendChild(buildSummaryText(src));
+      else summaryPanel.hidden = true;
+    }
+    appendCitationHeading(heading, src, usable ? toggle : undefined);
   };
   wrapper.refreshHeading(s);
   wrapper.appendChild(heading);
@@ -1050,7 +1059,7 @@ function buildImageFigure({ src, alt, page }, source, { inline = false, onError,
   caption.textContent =
     page === null ? displayTitle(source) : `${displayTitle(source)} · ${t('index.sourceImagePage', { n: page })}`;
 
-  let href = citationHref(source);
+  let href = sourceLinks(source)[0]?.href; // immer das Original, nie Google Translate
   if (href && page !== null && /\.pdf$/i.test(new URL(href).pathname) && !new URL(href).hash) {
     href += `#page=${page}`;
   }

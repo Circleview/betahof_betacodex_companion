@@ -70,24 +70,18 @@ export function languageName(code) {
   }
 }
 
-// Fremdsprachig, aber nicht per Google übersetzbar: Link führt zum Original in dieser Sprache.
-export function citationLinkLabel(s) {
-  if (!isForeignText(s)) return t('common.openSource');
-  return translateHref(s) ? t('common.machineTranslatedLink') : t('common.openOriginalLang', { lang: languageName(s.text_lang) });
-}
-
 // Links einer Quelle für Karte, Liste, Lese-Ansicht, Quellenseite und Kreativmodus (Nutzerwunsch 2026-12-19):
 // fremdsprachig und per Google übersetzbar = zwei Links (Original, Google Translate), sonst einer
-// (Original; DE-UI, englische Quelle, PDF/Audio/Video/LinkedIn), defekter Link = keiner.
+// (immer zuerst das Original; DE-UI, englische Quelle, PDF/Audio/Video/LinkedIn), defekter Link = keiner.
 export function sourceLinks(s) {
   const original = safeHttpUrl(s.url_reachable === false ? null : s.listen_url || s.url);
   if (!original) return [];
-  if (!isForeignText(s)) return [{ kind: 'original', href: original, label: t('common.openSource') }];
+  if (!isForeignText(s)) return [{ href: original, label: t('common.openSource') }];
   const label = t('common.openOriginalLang', { lang: languageName(s.text_lang) });
   const translated = translateHref(s);
   return translated
-    ? [{ kind: 'original', href: original, label }, { kind: 'translate', href: translated, label: t('common.translateWithGoogle') }]
-    : [{ kind: 'original', href: original, label }];
+    ? [{ href: original, label }, { href: translated, label: t('common.translateWithGoogle') }]
+    : [{ href: original, label }];
 }
 
 // <a>-Elemente zu sourceLinks(s). labeled: bei zwei Links mit sichtbarem Text (Symbol optional),
@@ -131,7 +125,6 @@ export function translatedBadge(s) {
   const badge = document.createElement('span');
   badge.className = 'source-translated-badge';
   badge.textContent = t('common.translatedBadge');
-  // Link-Hinweis nur, wenn der Link wirklich zur Übersetzung führt.
-  badge.title = t(translateHref(s) ? 'common.translatedBadgeTooltip' : 'common.translatedTitleTooltip');
+  badge.title = t('common.translatedTitleTooltip');
   return badge;
 }

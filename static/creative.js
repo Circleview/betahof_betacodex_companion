@@ -6,7 +6,7 @@ import { renderMarkdown } from '/markdown.js';
 import { createSpeechController } from '/speech.js';
 import { autoGrowTextarea } from '/autosize-input.js';
 import { buildAnswerFeedback } from '/answer-feedback.js';
-import { displayTitle, citationHref, citationLinkLabel, isHiddenForLang, translatedBadge, sourceLinks, buildSourceLinkEls } from '/source-lang.js';
+import { displayTitle, isHiddenForLang, translatedBadge, sourceLinks, buildSourceLinkEls } from '/source-lang.js';
 
 // Nutzerwunsch (2026-08-26): Kreativ-Modus - anders als die strikte
 // Konversationsansicht kein wachsender Chat-Verlauf, sondern ein
@@ -1005,12 +1005,13 @@ function renderSourceList(listEl, allSources, emptyKey) {
     if (sourceLinks(source).length > 1) {
       li.append(creativeSourceLabel(source));
       buildSourceLinkEls(source, { labeled: true, className: 'source-link-text' }).forEach((a) => li.append(' · ', a));
-    } else if (citationHref(source)) {
+    } else if (sourceLinks(source)[0]) {
+      const [only] = sourceLinks(source);
       const link = document.createElement('a');
-      link.href = citationHref(source);
+      link.href = only.href;
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
-      link.title = citationLinkLabel(source);
+      link.title = only.label;
       link.textContent = creativeSourceLabel(source);
       li.appendChild(link);
     } else {

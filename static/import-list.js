@@ -606,7 +606,8 @@ export function buildSourceEntries(s, rowIndex, options = {}) {
     actions.appendChild(warning);
   }
 
-  actions.append(...buildSourceLinkEls(s, { iconHtml: EXTERNAL_LINK_ICON, className: 'icon-button' }));
+  // Nur das Original-Symbol; die zwei beschrifteten Links stehen in der aufgeklappten Kurzbeschreibung.
+  actions.append(...buildSourceLinkEls(s, { iconHtml: EXTERNAL_LINK_ICON, className: 'icon-button' }).slice(0, 1));
 
   if (hasPflegerRole()) {
     const editBtn = document.createElement('button');
