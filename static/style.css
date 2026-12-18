@@ -7668,3 +7668,7 @@ details a {
 .eval-tracking-tip {
   max-width: min(18rem, calc(100vw - 16px));
 }
+
+.citation-card-body {
+  display: contents;
+}

@@ -24,7 +24,7 @@ const LANG_CODE = /^[a-z]{2,3}$/;
 const UNTRANSLATABLE_PATH = /\.(pdf|mp3|m4a|wav|ogg|oga|opus|aac|flac|mp4|m4v|mov|webm|avi|mkv)$/i;
 const UNTRANSLATABLE_HOSTS = ['youtube.com', 'youtu.be', 'linkedin.com'];
 
-function isForeignText(s) {
+export function isForeignText(s) {
   return getLang() === 'en' && LANG_CODE.test(s.text_lang || '') && s.text_lang !== 'en';
 }
 
@@ -61,14 +61,31 @@ export function citationHref(s) {
   return safeHttpUrl(s.url_reachable === false ? null : s.listen_url || s.url);
 }
 
-export function citationLinkLabel(s) {
-  return isForeignText(s) && translateHref(s) ? t('common.machineTranslatedLink') : t('common.openSource');
+// Sprachname in der UI-Sprache (z. B. "German"); unbekannter Code: der Code selbst.
+export function languageName(code) {
+  try {
+    return new Intl.DisplayNames([getLang()], { type: 'language' }).of(code) || code;
+  } catch {
+    return code;
+  }
 }
 
-// EN-UI + fremdsprachig + nicht übersetzbar: Quelle wird nicht angezeigt
-// (nur Anzeige, das Backend nutzt sie weiter für die Antwort).
+// Fremdsprachig, aber nicht per Google übersetzbar: Link führt zum Original in dieser Sprache.
+export function citationLinkLabel(s) {
+  if (!isForeignText(s)) return t('common.openSource');
+  return translateHref(s) ? t('common.machineTranslatedLink') : t('common.openOriginalLang', { lang: languageName(s.text_lang) });
+}
+
+// KI-Übersetzung des Ausschnitts ist grundsätzlich möglich (Server prüft zusätzlich):
+// fremdsprachig, Chunk vorhanden, nicht geschützt, kein Web-Treffer.
+export function canTranslateChunk(s) {
+  return isForeignText(s) && Boolean(s.chunk_id) && !s.restricted && !s.is_web_fallback;
+}
+
+// EN-UI + fremdsprachig + weder Google-Link noch KI-Übersetzung möglich: Quelle wird
+// nicht angezeigt (nur Anzeige, das Backend nutzt sie weiter für die Antwort).
 export function isHiddenForLang(s) {
-  return isForeignText(s) && !translateHref(s);
+  return isForeignText(s) && !translateHref(s) && !canTranslateChunk(s);
 }
 
 // Kleines Label "translated" neben übersetzten Titeln (nur EN-UI).

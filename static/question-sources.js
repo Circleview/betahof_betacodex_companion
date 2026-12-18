@@ -2,7 +2,8 @@ import { areaOf } from '/source-tracking.js?v=ec21da55';
 import { t, getLang } from '/i18n.js';
 import { renderMarkdown } from '/markdown.js';
 import { hasRole } from '/auth.js';
-import { displayTitle, citationHref, citationLinkLabel, isHiddenForLang, translatedBadge } from '/source-lang.js';
+import { displayTitle, citationHref, citationLinkLabel, isHiddenForLang, translatedBadge, isForeignText, languageName } from '/source-lang.js';
+import { buildSourceTranslation } from '/source-translation.js';
 import { createConversationHandoffToken } from '/conversation-handoff.js';
 
 // Idee 9f755652: kein Import von /question.js mehr (er verdrahtet beim Laden die ganze Chat-Seite und
@@ -184,6 +185,18 @@ async function openSourceViewDialog(sourceId, trackArea) {
   }
 }
 
+// Nutzerwunsch (2026-09-26): KI-Icon, solange Zusammenfassung bzw.
+// Schlagworte von der KI stammen und nicht von Hand überarbeitet sind (Idee daea2459: auch bei der Übersetzung).
+function aiIcon(tooltipKey) {
+  const icon = document.createElement('span');
+  icon.className = 'source-summary-icon';
+  icon.innerHTML = MAGIC_ICON;
+  const tooltip = t(tooltipKey);
+  icon.title = tooltip;
+  icon.setAttribute('aria-label', tooltip);
+  return icon;
+}
+
 function buildSourceReader(s) {
   const article = document.createElement('article');
   article.className = 'source-reader';
@@ -217,18 +230,6 @@ function buildSourceReader(s) {
     const h3 = document.createElement('h3');
     h3.textContent = t(labelKey);
     return h3;
-  }
-
-  // Nutzerwunsch (2026-09-26): KI-Icon, solange Zusammenfassung bzw.
-  // Schlagworte von der KI stammen und nicht von Hand überarbeitet sind.
-  function aiIcon(tooltipKey) {
-    const icon = document.createElement('span');
-    icon.className = 'source-summary-icon';
-    icon.innerHTML = MAGIC_ICON;
-    const tooltip = t(tooltipKey);
-    icon.title = tooltip;
-    icon.setAttribute('aria-label', tooltip);
-    return icon;
   }
 
   if (s.summary) {
@@ -602,7 +603,7 @@ function appendTextWithHighlight(container, text, highlight) {
   if (end < text.length) container.appendChild(document.createTextNode(text.slice(end)));
 }
 
-function buildSourceInfo(s, highlight) {
+export function buildSourceInfo(s, highlight) {
   const wrapper = document.createElement('div');
   wrapper.className = 'citation-card-content';
   wrapper.dataset.sourceId = s.source_id;
@@ -630,15 +631,32 @@ function buildSourceInfo(s, highlight) {
   // nachdem, WELCHES Vorkommen dieser Quelle im Antworttext aufgeklappt
   // wurde (`highlight`-Parameter), nicht pauschal dasselbe für die ganze
   // Quelle, da derselbe Chunk mehrere unterschiedliche Aussagen belegen kann.
-  const { heading: chapter, body, highlight: bodyHighlight } = prepareExcerpt(s.text, highlight);
-  if (chapter) {
-    const chapterEl = document.createElement('strong');
-    chapterEl.className = 'citation-card-chapter';
-    chapterEl.textContent = chapter;
-    excerpt.appendChild(chapterEl);
+  // Idee daea2459: Textteil in eigenem Träger, damit die KI-Übersetzung ihn ersetzen kann.
+  const host = document.createElement('span');
+  host.className = 'citation-card-body';
+  function fillExcerpt(text, hl) {
+    const { heading: chapter, body, highlight: bodyHighlight } = prepareExcerpt(text, hl);
+    host.replaceChildren();
+    if (chapter) {
+      const chapterEl = document.createElement('strong');
+      chapterEl.className = 'citation-card-chapter';
+      chapterEl.textContent = chapter;
+      host.appendChild(chapterEl);
+    }
+    appendTextWithHighlight(host, body, bodyHighlight);
   }
-  appendTextWithHighlight(excerpt, body, bodyHighlight);
+  fillExcerpt(s.text, highlight);
+  if (isForeignText(s)) host.lang = s.text_lang;
+  excerpt.appendChild(host);
   wrapper.appendChild(excerpt);
+  const translation = buildSourceTranslation(s, {
+    aiIcon: () => aiIcon('common.translateAiTooltip'),
+    showText: (text) => {
+      fillExcerpt(text ?? s.text, text == null ? highlight : null);
+      host.lang = text == null ? s.text_lang : 'en';
+    },
+  });
+  if (translation) wrapper.appendChild(translation);
 
   // Nutzerwunsch (2026-09-23): eine Quelle mit erkanntem defektem Link soll
   // nirgendwo mehr verlinkt werden, auch nicht hier am Ende des Chunk-
@@ -696,6 +714,9 @@ export function buildSourcesList(sources) {
       p.appendChild(document.createTextNode(' ' + s.summary));
     } else if (s.summary) {
       p.textContent = s.summary;
+    } else if (isForeignText(s)) {
+      // Idee daea2459: nicht 100 Wörter Fremdsprache zeigen.
+      p.textContent = t('common.sourceInLang', { lang: languageName(s.text_lang) });
     } else {
       p.textContent = truncateWords(s.text, 100);
     }

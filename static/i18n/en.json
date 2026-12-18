@@ -930,5 +930,6 @@
   "evaluation.tracking.tip.list_original": "Click on a source's link icon on the source page, also in the keyword overview. Google Translate links are included.",
   "evaluation.tracking.tip.list_author_filter": "Click on an author name in a source row or in the author directory of the source page. Direct links to authors do not count.",
   "evaluation.tracking.tip.list_translation_link": "Part of the original-source clicks on the source page: the link went through Google Translate.",
-  "evaluation.tracking.tip.conversation": "Not a click: counts each first question of a new conversation without login in chat or embed. Follow-ups do not count."
+  "evaluation.tracking.tip.conversation": "Not a click: counts each first question of a new conversation without login in chat or embed. Follow-ups do not count.",
+  "common.translateAiTooltip": "AI translation"
 }

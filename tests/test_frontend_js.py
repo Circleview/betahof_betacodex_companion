@@ -5550,13 +5550,19 @@ def test_source_lang_citation_href_no_translate_link(lang, src, expected):
 @pytest.mark.parametrize(
     "lang, src, hidden",
     [
-        ("en", _lang_src(url="https://beispiel.org/a.pdf"), True),  # de-PDF
-        ("en", _lang_src(url="https://beispiel.org/a.mp3"), True),
-        ("en", _lang_src(url="https://www.youtube.com/watch?v=abc"), True),
-        ("en", _lang_src(restricted=True), True),
-        ("en", _lang_src(listen_url="https://beispiel.org/audio"), True),
-        ("en", _lang_src(url_reachable=False), True),
-        ("en", _lang_src(url=None), True),
+        # Idee daea2459: KI-Übersetzung statt Ausblenden - sichtbar, wenn chunk_id da und nicht geschützt
+        ("en", _lang_src(url="https://beispiel.org/a.pdf"), False),  # de-PDF
+        ("en", _lang_src(url="https://beispiel.org/a.mp3"), False),
+        ("en", _lang_src(url="https://www.youtube.com/watch?v=abc"), False),
+        ("en", _lang_src(url="https://www.linkedin.com/posts/x"), False),
+        ("en", _lang_src(listen_url="https://beispiel.org/audio"), False),
+        ("en", _lang_src(url_reachable=False), False),
+        ("en", _lang_src(url=None), False),
+        ("en", _lang_src(restricted=True), True),  # geschützt bleibt verborgen
+        ("en", _lang_src(restricted=True, url=None), True),
+        ("en", _lang_src(chunk_id=None, url="https://beispiel.org/a.pdf"), True),  # Kreativ-Eintrag ohne chunk_id
+        ("en", _lang_src(chunk_id=None, url=None), True),
+        ("en", {"title": "W", "url": "https://w.example/a.pdf", "text_lang": "de", "chunk_id": "w1", "is_web_fallback": True}, True),
         ("en", _lang_src(), False),  # de-HTML: sichtbar mit Translate-Link
         ("en", _lang_src(text_lang="en", url="https://beispiel.org/a.pdf"), False),  # en-PDF
         ("en", _lang_src(text_lang=None, url="https://beispiel.org/a.pdf"), False),  # unklassifiziert
@@ -5592,7 +5598,32 @@ def test_source_lang_translated_link_has_machine_translation_label():
     label = lambda s, lang="en": _run_lang(lang, f"citationLinkLabel({json.dumps(s)})")  # noqa: E731
     assert label(_lang_src()) == "common.machineTranslatedLink"
     assert label(_lang_src(), "de") == "common.openSource"
-    assert label(_lang_src(url="https://beispiel.org/a.pdf")) == "common.openSource"
+    assert label(_lang_src(url="https://beispiel.org/a.pdf")) == "common.openOriginalLang"  # Idee daea2459
+
+
+def test_source_lang_link_label_names_source_language_when_google_cannot_translate():
+    """Idee daea2459 Nachtrag 6: Label nennt die Sprache aus text_lang, nicht fest "German"."""
+    def label(lang, src):
+        script = (
+            "function t(k, p) { return p ? k + '|' + JSON.stringify(p) : k; }\n" + _source_lang_js()
+            + f"\nglobalThis.__UI_LANG = {json.dumps(lang)};\nconsole.log(JSON.stringify(citationLinkLabel({json.dumps(src)})));"
+        )
+        return _run_node(script)
+
+    pdf = _lang_src(url="https://beispiel.org/a.pdf")
+    assert label("en", pdf) == 'common.openOriginalLang|{"lang":"German"}'
+    assert label("en", {**pdf, "text_lang": "fr"}) == 'common.openOriginalLang|{"lang":"French"}'
+    assert label("en", _lang_src()) == "common.machineTranslatedLink"
+    assert label("de", pdf) == "common.openSource"
+    assert label("en", {**pdf, "text_lang": "en"}) == "common.openSource"
+
+
+def test_sources_list_without_summary_says_source_language_instead_of_foreign_words():
+    """Idee daea2459 Nachtrag 6: ohne Zusammenfassung keine 100 fremdsprachigen Wörter."""
+    js = (STATIC_DIR / "question-sources.js").read_text()
+    body = re.search(r"export function buildSourcesList\(sources\) \{.*?\n\}", js, re.S).group(0)
+    assert body.index("isForeignText(s)") < body.index("truncateWords(s.text, 100)")
+    assert "common.sourceInLang" in body
 
 
 def _marker_texts(text, sources, lang="en"):
@@ -5620,7 +5651,7 @@ console.log(JSON.stringify({{
     return _run_question_js(body, "makeCitationsClickable", "extractCitedSources")
 
 
-_HIDDEN = _lang_src(source_id="hid", chunk_id="ch", url="https://beispiel.org/a.pdf")
+_HIDDEN = _lang_src(source_id="hid", chunk_id="ch", url="https://beispiel.org/a.pdf", restricted=True)
 _VISIBLE = _lang_src(source_id="vis", chunk_id="cv")
 _ENGLISH = _lang_src(source_id="eng", chunk_id="ce", text_lang="en", title_en=None, url="https://beispiel.org/e.pdf")
 
@@ -6067,8 +6098,9 @@ console.log(JSON.stringify({{order: describe(b), figures: all(b, (n) => n.tag ==
 
 
 def test_inline_hidden_source_gives_no_figure():
-    source = _img_source(1, text_lang="de")  # EN-UI, fremdsprachig, ohne Übersetzungslink
+    source = _img_source(1, text_lang="de")  # EN-UI, fremdsprachig, geschützt (Idee daea2459: sonst KI-Übersetzung)
     source["url"] = None
+    source["restricted"] = True
     result = _run_inline(
         f"""
 const b = bubbleOf(para('A [1].'), para('[bild:1.1]'));

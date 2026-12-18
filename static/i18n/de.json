@@ -930,5 +930,6 @@
   "evaluation.tracking.tip.list_original": "Klick auf das Link-Symbol einer Quelle auf der Quellenseite, auch in der Schlagwort-Übersicht. Google-Translate-Links zählen mit.",
   "evaluation.tracking.tip.list_author_filter": "Klick auf einen Autorennamen in einer Quellenzeile oder im Autorenverzeichnis der Quellenseite. Direktlinks zu Autor:innen zählen nicht.",
   "evaluation.tracking.tip.list_translation_link": "Teil der Originalquellen-Klicks auf der Quellenseite: Der Link führte über Google Translate.",
-  "evaluation.tracking.tip.conversation": "Kein Klick: Zählt jede erste Frage einer neuen Konversation ohne Anmeldung im Chat oder Embed. Folgefragen zählen nicht."
+  "evaluation.tracking.tip.conversation": "Kein Klick: Zählt jede erste Frage einer neuen Konversation ohne Anmeldung im Chat oder Embed. Folgefragen zählen nicht.",
+  "common.translateAiTooltip": "KI-Übersetzung"
 }

@@ -24,7 +24,7 @@ export function makeEl(tag = 'div') {
     },
     requestSubmit() { return el.dispatch('submit'); },
     appendChild(c) { c.parentNode = el; el.children.push(c); el.childNodes = el.children; return c; },
-    append(...cs) { cs.forEach((c) => el.appendChild(c)); },
+    append(...cs) { cs.forEach((c) => el.appendChild(typeof c === 'string' ? Object.assign(makeEl('#text'), { textContent: c }) : c)); },
     replaceChildren(...cs) { el.children = []; el.childNodes = el.children; cs.forEach((c) => el.appendChild(c)); },
     setAttribute(k, v) { el.attrs[k] = v; },
     getAttribute(k) { return el.attrs[k] ?? null; },
