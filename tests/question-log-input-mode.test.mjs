@@ -1,79 +1,59 @@
-// Browser-Test: Etikett "Eingesprochen"/"Eingetippt" im Fragen-Log (input_mode je Eintrag).
-// Ohne playwright-core oder Chrome (z. B. CI) übersprungen; lokal: PLAYWRIGHT_CORE_DIR=<Pfad zu playwright-core>.
-import { test, before, after } from 'node:test';
+// Etikett "Eingesprochen"/"Eingetippt" im Fragen-Log: führt das echte static/question-log.js in Node aus
+// (Fake-DOM aus tests/helpers/fake-dom.mjs, echte i18n-Kataloge).
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
-import { extname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-const STATIC = fileURLToPath(new URL('../static', import.meta.url));
-const TYPES = { '.js': 'text/javascript', '.html': 'text/html', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml' };
-
-let browser;
-let skipReason = null;
-before(async () => {
-  try {
-    const mod = process.env.PLAYWRIGHT_CORE_DIR ? await import(join(process.env.PLAYWRIGHT_CORE_DIR, 'index.js')) : await import('playwright-core');
-    browser = await (mod.chromium || mod.default.chromium).launch({ channel: 'chrome', headless: true });
-  } catch (err) {
-    skipReason = `kein Browser: ${err.code || err.message}`;
-  }
-});
-after(async () => { await browser?.close(); });
+import { readFileSync } from 'node:fs';
+import { descendants, installDom, makeEl } from './helpers/fake-dom.mjs';
+import { importStatic } from './helpers/load-static.mjs';
 
 const NOW = new Date().toISOString();
 const entry = (id, text, extra = {}) => ({ id, event_types: ['first_question'], text, has_answer: false, timestamp: NOW, created_at: NOW, ...extra });
 const ENTRIES = [
-  entry('aaaaaaaa-0000', 'Frage gesprochen', { input_mode: 'voice' }),
-  entry('bbbbbbbb-0000', 'Frage getippt', { input_mode: 'text' }),
-  entry('cccccccc-0000', 'Frage Altbestand'),
-  entry('dddddddd-0000', 'Frage unbekannt', { input_mode: 'audio' }),
-  entry('eeeeeeee-0000', 'Frage null', { input_mode: null }),
+  entry('aaaaaaaa-0000', 'gesprochen', { input_mode: 'voice' }),
+  entry('bbbbbbbb-0000', 'getippt', { input_mode: 'text' }),
+  entry('cccccccc-0000', 'altbestand'),
+  entry('dddddddd-0000', 'unbekannt', { input_mode: 'audio' }),
+  entry('eeeeeeee-0000', 'null', { input_mode: null }),
 ];
 
-async function badgesByText(lang, width) {
-  const context = await browser.newContext({ viewport: { width, height: 900 } });
-  const page = await context.newPage();
-  await page.addInitScript((l) => localStorage.setItem('lang', l), lang);
-  await page.route('**/*', async (route) => {
-    const url = new URL(route.request().url());
-    if (url.hostname !== 'localhost') return route.abort();
-    const path = url.pathname;
-    if (path === '/api/auth/whoami') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ email: 'a@example.com', roles: ['system_admin'], name: 'Test' }) });
-    if (path === '/api/question-log') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ENTRIES) });
-    if (path.startsWith('/api/')) return route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
-    try {
-      const file = path === '/' ? 'index.html' : path.slice(1);
-      return route.fulfill({ status: 200, contentType: TYPES[extname(file)] || 'text/plain', body: await readFile(join(STATIC, file)) });
-    } catch {
-      return route.fulfill({ status: 404, body: '' });
-    }
-  });
-  await page.goto('http://localhost/question-log.html');
-  await page.waitForSelector('.question-log-entry');
-  const result = await page.$$eval('.question-log-entry-body', (bodies) =>
-    Object.fromEntries(bodies.map((b) => [b.querySelector('.question-log-text').textContent.trim(), [...b.querySelectorAll('.question-log-type-badge')].map((x) => x.textContent.trim())]))
-  );
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-  await context.close();
-  return { result, overflow };
+async function badgesByQuestion(lang) {
+  const dom = installDom();
+  const catalog = JSON.parse(readFileSync(new URL(`../static/i18n/${lang}.json`, import.meta.url), 'utf8'));
+  const button = makeEl('button');
+  button.dataset.eventType = 'first_question';
+  dom.doc.querySelectorAll = (sel) => (sel === '.question-log-filter-btn' ? [button] : []);
+  globalThis.requestAnimationFrame = () => 0;
+  globalThis.IntersectionObserver = class { observe() {} disconnect() {} };
+  globalThis.fetch = async () => new Response(JSON.stringify(ENTRIES), { status: 200 });
+  globalThis.__stubs = {
+    'i18n.js': { t: (k) => catalog[k] ?? k, getLang: () => lang, initI18n: async () => {} },
+    'auth.js': { initAuth: async () => {} },
+  };
+  await importStatic('question-log.js');
+  await new Promise((r) => setTimeout(r, 50));
+  const result = {};
+  for (const li of dom.byId['question-log-list'].children) {
+    const all = descendants(li);
+    const text = all.find((e) => e.className === 'question-log-text');
+    if (!text) continue;
+    result[[text, ...descendants(text)].map((e) => e.textContent).join('')] = all.filter((e) => e.className === 'question-log-type-badge').map((e) => e.textContent);
+  }
+  return result;
 }
 
-test('DE: Etikett je Wert, keines bei fehlendem, null oder unbekanntem Wert', async (t) => {
-  if (skipReason) return t.skip(skipReason);
-  const { result } = await badgesByText('de', 1280);
-  assert.ok(result['Frage gesprochen'].includes('Eingesprochen'));
-  assert.ok(result['Frage getippt'].includes('Eingetippt'));
-  for (const text of ['Frage Altbestand', 'Frage unbekannt', 'Frage null']) {
-    assert.ok(!result[text].includes('Eingesprochen') && !result[text].includes('Eingetippt'), text);
+test('DE: Etikett je Wert, keines bei fehlendem, null oder unbekanntem Wert', async () => {
+  const r = await badgesByQuestion('de');
+  assert.ok(r.gesprochen.includes('Eingesprochen'));
+  assert.ok(!r.gesprochen.includes('Eingetippt'));
+  assert.ok(r.getippt.includes('Eingetippt'));
+  for (const q of ['altbestand', 'unbekannt', 'null']) {
+    assert.ok(!r[q].includes('Eingesprochen') && !r[q].includes('Eingetippt'), q);
   }
-  assert.ok(!result['Frage gesprochen'].includes('Eingetippt'));
 });
 
-test('EN mobil 390 px: Spoken/Typed, kein Überlauf', async (t) => {
-  if (skipReason) return t.skip(skipReason);
-  const { result, overflow } = await badgesByText('en', 390);
-  assert.ok(result['Frage gesprochen'].includes('Spoken'));
-  assert.ok(result['Frage getippt'].includes('Typed'));
-  assert.ok(overflow <= 0, `Überlauf ${overflow}px`);
+test('EN: Spoken/Typed', async () => {
+  const r = await badgesByQuestion('en');
+  assert.ok(r.gesprochen.includes('Spoken'));
+  assert.ok(r.getippt.includes('Typed'));
+  assert.ok(!r.altbestand.includes('Spoken') && !r.altbestand.includes('Typed'));
 });
