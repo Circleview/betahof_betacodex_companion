@@ -614,6 +614,7 @@ def ask(question: QuestionIn, request: Request, x_lang: str = Header(default=i18
             _valid_conversation_id(question.conversation_id),
             first=question.is_first_message,
             variant=served.upper() if rating_on else None,
+            input_mode=question.input_mode,
         )
         if not log_id:
             served = "a"  # nicht lesbares Log: nichts auswerten, nichts ausspielen

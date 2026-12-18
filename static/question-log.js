@@ -315,6 +315,8 @@ function buildEntryElement(entry, k, n, blockStart) {
     badgeKeys.push('questionLog.eventType.creative');
   }
   if (entry.section) badgeKeys.push('questionLog.eventType.section');
+  // Idee f0284ebb: Eingabeart; Altbestand/unbekannter Wert ohne Etikett.
+  if (entry.input_mode === 'voice' || entry.input_mode === 'text') badgeKeys.push(`questionLog.inputMode.${entry.input_mode}`);
   badgeKeys.forEach((key) => {
     const badge = document.createElement('span');
     badge.className = 'question-log-type-badge';

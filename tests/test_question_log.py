@@ -513,3 +513,30 @@ def test_entries_without_prompts_get_no_prompts_key(tmp_path, monkeypatch):
     question_log.set_variants(entry_id, {"b": "B"}, meta={"b": {"status": "ok"}})
 
     assert "prompts" not in question_log.get_entry(entry_id)
+
+
+def test_log_question_writes_input_mode_only_when_given(tmp_path, monkeypatch):
+    # Idee f0284ebb: Eingabeart (Mikrofon/Text) je Frage, Altbestand ohne Feld.
+    _isolate(tmp_path, monkeypatch)
+
+    question_log.log_question("Ohne")
+    question_log.log_question("Gesprochen", input_mode="voice")
+    question_log.log_question("Getippt", input_mode="text")
+
+    by_text = {e["text"]: e for e in question_log.list_entries()}
+    assert "input_mode" not in by_text["Ohne"]
+    assert by_text["Gesprochen"]["input_mode"] == "voice"
+    assert by_text["Getippt"]["input_mode"] == "text"
+
+
+def test_later_updates_keep_input_mode(tmp_path, monkeypatch):
+    _isolate(tmp_path, monkeypatch)
+    entry_id = question_log.log_question("Frage", input_mode="voice")
+
+    question_log.set_answer(entry_id, "Antwort")
+    question_log.set_rating(entry_id, 4)
+    question_log.add_event_type(entry_id, "no_answer")
+
+    entry = question_log.get_entry(entry_id)
+    assert entry["answer"] == "Antwort" and entry["rating"] == 4
+    assert entry["input_mode"] == "voice"

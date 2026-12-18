@@ -624,6 +624,8 @@
   "creative.cooldownInfo": "Wartezeit bis zur nächsten Anfrage: Zum Schutz vor Überlastung sind im Kreativ-Modus nur wenige Anfragen innerhalb von 10 Minuten möglich. Danach geht es automatisch weiter.",
   "questionLog.filter.creative": "Kreativ-Modus",
   "questionLog.eventType.section": "Abschnitt",
+  "questionLog.inputMode.voice": "Eingesprochen",
+  "questionLog.inputMode.text": "Eingetippt",
   "questionLog.filter.followUp": "Folgefrage",
   "questionLog.eventType.followUp": "Folgefrage",
   "questionLog.chatChip": "Chat {id} · {k}/{n}",

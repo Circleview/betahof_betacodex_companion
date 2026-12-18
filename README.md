@@ -228,7 +228,7 @@ Assistent das offen, statt zu spekulieren.
   bleibt über Reload erhalten). Das Feedback landet mit Anweisung und
   erzeugtem Text im Fragen-Log (Badge "Kreativ-Modus", der Link öffnet die
   Anweisung im Kreativ-Modus).
-- Fragen-Log (System-Admin): enthält alle Fragen und Antworten im Konversationsmodus, je Konversation über eine zufällige Kennung zusammengefasst (ohne IP-Adresse oder Konto); lädt schnell auch bei vielen Einträgen -
+- Fragen-Log (System-Admin): enthält alle Fragen und Antworten im Konversationsmodus, je Konversation über eine zufällige Kennung zusammengefasst (ohne IP-Adresse oder Konto); jede Frage trägt ein Etikett "Eingesprochen" oder "Eingetippt" (Feld `input_mode`, nur Mikrofon-Knopf zählt als eingesprochen, keine Tonaufnahme gespeichert); lädt schnell auch bei vielen Einträgen -
   die Liste kommt schlank ohne Antworttexte (jede Antwort erst beim
   Aufklappen), gerendert werden seitenweise 30 Einträge (Nachladen beim
   Scrollen), die Filter wirken trotzdem immer auf den gesamten Bestand.
@@ -641,7 +641,7 @@ sind gegen Bots über Rate-Limiting (`app/ratelimit.py`) und Cloudflare
 Turnstile (`app/captcha.py`) abgesichert, dazu eine pfadabhängige
 Content-Security-Policy (eigene, schlankere Variante für das eingebettete
 `/embed.html`). Änderungen an Quellen werden diff-basiert in einem
-Audit-Log protokolliert (`app/audit.py`, mit Revert-Endpunkt), Fragen und Antworten je Konversation ohne IP-Adresse oder Konto in einem
+Audit-Log protokolliert (`app/audit.py`, mit Revert-Endpunkt), Fragen und Antworten je Konversation (samt Eingabeart Mikrofon/Text) ohne IP-Adresse oder Konto in einem
 separaten Log (`app/question_log.py`, jeder Eintrag mit der Version der Instanz, um Antwortqualität über Versionen zu vergleichen; Feedback ohne passenden Eintrag trägt die Version zum Zeitpunkt des Feedbacks) – das Audit-Log für
 Quellen-Pfleger:innen/System-Admins, das Fragen-Log nur für System-Admins
 einsehbar. Rechenintensive Hintergrund-Jobs
@@ -828,6 +828,7 @@ Commit-/Tag-Nachrichten in Git.
 
 | Version | Wesentliche Änderungen |
 |---|---|
+| v0.123.0 | **Fragen-Log zeigt die Eingabeart (Idee f0284ebb)**: Jede Chat-Frage trägt im Fragen-Log ein Etikett „Eingesprochen“ oder „Eingetippt“ (Feld `input_mode`, auch Folgefragen und Embed; nur der Mikrofon-Knopf zählt als eingesprochen, alte Einträge bleiben ohne Etikett). Mit behoben: Senden während der Aufnahme schickte die Frage später ein zweites Mal ab, und nach einem Erkennungsfehler startete das Mikrofon erst beim zweiten Klick (Chat und Kreativ-Modus). Datenschutzerklärung DE/EN: Eingabeart ergänzt, Absatz zur Spracheingabe korrigiert (je nach Browser gehen Audiodaten an dessen Anbieter). **Warum:** sichtbar machen, wie oft die Spracheingabe genutzt wird. 108 Node-Tests, 3112 Python-Tests. |
 | v0.122.3 | **Fix: Kürzere Anleitung in der Antwortbewertung**: Der Einleitungstext auf `/answer-review.html` (DE/EN) nennt nur noch Leitfrage, Rangvergabe und Mülleimer; die Bedien-Details (gesperrte Ränge, Rang freigeben, mindestens eine Variante bleibt) stehen weiter in den Tooltips. 90 Node-Tests, 3094 Python-Tests. |
 | v0.122.2 | **Fix: Knöpfe im Variantentest im Chat-Design**: Auf `/varianten` sind alle Knöpfe eckig wie im Chat statt Pillen; Hauptaktionen (Übernehmen, Bestätigen) in Akzentfarbe wie „Senden“. „Bearbeiten“ und „Zurücksetzen“ stehen rechtsbündig mit der Vorschlag-Box, der Zeichenzähler links davor. Cache-Bust `?v=knoepfe1`. 90 Node-Tests, 3094 Python-Tests. |
 | v0.122.1 | **Fix: Variantentest zeigt kurze Fragen nur als Überschrift (Idee 643cc250)**: Auf `/varianten` bekommen nur Fragen über 140 Zeichen einen Kurztitel (`needsTitle`, Grenze wie in der Antwortbewertung); kurze Fragen stehen nur als Überschrift, die Zeile „Frage: …“ entfällt und der Titel-Aufruf spart sich. Cache-Bust `?v=643cc250`. 90 Node-Tests, 3094 Python-Tests. |
