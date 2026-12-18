@@ -3602,6 +3602,21 @@ def test_question_form_does_not_contain_turnstile_container(filename):
     )
 
 
+def test_explore_open_icon_passes_language_to_new_tab():
+    # Die automatisch gesetzte Sprache liegt nur im Tab (i18n.js: storeTabLang).
+    js = (STATIC_DIR / "explore.js").read_text()
+    url_func = re.search(r"function nodeUrl.*?\n\}", js, re.S).group(0)
+    call = re.search(r"window\.open\(.*?'noopener'\);", js).group(0)
+    result = _run_node(f"""
+let opened; const window = {{ open: (url) => {{ opened = url; }} }};
+const getLang = () => 'de'; const d = {{ type: 'author', label: 'A & B' }};
+{url_func}
+{call}
+console.log(JSON.stringify(opened));
+""")
+    assert result == "/import.html?author=A%20%26%20B&lang=de"
+
+
 # --- i18n.js: detectLang liest ?lang= (2026-09-01) ---
 
 

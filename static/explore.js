@@ -645,7 +645,8 @@ function renderGraph(data) {
     .attr('class', 'explore-node-open-icon')
     .on('click', (event, d) => {
       event.stopPropagation();
-      window.open(nodeUrl(d), '_blank', 'noopener');
+      // Sprache mitgeben: die automatisch gesetzte liegt nur in diesem Tab (i18n.js).
+      window.open(`${nodeUrl(d)}&lang=${getLang()}`, '_blank', 'noopener');
     });
   openIcon.append('title').text(t('explore.openInNewTabTitle'));
   // Größere unsichtbare Klickfläche - das reine Icon-Pfad-Rechteck wäre für
