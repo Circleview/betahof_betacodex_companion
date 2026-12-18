@@ -48,7 +48,7 @@ def test_encode_is_serialized(monkeypatch):
     class ReentryModel:
         active = 0
 
-        def encode(self, texts, normalize_embeddings=True):
+        def encode(self, texts, normalize_embeddings=True, batch_size=32):
             ReentryModel.active += 1
             try:
                 assert ReentryModel.active == 1, "encode parallel aufgerufen"
