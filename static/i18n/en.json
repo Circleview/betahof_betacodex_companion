@@ -624,6 +624,8 @@
   "creative.cooldownInfo": "Waiting time until the next request: to prevent overload, Creative Mode allows only a few requests within 10 minutes. It continues automatically afterwards.",
   "questionLog.filter.creative": "Creative mode",
   "questionLog.eventType.section": "Section",
+  "questionLog.inputMode.voice": "Spoken",
+  "questionLog.inputMode.text": "Typed",
   "questionLog.filter.followUp": "Follow-up",
   "questionLog.eventType.followUp": "Follow-up",
   "questionLog.chatChip": "Chat {id} · {k}/{n}",

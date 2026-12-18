@@ -6589,3 +6589,15 @@ def test_question_js_passes_ext_to_every_render_markdown_call():
     assert calls, "keine renderMarkdown-Aufrufe gefunden"
     for call in calls:
         assert ", EXT)" in call, call
+
+
+def test_input_mode_labels_exist_in_both_languages():
+    """Idee f0284ebb: Etiketten fürs Fragen-Log in DE und EN vorhanden."""
+    expected = {
+        "de": {"voice": "Eingesprochen", "text": "Eingetippt"},
+        "en": {"voice": "Spoken", "text": "Typed"},
+    }
+    for lang, labels in expected.items():
+        catalog = json.loads((STATIC_DIR / "i18n" / f"{lang}.json").read_text(encoding="utf-8"))
+        for mode, label in labels.items():
+            assert catalog[f"questionLog.inputMode.{mode}"] == label
