@@ -5495,6 +5495,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           <li>Datenfluss: Fragen-Log (shared/data) -&gt; /api/answer-review/next -&gt; blinde Bewertung (Rang, Mülleimer) -&gt; PUT /api/answer-review/{id} zurück ins Fragen-Log</li>
           <li>Bewertet werden ganze Konversationen (alle Runden je Variante, erst 30 Min. nach der letzten Frage); höchstens 2 Bewertungen je Konversation; Zurückstellen 3 Tage, höchstens 2-mal; Reservierung 7 Tage</li>
           <li>Blindheit nicht vollständig: Admins sehen im Fragen-Log die ausgespielte Antwort</li>
+          <li>Freiwilliges Feedback je Variante: PUT /api/answer-review/{id}/feedback (Freitext, höchstens 2000 Zeichen) -&gt; reviews[email].feedback im Fragen-Log; nur gespeichert, nicht ausgewertet</li>
         </ul>
       </div>
 
