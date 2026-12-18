@@ -423,6 +423,45 @@ def test_background_starts_only_after_the_done_event_with_the_rest(env, letter, 
     assert seen[-1] == "done" and [b[-1] for b in env.bg] == [rest]
 
 
+@pytest.mark.parametrize("letter, rest", [("a", "bc"), ("b", "ac"), ("c", "ab")])
+def test_client_leaving_before_done_still_starts_the_background(env, letter, rest):
+    """Idee f3899f2d, echter Fall auf Produktion: Seite verlassen, während der Server die Markierungen
+    rechnet. Starlette lässt den Generator dann liegen, statt ihn zu schließen."""
+    import asyncio
+
+    serve(env, letter, [("text", LONG)])
+    env.monkeypatch.setattr(llm, "stream_answer_question", lambda *a, **kw: iter([LONG]))
+    kept = []  # wie auf dem Server: jemand hält den Generator noch, die Speicherbereinigung hilft nicht
+    original = routes_ask._ask_stream
+    env.monkeypatch.setattr(routes_ask, "_ask_stream", lambda *a, **kw: kept.append(original(*a, **kw)) or kept[-1])
+    body = json.dumps({"question": "Was ist Selbstorganisation?", "is_first_message": True, "conversation_id": CID}).encode()
+
+    async def run():
+        gone, sent = asyncio.Event(), []
+
+        async def receive():
+            if not sent:
+                sent.append(1)
+                return {"type": "http.request", "body": body, "more_body": False}
+            await gone.wait()
+            return {"type": "http.disconnect"}
+
+        async def send(message):
+            if b'"type": "answer"' in message.get("body", b""):
+                gone.set()
+                await asyncio.sleep(0.2)
+
+        scope = {"type": "http", "asgi": {"version": "3.0", "spec_version": "2.3"}, "http_version": "1.1", "method": "POST",
+                 "scheme": "http", "path": "/api/ask", "raw_path": b"/api/ask", "query_string": b"", "root_path": "",
+                 "headers": [(b"host", b"testserver"), (b"content-type", b"application/json"),
+                             (b"content-length", str(len(body)).encode())],
+                 "client": ("1.2.3.4", 1), "server": ("testserver", 80)}
+        await main_module.app(scope, receive, send)
+
+    asyncio.run(run())
+    assert wait_for(lambda: env.bg) and [b[-1] for b in env.bg] == [rest]
+
+
 def test_served_a_closed_after_the_answer_still_starts_the_background(env):
     serve(env, "a")
     env.monkeypatch.setattr(llm, "stream_answer_question", lambda *a, **kw: iter([LONG]))
