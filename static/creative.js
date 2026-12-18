@@ -4,6 +4,7 @@ import { createTurnstileWidget } from '/turnstile.js';
 import { readNdjsonStream } from '/ndjson-stream.js';
 import { renderMarkdown } from '/markdown.js';
 import { createSpeechController } from '/speech.js';
+import { autoGrowTextarea } from '/autosize-input.js';
 import { buildAnswerFeedback } from '/answer-feedback.js';
 import { displayTitle, citationHref, citationLinkLabel, isHiddenForLang, translatedBadge } from '/source-lang.js';
 
@@ -228,16 +229,6 @@ async function maybeAutoSwitchLang(text) {
 // tatsächlich benötigten Inhalt zurücksetzen (Standard-Auto-Grow-Muster,
 // funktioniert plattformübergreifend ohne die neuere CSS-Eigenschaft
 // field-sizing, die noch nicht überall unterstützt wird).
-function autoGrowTextarea(el) {
-  el.style.height = 'auto';
-  // box-sizing: border-box (siehe input, textarea in style.css) heißt: die
-  // gesetzte Höhe muss den Rahmen mit einschließen, scrollHeight tut das
-  // nicht - ohne den Zuschlag bliebe die letzte Zeile um genau die
-  // Rahmenbreite abgeschnitten.
-  const borderHeight =
-    parseFloat(getComputedStyle(el).borderTopWidth) + parseFloat(getComputedStyle(el).borderBottomWidth);
-  el.style.height = `${el.scrollHeight + borderHeight}px`;
-}
 instructionField.addEventListener('input', () => autoGrowTextarea(instructionField));
 
 // Nutzerwunsch (Livegang-Vorbereitung, 2026-09-10): Umschalt+Enter sendet die

@@ -100,8 +100,7 @@ def test_autogrow_moved_to_autosize_input_and_shared():
 def test_feedback_dictation_one_controller_per_card_and_guarded_start():
     js = _js()
     assert "createSpeechController" in js and "from '/speech.js'" in js
-    card = js[js.index("function buildFeedback"):]
-    assert "createSpeechController({" in card[:card.index("\nfunction ", 10)]  # je Karte, nicht auf Seitenebene
+    assert "createSpeechController({" in js[js.index("function speechFor"):][:900]  # je Karte, einmal angelegt
     assert not re.search(r"^const \w+ = createSpeechController", js, flags=re.M)
     assert "startListening()" in js and re.search(r"try \{[^}]*startListening\(\)[^}]*\} catch", js, flags=re.S)
     assert "readOnly" in js and "joinDictation(" in js
@@ -111,8 +110,8 @@ def test_feedback_dictation_one_controller_per_card_and_guarded_start():
 def test_feedback_saved_before_leaving_and_on_page_hide():
     js = _js()
     assert "AbortSignal.timeout(10000)" in js
-    assert "cardsEl.inert = true" in js and "cardsEl.inert = false" in js
-    assert re.search(r"finally \{[^}]*cardsEl\.inert = false", js, flags=re.S)
+    assert "cardsEl.inert = true" in js
+    assert re.search(r"finally \{[^}]*busy = false;[^}]*cardsEl\.inert = locked", js, flags=re.S)  # Sperre löst im finally
     assert "addEventListener('pagehide'" in js and "addEventListener('visibilitychange'" in js
     assert "flushNow()" in js and "flush()" in js
     assert "answerReview.feedback.lost" in js

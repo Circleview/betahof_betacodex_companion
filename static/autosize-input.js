@@ -35,3 +35,16 @@ export function createAutosize(form, input, expandedClass) {
     input.style.overflowY = needed > maxHeight ? 'auto' : 'hidden';
   };
 }
+
+// Nutzerwunsch (2026-08-26, creative.js; seit Idee f92ffd8c hier, damit auch die Antwortbewertung es nutzt): Textfeld wächst mit dem
+// Inhalt mit, statt intern zu scrollen. Standard-Auto-Grow-Muster; field-sizing ist noch nicht überall unterstützt.
+export function autoGrowTextarea(el) {
+  el.style.height = 'auto';
+  // box-sizing: border-box (siehe input, textarea in style.css) heißt: die
+  // gesetzte Höhe muss den Rahmen mit einschließen, scrollHeight tut das
+  // nicht - ohne den Zuschlag bliebe die letzte Zeile um genau die
+  // Rahmenbreite abgeschnitten.
+  const borderHeight =
+    parseFloat(getComputedStyle(el).borderTopWidth) + parseFloat(getComputedStyle(el).borderBottomWidth);
+  el.style.height = `${el.scrollHeight + borderHeight}px`;
+}
