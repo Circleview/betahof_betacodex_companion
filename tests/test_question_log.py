@@ -540,3 +540,70 @@ def test_later_updates_keep_input_mode(tmp_path, monkeypatch):
     entry = question_log.get_entry(entry_id)
     assert entry["answer"] == "Antwort" and entry["rating"] == 4
     assert entry["input_mode"] == "voice"
+
+
+# Idee 31a81645: Note je Konversation (set_conversation_rating), am ersten Eintrag.
+def _conversation(tmp_path, monkeypatch, rounds=3):
+    _isolate(tmp_path, monkeypatch)
+    return [question_log.log_question(f"Frage {i}", conversation_id="k" * 32, first=i == 0) for i in range(rounds)]
+
+
+def _by_id():
+    return {e["id"]: e for e in question_log.list_entries()}
+
+
+def test_conversation_rating_lands_on_first_entry_only(tmp_path, monkeypatch):
+    ids = _conversation(tmp_path, monkeypatch)
+
+    assert question_log.set_conversation_rating(ids[2], 4) is True
+
+    entries = _by_id()
+    assert entries[ids[0]]["conversation_rating"] == 4
+    assert "rating" in entries[ids[0]]["event_types"]
+    assert all("conversation_rating" not in entries[i] and "rating" not in entries[i] for i in ids[1:])
+
+
+def test_conversation_rating_without_conversation_id_goes_to_the_entry(tmp_path, monkeypatch):
+    entry_id = _logged(tmp_path, monkeypatch)
+
+    assert question_log.set_conversation_rating(entry_id, 5) is True
+
+    assert question_log.list_entries()[0]["conversation_rating"] == 5
+
+
+def test_conversation_rating_second_try_changes_nothing(tmp_path, monkeypatch):
+    ids = _conversation(tmp_path, monkeypatch)
+    question_log.set_conversation_rating(ids[1], 4)
+
+    assert question_log.set_conversation_rating(ids[2], 1) is False
+
+    assert _by_id()[ids[0]]["conversation_rating"] == 4
+
+
+def test_conversation_rating_rejects_feedback_unknown_and_creative(tmp_path, monkeypatch):
+    _isolate(tmp_path, monkeypatch)
+    question_log.log_feedback("Frage", "Antwort", "up")
+    question_log.log_creative("Anweisung", "Text", False)
+    question_log.log_mcp("Anweisung", "Text")
+    before = question_log.list_entries()
+
+    for entry in before:
+        assert question_log.set_conversation_rating(entry["id"], 3) is False
+    assert question_log.set_conversation_rating("0" * 32, 3) is False
+    assert question_log.list_entries() == before
+
+
+def test_conversation_rating_returns_false_when_log_not_writable(tmp_path, monkeypatch):
+    ids = _conversation(tmp_path, monkeypatch)
+    question_log.QUESTION_LOG_FILE.write_bytes(b"[{kaputt")
+
+    assert question_log.set_conversation_rating(ids[0], 3) is False
+
+
+def test_set_rating_after_conversation_rating_adds_rating_event_type_once(tmp_path, monkeypatch):
+    ids = _conversation(tmp_path, monkeypatch)
+    question_log.set_conversation_rating(ids[0], 4)
+
+    assert question_log.set_rating(ids[0], 2) is True
+
+    assert _by_id()[ids[0]]["event_types"].count("rating") == 1

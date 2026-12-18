@@ -272,3 +272,73 @@ def test_filter_repo_matches_none_and_prompt_versions_are_listed(http):
 def test_filter_rejects_garbage(http):
     login(http, "admin@example.org", users.SYSTEM_ADMIN)
     assert http.get("/api/evaluation?a=../x").status_code == 422
+
+
+# --- Idee 31a81645: Note je Konversation ---
+
+R3_RANKS = {"x@example.org": rev("abc", {1: 1, 2: 2, 3: 3})}
+
+
+def _conv(conv_note, round_notes, variant="A", first_extra=None, **later_extra):
+    """Konversation 'k' mit je einer Runde je Eintrag in round_notes; Note am ersten Eintrag."""
+    out = []
+    for i, note in enumerate(round_notes):
+        extra = {"conversation_id": "k", "timestamp": str(i), "event_types": ["first_question" if i == 0 else "follow_up"]}
+        if i == 0:
+            extra.update(first_extra or {})
+            if conv_note is not None:
+                extra["conversation_rating"] = conv_note
+            extra["reviews"] = R3_RANKS
+        else:
+            extra.update(later_extra)
+        out.append(entry(rating=note, variant=variant, **extra))
+    return out
+
+
+def test_conversation_rating_beats_round_ratings():
+    out = evaluation.aggregate(_conv(5, [1, 2]))
+    assert out["a"]["usefulness"] == {"n": 1, "mean": 5, "sd": 0.0}
+    assert out["a"]["bubbles"] == [{"u": 5, "rank": 1, "count": 1}]
+
+
+def test_conversation_rating_alone_counts():
+    out = evaluation.aggregate(_conv(4, [None, None]))
+    assert out["a"]["usefulness"]["n"] == 1 and out["a"]["usefulness"]["mean"] == 4
+
+
+@pytest.mark.parametrize("where", ["first", "later"])
+def test_conversation_rating_counts_despite_fallback(where):
+    fb = {"variant_meta": {"b": {"fallback_from": "b"}}}
+    entries = _conv(5, [None, None, None], first_extra=fb if where == "first" else None, **(fb if where == "later" else {}))
+    out = evaluation.aggregate(entries)
+    assert out["a"]["usefulness"]["n"] == 1 and out["a"]["usefulness"]["mean"] == 5
+
+
+def test_without_conversation_rating_fallback_rule_still_applies():
+    fb = {"variant_meta": {"b": {"fallback_from": "b"}}}
+    out = evaluation.aggregate(_conv(None, [5, 3], **fb))
+    assert out["a"]["usefulness"]["mean"] == 5  # Runde 2 (Fallback) zählt nicht
+
+
+def test_conversation_rating_counts_for_served_variant():
+    out = evaluation.aggregate(_conv(2, [None], variant="B"))
+    assert out["b"]["usefulness"]["n"] == 1 and out["a"]["usefulness"]["n"] == 0
+
+
+def test_conversation_rating_survives_filtered_out_first_round():
+    all_entries = _conv(5, [None, None])
+    kept = all_entries[1:]  # Runde 1 fiel durch den Versionsfilter
+    assert evaluation.aggregate(kept)["a"]["usefulness"]["n"] == 0
+    out = evaluation.aggregate(kept, all_entries)
+    assert out["a"]["usefulness"]["n"] == 1 and out["a"]["usefulness"]["mean"] == 5
+
+
+def test_http_filter_keeps_conversation_rating_of_dropped_first_round(http):
+    login(http, "admin@example.org", users.SYSTEM_ADMIN)
+    first = question_log.log_question("F1", conversation_id="k" * 32, variant="A")
+    question_log.set_answer(first, "A1", served="a", prompts={"a": 1})
+    second = question_log.log_question("F2", conversation_id="k" * 32, first=False, variant="A")
+    question_log.set_answer(second, "A2", served="a", prompts={"a": 2})
+    question_log.set_conversation_rating(second, 5)
+    assert _usefulness_n(http.get("/api/evaluation?a=2").json()) == 1
+    assert _usefulness_n(http.get("/api/evaluation?a=1").json()) == 1
