@@ -694,7 +694,7 @@
   "answerReview.pageTitle": "Answer review – BetaCodex Chat",
   "answerReview.heading": "Answer review",
   "answerReview.kicker": "Real conversation from the log · new to you",
-  "answerReview.intro": "You see three variants of the same conversation in random order. Each variant led the conversation from start to finish; which one it is stays hidden. Rate each variant as a whole. Each rank can be used once on the rank bars (1 = best with regard to BetaCodex theory). Ranks already given are locked on the other variants. A second click on your rank frees it again. Use the trash can next to the bars to take a completely unsuitable variant out of the ranking. At least one variant stays in the ranking.",
+  "answerReview.intro": "Which variant does the most justice to BetaCodex theory? Read all three conversations in full and assign ranks 1 (best) to 3, each only once. Put completely unsuitable variants in the trash can.",
   "answerReview.loading": "Loading conversation …",
   "answerReview.noAccess": "This page is only available with the answer quality reviewer role or as a system admin.",
   "answerReview.loadFailed": "The conversation could not be loaded. Please try again later.",
