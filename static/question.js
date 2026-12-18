@@ -10,7 +10,7 @@ import { readNdjsonStream } from '/ndjson-stream.js';
 import { createAutosize } from '/autosize-input.js';
 import { buildAnswerFeedback } from '/answer-feedback.js';
 import {
-  buildAnswerRating, openConversationRating, shouldAskForRating, isRatingInFlight, RATING_MIN_READ_MS,
+  buildAnswerRating, openConversationRating, shouldAskForRating, isRatingInFlight, createReadClock,
 } from '/answer-rating.js?v=31a81645';
 import {
   CONVERSATION_STORAGE_KEY,
@@ -901,8 +901,7 @@ questionForm.addEventListener('submit', async (e) => {
     bubbleByTurn.set(turn, assistantBubble);
     saveConversationHistory();
     // Lesezeit der neuen Antwort beginnt jetzt (nur bei Erfolg; ein Fehler lässt sie weiterlaufen).
-    readMs = 0;
-    readSince = document.visibilityState === 'visible' ? performance.now() : null;
+    readClock.reset();
     // Fix (2026-08-31): attachConversationHandoff (siehe appendEditSourceLink/
     // appendViewSourceLink) prüft beim Bauen der Sidebar-Links
     // conversationHistory.length, um zu entscheiden, ob ein Handoff-Token
@@ -930,17 +929,9 @@ questionForm.addEventListener('submit', async (e) => {
 
 // --- Note der Konversation (Idee 31a81645) ---------------------------------
 let pendingAsks = 0;
-// Echte Sichtzeit der letzten Antwort: nur Zeit bei sichtbarem Tab zählt.
-let readMs = 0;
-let readSince = document.visibilityState === 'visible' ? performance.now() : null;
-document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') {
-    readSince = performance.now();
-  } else if (readSince !== null) {
-    readMs += performance.now() - readSince;
-    readSince = null;
-  }
-});
+// Echte Sichtzeit der letzten Antwort (nur sichtbarer Tab zählt).
+const readClock = createReadClock();
+document.addEventListener('visibilitychange', () => readClock.onVisibility());
 
 // Nur der Browser-Tab merkt sich "gezeigt/abgelehnt" (sessionStorage), nichts bleibt dauerhaft;
 // bei gesperrtem Speicher gilt die Modul-Variable (höchstens einmal je Seitenaufruf).
@@ -972,7 +963,6 @@ function isShown(node) {
 }
 
 function maybeAskForRating() {
-  const now = performance.now();
   const ask = shouldAskForRating({
     turns: conversationHistory,
     pendingAsks,
@@ -983,10 +973,9 @@ function maybeAskForRating() {
     blockingOpen: [...document.querySelectorAll('dialog, .popover, .footer-panel')].some(isShown),
     shown: readPromptFlag('ratingPromptShown') === conversationId,
     dismissed: readPromptFlag('ratingPromptDismissed') === '1',
-    readMs: readMs + (readSince !== null ? now - readSince : 0),
+    readMs: readClock.elapsed(),
   });
   if (!ask) return;
-  writePromptFlag('ratingPromptShown', conversationId);
   const logTurn = conversationHistory.findLast((turn) => typeof turn.log_id === 'string' && turn.log_id !== '');
   openConversationRating({
     logId: logTurn.log_id,
@@ -1001,6 +990,8 @@ function maybeAskForRating() {
     },
     onDismiss: () => writePromptFlag('ratingPromptDismissed', '1'),
   });
+  // Erst nach erfolgreichem showModal(): wirft es, bleibt die Konversation unmarkiert.
+  writePromptFlag('ratingPromptShown', conversationId);
 }
 
 // Desktop: Maus verlässt die Seite nach oben. Handy: Rückkehr in den Tab. Nicht im Embed.

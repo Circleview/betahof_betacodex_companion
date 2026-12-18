@@ -141,11 +141,36 @@ export function buildAnswerRating({ turn, onSent = () => {} }) {
 // sehr lange Wörter hart; Umbrüche werden Leerzeichen.
 export function shortenInput(text, max = 90) {
   const s = String(text).trim().replace(/\s+/g, ' ');
-  const graphemes = [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(s)].map((g) => g.segment);
+  // Intl.Segmenter fehlt in Firefox vor 125: dann Codepunkte (Emoji-Folgen könnten dort geteilt werden).
+  const graphemes =
+    typeof Intl.Segmenter === 'function'
+      ? [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(s)].map((g) => g.segment)
+      : Array.from(s);
   if (graphemes.length <= max) return s;
   const head = graphemes.slice(0, max).join('');
   const i = head.lastIndexOf(' ');
   return (i > head.length / 2 ? head.slice(0, i) : head).replace(/[\s,;:.–-]+$/, '') + ' …';
+}
+
+// Sichtzeit der letzten Antwort: nur Zeit bei sichtbarem Tab zählt. Zeit und Sichtbarkeit sind
+// austauschbar (Tests). onVisibility() bei jedem visibilitychange aufrufen.
+export function createReadClock(now = () => performance.now(), visible = () => document.visibilityState === 'visible') {
+  let ms = 0;
+  let since = visible() ? now() : null;
+  return {
+    reset() {
+      ms = 0;
+      since = visible() ? now() : null;
+    },
+    onVisibility() {
+      if (visible()) since = now();
+      else if (since !== null) {
+        ms += now() - since;
+        since = null;
+      }
+    },
+    elapsed: () => ms + (since !== null ? now() - since : 0),
+  };
 }
 
 // Reine Entscheidung "Popup jetzt zeigen?" - der Zustand kommt aus question.js.
@@ -243,5 +268,4 @@ export function openConversationRating({ logId, question, onRated, onDismiss }) 
   document.body.appendChild(dialog);
   dialog.showModal();
   dialog.focus({ preventScroll: true });
-  return dialog;
 }

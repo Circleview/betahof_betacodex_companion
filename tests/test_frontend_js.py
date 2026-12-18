@@ -6549,6 +6549,21 @@ def test_question_js_conversation_rating_trigger_rules():
     assert js.index("const note = conversationNote()") < js.index("conversationHistory.push(turn)")
 
 
+def test_chat_bubble_and_dialog_text_wrap_long_words():
+    css = (STATIC_DIR / "style.css").read_text()
+    for selector in (".chat-bubble", ".rating-dialog-about"):
+        m = re.search(r"^" + re.escape(selector) + r" \{(.*?)\}", css, re.S | re.M)
+        assert m and "overflow-wrap: anywhere" in m.group(1), selector
+
+
+def test_conversation_prompt_flag_written_after_show_modal_and_clock_is_shared():
+    js = (STATIC_DIR / "question.js").read_text()
+    body = js[js.index("function maybeAskForRating"):]
+    assert body.index("openConversationRating({") < body.index("writePromptFlag('ratingPromptShown'")
+    assert "RATING_MIN_READ_MS" not in js and "createReadClock()" in js
+    assert "return dialog" not in (STATIC_DIR / "answer-rating.js").read_text()
+
+
 def test_conversation_rating_dialog_css():
     css = (STATIC_DIR / "style.css").read_text()
     assert "--color-scrim: rgba(28, 28, 28, 0.5)" in css and "--color-scrim: rgba(0, 0, 0, 0.65)" in css
