@@ -12,9 +12,9 @@ STATIC = Path(__file__).resolve().parent.parent / "static"
 
 PAGES = [
     ("/datenschutz.html", "Speicher Ihres Browsers:",
-     ["Sprache", "Vorlesetempo", "Chatverlauf", "Kreativ-Modus", "Browser-Tab", "Folgefrage", "löschen"]),
+     ["Sprache", "Vorlesetempo", "Chatverlauf", "Kreativ-Modus", "Browser-Tab", "Folgefrage", "fünf Minuten", "löschen"]),
     ("/privacy.html", "Your browser's storage:",
-     ["language", "reading speed", "chat history", "creative mode", "browser tab", "follow-up question", "delete"]),
+     ["language", "reading speed", "chat history", "Creative Mode", "browser tab", "follow-up question", "five minutes", "delete"]),
 ]
 
 
