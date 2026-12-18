@@ -54,20 +54,33 @@ export const pageBlocks = (blocks, visibleCount) => blocks.slice(0, visibleCount
 
 // Idee bcf23cb8/6293338a: Zeilen für alle Varianten außer der ausgespielten (entry.variant, fehlend = A). Reine Daten;
 // Text, Status und Modell setzt question-log.js per textContent ein.
+const servedKey = (entry) => (entry.variant || 'A').toLowerCase();
+
+function variantRow(key, text, meta) {
+  return {
+    key,
+    text: text || '',
+    status: (meta && meta.status) || 'ok',
+    model: (meta && meta.model) || '',
+    costEur: meta && meta.cost_eur != null ? meta.cost_eur : null,
+  };
+}
+
 export function variantRows(entry) {
   const texts = entry.variants || {};
   const meta = entry.variant_meta || {};
-  const served = (entry.variant || 'A').toLowerCase();
+  const served = servedKey(entry);
   return ['a', 'b', 'c']
     .filter((key) => key !== served)
     .filter((key) => texts[key] || meta[key])
-    .map((key) => ({
-      key,
-      text: texts[key] || '',
-      status: (meta[key] && meta[key].status) || 'ok',
-      model: (meta[key] && meta[key].model) || '',
-      costEur: meta[key] && meta[key].cost_eur != null ? meta[key].cost_eur : null,
-    }));
+    .map((key) => variantRow(key, texts[key], meta[key]));
+}
+
+// Angaben zur ausgespielten Antwort (Modell, Kosten, Status); null ohne Meta (Altbestand, Schalter aus).
+export function servedRow(entry) {
+  const key = servedKey(entry);
+  const meta = (entry.variant_meta || {})[key];
+  return meta ? variantRow(key, '', meta) : null;
 }
 
 // Aufklappbar, wenn es eine Antwort gibt oder nur Varianten-Meta (z. B. Chat-Antwort fehlt).

@@ -6652,7 +6652,7 @@ def test_question_log_shows_rating_mark_via_text_content_and_hidden_filter():
 def test_question_log_shows_served_variant_with_textcontent_and_cache_bust():
     # Idee 6293338a: Marke "Ausgespielt: X" in Zeile und Details, fehlend = A.
     js_source = (STATIC_DIR / "question-log.js").read_text()
-    assert "question-log-blocks.js?v=6293338a" in js_source
+    assert "question-log-blocks.js?v=f3899f2d" in js_source
     assert "String(entry.variant || 'A').toUpperCase()" in js_source
     assert js_source.count("servedLabel(entry)") == 2
 

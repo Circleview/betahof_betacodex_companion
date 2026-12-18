@@ -1,6 +1,6 @@
 import { initI18n, t, getLang } from '/i18n.js';
 import { initAuth } from '/auth.js';
-import { buildBlocks, hasDetails, pageBlocks, rowsSettled, shortId, variantRows } from '/question-log-blocks.js?v=6293338a';
+import { buildBlocks, hasDetails, pageBlocks, rowsSettled, servedRow, shortId, variantRows } from '/question-log-blocks.js?v=f3899f2d';
 
 // Backlog #97, erweitert 2026-09-01: zeigt GET /api/question-log
 // chronologisch (neueste zuerst), nach Kalendertag gruppiert - gleiches
@@ -217,21 +217,25 @@ function buildRatingMark(entry, conversation = false) {
 // Idee 6293338a: ausgespielte Variante (entry.variant, fehlend = A), nur textContent.
 const servedLabel = (entry) => t('questionLog.served', { letter: String(entry.variant || 'A').toUpperCase() });
 
+// Kopfzeile "Name · Modell · Kosten · Status", gleich für ausgespielte und übrige Varianten; ohne row nur der Name.
+function variantHead(label, row) {
+  if (!row) return label;
+  const euro = new Intl.NumberFormat(getLang() === 'de' ? 'de-DE' : 'en-US', { style: 'currency', currency: 'EUR' });
+  const statusKey = `questionLog.variantStatus.${row.status}`;
+  const status = t(statusKey) === statusKey ? row.status : t(statusKey);
+  return [label, row.model, row.costEur == null ? '' : euro.format(row.costEur), status].filter(Boolean).join(' · ');
+}
+
 // Idee bcf23cb8: B und C (Antwort, Modell, Kosten, Status) unter der Chat-Antwort.
 // Alles per textContent; Status ist ein freier String und gehört nie in className.
 function renderVariants(container, rows) {
   container.replaceChildren();
-  const euro = new Intl.NumberFormat(getLang() === 'de' ? 'de-DE' : 'en-US', { style: 'currency', currency: 'EUR' });
   rows.forEach((row) => {
     const block = document.createElement('section');
     block.className = 'question-log-variant';
     const head = document.createElement('p');
     head.className = 'question-log-variant-head';
-    const statusKey = `questionLog.variantStatus.${row.status}`;
-    const status = t(statusKey) === statusKey ? row.status : t(statusKey);
-    head.textContent = [row.key.toUpperCase(), row.model, row.costEur == null ? '' : euro.format(row.costEur), status]
-      .filter(Boolean)
-      .join(' · ');
+    head.textContent = variantHead(row.key.toUpperCase(), row);
     block.appendChild(head);
     if (row.text) {
       const text = document.createElement('p');
@@ -363,7 +367,7 @@ function buildEntryElement(entry, k, n, blockStart) {
     details.appendChild(summary);
     const servedHead = document.createElement('p');
     servedHead.className = 'question-log-variant-head';
-    servedHead.textContent = servedLabel(entry);
+    servedHead.textContent = variantHead(servedLabel(entry), servedRow(entry));
     servedHead.title = t('questionLog.servedTitle');
     details.appendChild(servedHead);
     const answer = document.createElement('p');
