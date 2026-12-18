@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const STATIC = fileURLToPath(new URL('../../static/', import.meta.url));
-const REAL = new Set(['speech.js', 'ndjson-stream.js', 'question-log-blocks.js', 'autosize-input.js']);
+const REAL = new Set(['speech.js', 'ndjson-stream.js', 'question-log-blocks.js', 'autosize-input.js', 'answer-review-rank.js', 'answer-review-feedback.js']);
 
 export async function resolve(specifier, context, next) {
   if (specifier.startsWith('/') && !specifier.startsWith('//')) {

@@ -84,7 +84,7 @@ function buildFeedback(slot) {
   fb.label = mk('label', 'review-feedback-label', { htmlFor: `review-fb-text-${slot}` });
   const counter = document.createElement('small');
   fb.count = document.createElement('span');
-  counter.append(fb.count, ` / ${FEEDBACK_MAX}`);
+  counter.append(fb.count, document.createTextNode(` / ${FEEDBACK_MAX}`));
   top.append(fb.label, counter);
   const row = mk('div', 'review-feedback-row');
   fb.textarea = mk('textarea', 'review-feedback-text', { id: `review-fb-text-${slot}` });

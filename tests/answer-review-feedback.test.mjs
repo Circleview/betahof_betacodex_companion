@@ -8,8 +8,8 @@ const deferred = () => { let resolve, reject; const p = new Promise((a, b) => { 
 function setup(initial = {}, sendImpl) {
   const calls = [];
   const events = [];
-  const send = (slot, text, opts) => { calls.push({ slot, text, keepalive: Boolean(opts && opts.keepalive) }); return sendImpl ? sendImpl(slot, text) : Promise.resolve(); };
-  const saver = createFeedbackSaver({ entryId: 'e1', initial, send, debounceMs: 15, onStatus: (slot, s) => events.push([slot, s]) });
+  const send = (slot, text) => { calls.push({ slot, text }); return sendImpl ? sendImpl(slot, text) : Promise.resolve(); };
+  const saver = createFeedbackSaver({ initial, send, debounceMs: 15, onStatus: (slot, s) => events.push([slot, s]) });
   return { saver, calls, events };
 }
 
@@ -87,15 +87,15 @@ test('Fehler behält den Text; flush() versucht es erneut und meldet Erfolg erst
   assert.equal(calls.length, 3, 'bestätigter Stand wird nicht noch mal gesendet');
 });
 
-test('flush() sendet sofort ohne Entprellung, flushNow() mit keepalive', async () => {
+test('flush() und flushNow() senden sofort ohne Entprellung', async () => {
   const { saver, calls } = setup();
   saver.set(1, 'a');
   assert.equal(await saver.flush(), true);
-  assert.deepEqual(calls, [{ slot: 1, text: 'a', keepalive: false }]);
+  assert.deepEqual(calls, [{ slot: 1, text: 'a' }]);
   saver.set(3, 'b');
   saver.flushNow();
   await wait(5);
-  assert.deepEqual(calls[1], { slot: 3, text: 'b', keepalive: true });
+  assert.deepEqual(calls[1], { slot: 3, text: 'b' });
   await wait(40);
   assert.equal(calls.length, 2, 'Entprell-Timer ist abgeräumt');
 });
@@ -130,4 +130,16 @@ test('pending: zeigt ungesicherte Slots', async () => {
   assert.equal(saver.pending(), true);
   await saver.flush();
   assert.equal(saver.pending(), false);
+});
+
+test('nach gescheitertem PUT ist der Serverstand unbekannt: Text löschen sendet trotzdem ""', async () => {
+  let fail = true;
+  const { saver, calls } = setup({}, () => (fail ? Promise.reject(new Error('x')) : Promise.resolve()));
+  saver.set(1, 'text');
+  await wait(60);
+  assert.equal(calls.length, 1);
+  fail = false;
+  saver.set(1, '');
+  assert.equal(await saver.flush(), true);
+  assert.deepEqual(calls.at(-1), { slot: 1, text: '' });
 });
