@@ -12,6 +12,7 @@
   --color-on-conversation: #fff;
   --color-focus: #1c1c1c;
   --color-success: #2e7d32;
+  --color-scrim: rgba(28, 28, 28, 0.5);
   --color-cover-sand: #f7f3ea;
   --color-cover-rose: #f3dcd5;
   --color-cover-mint: #d5e8e2;
@@ -57,6 +58,7 @@
     --color-on-accent: #1c1c1c;
     --color-focus: #e8e4de;
     --color-success: #6cc070;
+    --color-scrim: rgba(0, 0, 0, 0.65);
     --color-cover-sand: #302b25;
     --color-cover-rose: #3a2b28;
     /* Gedämpft statt sattes Grün: passt zur warmen Dunkel-Palette. */
@@ -1163,6 +1165,8 @@ body:not(.chat-started) #question-form {
   padding: 0.75rem 1.1rem;
   max-width: 85%;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+  /* Lange Wörter ohne Leerzeichen (Eingabe, URL) brechen um, statt die Seite zu weiten. */
+  overflow-wrap: anywhere;
 }
 
 .chat-message--user .chat-bubble {
@@ -1631,6 +1635,157 @@ button.send-button {
   height: 30px;
   font-size: 0.82rem;
   color: var(--color-success);
+}
+
+/* Fenster zur Note der ganzen Konversation (Idee 31a81645, answer-rating.js):
+   mittig am Desktop, schmal als Sheet unten. Skala wie unter der Antwort, nur größer. */
+.rating-dialog {
+  width: min(420px, calc(100vw - 2rem));
+  max-width: none;
+  max-height: calc(100dvh - 2rem);
+  padding: 0;
+  overflow-y: auto;
+  border: 1px solid var(--color-text);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+  color: var(--color-text);
+  animation: rating-dialog-in 0.2s ease-out;
+}
+
+.rating-dialog:focus {
+  outline: none;
+}
+
+.rating-dialog::backdrop {
+  background: var(--color-scrim);
+}
+
+@keyframes rating-dialog-in {
+  from {
+    transform: translateY(10px);
+    opacity: 0;
+  }
+}
+
+.rating-dialog-inner {
+  position: relative;
+  padding: 24px;
+}
+
+.rating-dialog-title {
+  margin: 0 40px 6px 0;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 1.5rem;
+  line-height: 1.25;
+  text-transform: none;
+  text-wrap: balance;
+}
+
+.rating-dialog-about {
+  margin: 0 0 18px;
+  font-size: 0.9rem;
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.rating-dialog .answer-rating-scale {
+  width: auto;
+}
+
+.rating-dialog .answer-rating-buttons {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+}
+
+.rating-dialog .answer-rating-btn {
+  width: 100%;
+  height: 52px;
+  border-color: var(--color-text);
+  font-size: 1.1rem;
+}
+
+.rating-dialog .answer-rating-btn::after {
+  content: none;
+}
+
+.rating-dialog .answer-rating-btn:hover:not(:disabled) {
+  background: var(--color-text);
+  color: var(--color-bg);
+}
+
+.rating-dialog-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.rating-dialog-close:hover {
+  color: var(--color-text);
+}
+
+.rating-dialog-dismiss {
+  display: block;
+  min-height: 44px;
+  margin: 12px auto -10px;
+  padding: 0 8px;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 0.9rem;
+  color: var(--color-text-muted);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.rating-dialog-status {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  font-weight: 600;
+  color: var(--color-success);
+}
+
+.rating-dialog-status:empty {
+  display: none;
+}
+
+.rating-dialog-status--error {
+  margin-top: 12px;
+  font-size: 0.9rem;
+  font-weight: 400;
+  color: var(--color-danger);
+}
+
+@media (max-width: 600px) {
+  .rating-dialog {
+    width: 100%;
+    max-height: calc(100dvh - 1rem);
+    margin: auto 0 0;
+    border-width: 1px 0 0;
+  }
+
+  .rating-dialog-inner {
+    padding-bottom: calc(24px + env(safe-area-inset-bottom));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rating-dialog {
+    animation: none;
+  }
 }
 
 /* Kopieren-Icon rechts neben den Daumen - gleicher Abstand wie zwischen

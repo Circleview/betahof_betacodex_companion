@@ -30,6 +30,8 @@ def test_fixed_notices_are_bilingual():
     de, en = _i18n("de"), _i18n("en")
     assert "A, B oder C" in de["evaluation.servedNote"] and "onlyANote" not in de
     assert "A, B or C" in en["evaluation.servedNote"] and "onlyANote" not in en
+    assert "Konversationsnote" in de["evaluation.servedNote"]
+    assert "conversation rating" in en["evaluation.servedNote"]
     assert de["index.viewEvaluation"] == "Auswertung" and en["index.viewEvaluation"] == "Evaluation"
     assert "Beta-Kodex" in de["evaluation.pageTitle"] and "BetaCodex" in en["evaluation.pageTitle"]
 

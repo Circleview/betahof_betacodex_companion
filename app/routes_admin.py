@@ -500,8 +500,9 @@ def get_evaluation(
     entries = question_log.list_entries()
     wanted = {k: (None if v == "repo" else int(v)) for k, v in (("a", a), ("b", b), ("c", c)) if v is not None}
     # Idee 9f755652: Einträge ohne "prompts" (Altbestand) fallen beim Filtern heraus.
+    # F1: aggregate bekommt den vollen Bestand für die Konversationsnote (erste Runde kann herausfallen).
     kept = [e for e in entries if all(k in (e.get("prompts") or {}) and e["prompts"][k] == v for k, v in wanted.items())]
-    return {"variants": evaluation.aggregate(kept), "prompt_versions": _prompt_options(entries)}
+    return {"variants": evaluation.aggregate(kept, entries), "prompt_versions": _prompt_options(entries)}
 
 
 @router.get("/api/source-tracking")
@@ -532,7 +533,8 @@ def submit_answer_rating(
     if ratelimit.is_rate_limited(f"answer-rating-ip:{client_ip}", max_requests=30, window_seconds=3600):
         raise HTTPException(429, i18n.get_message("rate_limited", x_lang))
     if _should_log_question_event(request):
-        question_log.set_rating(payload.log_id, payload.rating)
+        rate = question_log.set_conversation_rating if payload.scope == "conversation" else question_log.set_rating
+        rate(payload.log_id, payload.rating)
     return MessageOut(detail=i18n.get_message("feedback_sent", x_lang))
 
 

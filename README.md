@@ -65,6 +65,13 @@ Assistent das offen, statt zu spekulieren.
   das Fragen-Log zeigt die Marke „n/5 · A“ (bzw. B/C). Die Datenschutzerklärung DE/EN zieht mit demselben Schalter
   mit: Der Server liefert den Absatz zur Bewertung nur bei an aus
   (Markierungen `<!-- answer-rating:on/off -->` in den Seiten).
+- Note je Konversation (Idee 31a81645, gleicher Schalter): Nach einer Konversation fragt ein Fenster
+  („Wie nützlich war diese Konversation?“, Skala 1–5), wenn der Mauszeiger die Seite oben verlässt
+  (am Handy: Rückkehr zur Seite) und die letzte Antwort mindestens 10 s sichtbar war. Nicht im Embed.
+  `POST /api/answer-rating` mit `scope: "conversation"` speichert `conversation_rating` einmalig am
+  ersten Eintrag der Konversation; die Auswertung zählt dann nur diese Note. Das Fragen-Log zeigt sie
+  als Marke „Note der Konversation“ (Filter „Bewertung“ prüft beide Noten). Ob das Fenster gezeigt
+  oder abgelehnt wurde, steht nur in `sessionStorage` des Tabs. Datenschutzerklärung DE/EN ergänzt.
 - Inline-Bild: Das Modell kennt die gezeigten Quellen-Bilder (Alt-Text,
   Dateiname, Seite) und setzt höchstens EINEN Marker `[bild:n.m]` (Ausschnitt
   n, Bild m) hinter den Absatz, den das Bild klar veranschaulicht – kein Bild
@@ -832,6 +839,7 @@ Commit-/Tag-Nachrichten in Git.
 
 | Version | Wesentliche Änderungen |
 |---|---|
+| v0.125.0 | **Popup: Wie nützlich war diese Konversation? (Idee 31a81645)**: Wer im Chat noch nichts bewertet hat, sieht beim Verlassen der Seite (Maus oben hinaus, am Handy bei der Rückkehr in den Tab) ein Fenster mit der Skala 1–5 und der eigenen ersten Eingabe (höchstens 90 Zeichen). Ein Klick genügt. Erst nach 10 s Lesezeit, höchstens einmal je Konversation, nach „Nicht jetzt“ Ruhe bis zum Schließen des Tabs, nie im Embed. Die Note gilt für die ganze Konversation (`conversation_rating` am ersten Eintrag), hat in der Auswertung Vorrang vor Einzelnoten und zählt für die zugeteilte Variante, auch nach einem Fallback. Das Fragen-Log zeigt sie als „Note der Konversation“. Nur bei `ANSWER_VARIANTS_ENABLED`. Datenschutzerklärung DE/EN ergänzt. Mit behoben: Lange Wörter ohne Leerzeichen machten die Chatseite am Handy zu breit. **Warum:** Wenige bewerten von selbst; die Frage kommt im passenden Moment und kostet einen Klick. 3175 pytest, 150 Node-Tests. |
 | v0.124.0 | **Feedback je Variante in der Antwortbewertung (Idee f92ffd8c)**: Unter den Rängen jeder Variante klappt „Feedback geben“ ein Textfeld auf (bis 2000 Zeichen, wächst mit, auch per Mikrofon, wenn der Browser das kann). Der Text speichert sich selbst (`PUT /api/answer-review/{id}/feedback`) und liegt im Fragen-Log bei der richtigen Variante; die Bewertung bleibt blind, Feedback ist immer freiwillig. Mobil sind Karten und Leiste randlos und die Knöpfe gleich breit, ab 701 px stehen Text und Knöpfe rechts; Tooltip am Mülleimer gekürzt, „neu für dich“ entfernt. Datenschutzerklärung DE/EN ergänzt. Mit behoben: Ein ungültiges Unicode-Zeichen in einer Eingabe ergibt 422 statt 500. **Warum:** Ränge allein sagen nicht, was an einer Variante gut oder schlecht ist; das Feedback soll später in die Entwicklung der Varianten einfließen. 129 Node-Tests, 3135 Python-Tests. |
 | v0.123.0 | **Fragen-Log zeigt die Eingabeart (Idee f0284ebb)**: Jede Chat-Frage trägt im Fragen-Log ein Etikett „Eingesprochen“ oder „Eingetippt“ (Feld `input_mode`, auch Folgefragen und Embed; nur der Mikrofon-Knopf zählt als eingesprochen, alte Einträge bleiben ohne Etikett). Mit behoben: Senden während der Aufnahme schickte die Frage später ein zweites Mal ab, und nach einem Erkennungsfehler startete das Mikrofon erst beim zweiten Klick (Chat und Kreativ-Modus). Datenschutzerklärung DE/EN: Eingabeart ergänzt, Absatz zur Spracheingabe korrigiert (je nach Browser gehen Audiodaten an dessen Anbieter). **Warum:** sichtbar machen, wie oft die Spracheingabe genutzt wird. 108 Node-Tests, 3112 Python-Tests. |
 | v0.122.3 | **Fix: Kürzere Anleitung in der Antwortbewertung**: Der Einleitungstext auf `/answer-review.html` (DE/EN) nennt nur noch Leitfrage, Rangvergabe und Mülleimer; die Bedien-Details (gesperrte Ränge, Rang freigeben, mindestens eine Variante bleibt) stehen weiter in den Tooltips. 90 Node-Tests, 3094 Python-Tests. |

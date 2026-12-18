@@ -11,6 +11,9 @@
 - "feedback" (Nutzerwunsch 2026-09-01): Daumen-hoch/-runter zu einer
   konkreten Antwort (siehe static/question.js: attachFeedbackButtons).
 
+Note je Konversation (Idee 31a81645): "conversation_rating" (1-5) steht einmalig am ersten Eintrag der
+Konversation (set_conversation_rating; Popup im Chat, Variantenvergleich zählt sie vor den Rundennoten).
+
 Antwortbewertung (Idee 6c29251b), nur bei ANSWER_VARIANTS_ENABLED befüllt:
 - "variants": {"a": str, "b": str, "c": str} - drei Antwortvarianten zur
   selben Frage; "answer" bleibt die tatsächlich ausgespielte Antwort.
@@ -203,9 +206,28 @@ def set_rating(entry_id: str, rating: int) -> bool:
                 if "rating" in entry or not {"first_question", "follow_up"} & set(event_types):
                     return False
                 entry["rating"] = rating
-                event_types.append("rating")
+                if "rating" not in event_types:
+                    event_types.append("rating")
                 return _try_save(entries)
         return False
+
+
+def set_conversation_rating(entry_id: str, rating: int) -> bool:
+    """Idee 31a81645: Note 1-5 je Konversation, gespeichert am ersten Eintrag der Konversation
+    ("conversation_rating"). entry_id = irgendeine Runde. Nur Frage-Einträge, nur einmal; False bei
+    sonstigem Eintrag, vorhandener Note, unbekannter id oder nicht schreibbarem Log."""
+    with _question_log_lock:
+        entries = _writable()
+        if entries is None:
+            return False
+        first = next((g[0] for g in _turns(entries).values() if any(e["id"] == entry_id for e in g)), None)
+        if first is None or "conversation_rating" in first:
+            return False
+        first["conversation_rating"] = rating
+        event_types = first.setdefault("event_types", [])
+        if "rating" not in event_types:
+            event_types.append("rating")
+        return _try_save(entries)
 
 
 def log_feedback(

@@ -11631,3 +11631,122 @@ def test_privacy_pages_mention_input_mode_and_no_longer_claim_local_speech(path)
     assert ("eingesprochen oder als Text eingegeben" if path == "datenschutz.html"
             else "spoken using the microphone button or entered as text") in flat
     assert "vollständig lokal" not in flat and "entirely locally" not in flat
+
+
+# Idee 31a81645: Note je Konversation über scope="conversation".
+def _three_round_conversation(monkeypatch):
+    _rating_on(monkeypatch)
+    ids = [
+        question_log.log_question(f"Frage {i}", conversation_id="k" * 32, first=i == 0, variant="A")
+        for i in range(3)
+    ]
+    return ids
+
+
+def test_conversation_rating_endpoint_sets_note_on_first_entry(client, monkeypatch):
+    ids = _three_round_conversation(monkeypatch)
+
+    res = client.post("/api/answer-rating", json={"log_id": ids[2], "rating": 4, "scope": "conversation"})
+
+    assert res.status_code == 200
+    entries = {e["id"]: e for e in question_log.list_entries()}
+    assert entries[ids[0]]["conversation_rating"] == 4
+    assert all("conversation_rating" not in entries[i] and "rating" not in entries[i] for i in ids[1:])
+
+
+def test_conversation_rating_endpoint_second_note_changes_nothing(client, monkeypatch):
+    ids = _three_round_conversation(monkeypatch)
+    for rating in (4, 1):
+        assert client.post("/api/answer-rating", json={"log_id": ids[1], "rating": rating, "scope": "conversation"}).status_code == 200
+
+    assert {e["id"]: e for e in question_log.list_entries()}[ids[0]]["conversation_rating"] == 4
+
+
+def test_answer_scope_default_and_explicit_behave_as_before(client, monkeypatch):
+    ids = _three_round_conversation(monkeypatch)
+    assert client.post("/api/answer-rating", json={"log_id": ids[1], "rating": 2}).status_code == 200
+    assert client.post("/api/answer-rating", json={"log_id": ids[2], "rating": 3, "scope": "answer"}).status_code == 200
+
+    entries = {e["id"]: e for e in question_log.list_entries()}
+    assert entries[ids[1]]["rating"] == 2 and entries[ids[2]]["rating"] == 3
+    assert all("conversation_rating" not in e for e in entries.values())
+
+
+def test_conversation_rating_rejects_bad_scope_and_values(client, monkeypatch):
+    _rating_on(monkeypatch)
+    good = "a" * 32
+    for body in (
+        {"log_id": good, "rating": 3, "scope": "all"},
+        {"log_id": good, "rating": 3, "scope": ""},
+        {"log_id": good, "rating": 0, "scope": "conversation"},
+        {"log_id": good, "rating": 6, "scope": "conversation"},
+        {"log_id": good, "rating": "3", "scope": "conversation"},
+        {"log_id": good, "rating": True, "scope": "conversation"},
+    ):
+        assert client.post("/api/answer-rating", json=body).status_code == 422, body
+
+
+def test_conversation_rating_is_404_when_off(client, monkeypatch):
+    monkeypatch.delenv("ANSWER_VARIANTS_ENABLED", raising=False)
+
+    res = client.post("/api/answer-rating", json={"log_id": "a" * 32, "rating": 3, "scope": "conversation"})
+
+    assert res.status_code == 404
+
+
+def test_conversation_and_answer_ratings_share_the_rate_limit(client, monkeypatch):
+    _rating_on(monkeypatch)
+    bodies = [{"log_id": "b" * 32, "rating": 3}, {"log_id": "b" * 32, "rating": 3, "scope": "conversation"}]
+
+    codes = [client.post("/api/answer-rating", json=bodies[i % 2]).status_code for i in range(31)]
+
+    assert codes[:30] == [200] * 30 and codes[30] == 429
+
+
+def test_conversation_rating_unknown_and_foreign_entries_change_nothing(client, monkeypatch):
+    _rating_on(monkeypatch)
+    question_log.log_feedback("Frage", "Antwort", "up")
+    before = question_log.list_entries()
+
+    for log_id in ("b" * 32, before[0]["id"]):
+        res = client.post("/api/answer-rating", json={"log_id": log_id, "rating": 3, "scope": "conversation"})
+        assert res.status_code == 200
+    assert question_log.list_entries() == before
+
+
+def test_conversation_rating_in_dev_stores_nothing(client, monkeypatch):
+    monkeypatch.setenv("ANSWER_VARIANTS_ENABLED", "true")  # client-Fixture: IS_DEV_ENVIRONMENT True
+    entry_id = question_log.log_question("Frage")
+    before = question_log.list_entries()
+
+    res = client.post("/api/answer-rating", json={"log_id": entry_id, "rating": 3, "scope": "conversation"})
+
+    assert res.status_code == 200 and question_log.list_entries() == before
+
+
+def test_conversation_rating_by_system_admin_stores_nothing(anon_client, monkeypatch):
+    login(anon_client, "admin@test.local", users.SYSTEM_ADMIN)
+    _rating_on(monkeypatch)
+    entry_id = question_log.log_question("Frage")
+    before = question_log.list_entries()
+
+    res = anon_client.post("/api/answer-rating", json={"log_id": entry_id, "rating": 3, "scope": "conversation"})
+
+    assert res.status_code == 200 and question_log.list_entries() == before
+
+
+def test_question_log_entry_out_has_conversation_rating(admin_client):
+    entry_id = question_log.log_question("Frage", variant="A")
+    question_log.set_conversation_rating(entry_id, 5)
+
+    assert admin_client.get("/api/question-log").json()[0]["conversation_rating"] == 5
+    assert admin_client.get(f"/api/question-log/{entry_id}").json()["conversation_rating"] == 5
+
+
+def test_handoff_roundtrip_keeps_conversation_rating_and_rejects_6(client):
+    turn = {**_HANDOFF_TURN, "rating": 4, "conversation_rating": 4}
+    token = client.post("/api/conversation-handoff", json={"history": [turn]}).json()["token"]
+
+    assert client.get(f"/api/conversation-handoff/{token}").json()["history"][0]["conversation_rating"] == 4
+    bad = {**_HANDOFF_TURN, "conversation_rating": 6}
+    assert client.post("/api/conversation-handoff", json={"history": [bad]}).status_code == 422

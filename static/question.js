@@ -9,7 +9,9 @@ import { safeHttpUrl, isHiddenForLang } from '/source-lang.js';
 import { readNdjsonStream } from '/ndjson-stream.js';
 import { createAutosize } from '/autosize-input.js';
 import { buildAnswerFeedback } from '/answer-feedback.js';
-import { buildAnswerRating } from '/answer-rating.js';
+import {
+  buildAnswerRating, openConversationRating, shouldAskForRating, isRatingInFlight, createReadClock,
+} from '/answer-rating.js?v=31a81645';
 import {
   CONVERSATION_STORAGE_KEY,
   CONVERSATION_ID_STORAGE_KEY,
@@ -767,6 +769,7 @@ questionForm.addEventListener('submit', async (e) => {
 
   // Derselbe Turn wandert durch Rendern, Bewertung und Verlauf (log_id/rating).
   const turn = { question, log_id: null, rating: null };
+  pendingAsks += 1;
   try {
     const turnstileToken = await getTurnstileToken();
     const res = await fetchWithRetry('/api/ask', {
@@ -859,6 +862,9 @@ questionForm.addEventListener('submit', async (e) => {
           noticeBubble.textContent = t('index.autoLangSwitchNotice');
           chatMessages.insertBefore(noticeMessage, assistantMessage);
         }
+        // Hat die Konversation schon eine Note, übernimmt die neue Antwort sie (Skala gesperrt, ohne Dank).
+        const note = conversationNote();
+        if (note) Object.assign(turn, { rating: note, conversation_rating: note });
         speakBtn = renderAnswerText(assistantBubble, question, answer, turn);
         if (earlySources) {
           attachAnswerSources(assistantBubble, earlySources);
@@ -894,6 +900,8 @@ questionForm.addEventListener('submit', async (e) => {
     conversationHistory.push(turn);
     bubbleByTurn.set(turn, assistantBubble);
     saveConversationHistory();
+    // Lesezeit der neuen Antwort beginnt jetzt (nur bei Erfolg; ein Fehler lässt sie weiterlaufen).
+    readClock.reset();
     // Fix (2026-08-31): attachConversationHandoff (siehe appendEditSourceLink/
     // appendViewSourceLink) prüft beim Bauen der Sidebar-Links
     // conversationHistory.length, um zu entscheiden, ob ein Handoff-Token
@@ -914,8 +922,88 @@ questionForm.addEventListener('submit', async (e) => {
       pendingViaVoice = viaVoice;
       questionForm.requestSubmit();
     });
+  } finally {
+    pendingAsks -= 1;
   }
 });
+
+// --- Note der Konversation (Idee 31a81645) ---------------------------------
+let pendingAsks = 0;
+// Echte Sichtzeit der letzten Antwort (nur sichtbarer Tab zählt).
+const readClock = createReadClock();
+document.addEventListener('visibilitychange', () => readClock.onVisibility());
+
+// Nur der Browser-Tab merkt sich "gezeigt/abgelehnt" (sessionStorage), nichts bleibt dauerhaft;
+// bei gesperrtem Speicher gilt die Modul-Variable (höchstens einmal je Seitenaufruf).
+const promptMemory = {};
+function readPromptFlag(key) {
+  try {
+    const v = sessionStorage.getItem(key);
+    if (v !== null) return v;
+  } catch (err) {
+    // gesperrt: Rückfall unten
+  }
+  return promptMemory[key] ?? null;
+}
+function writePromptFlag(key, value) {
+  promptMemory[key] = value;
+  try {
+    sessionStorage.setItem(key, value);
+  } catch (err) {
+    // gesperrt: nur Modul-Variable
+  }
+}
+
+function conversationNote() {
+  return conversationHistory.find((turn) => Number.isInteger(turn.conversation_rating))?.conversation_rating ?? null;
+}
+
+function isShown(node) {
+  return node.getClientRects().length > 0;
+}
+
+function maybeAskForRating() {
+  const ask = shouldAskForRating({
+    turns: conversationHistory,
+    pendingAsks,
+    ratingInFlight: isRatingInFlight(),
+    inputEmpty: questionInput.value.trim() === '',
+    listening: isListening,
+    speaking: activeSpeakButton !== null,
+    blockingOpen: [...document.querySelectorAll('dialog, .popover, .footer-panel')].some(isShown),
+    shown: readPromptFlag('ratingPromptShown') === conversationId,
+    dismissed: readPromptFlag('ratingPromptDismissed') === '1',
+    readMs: readClock.elapsed(),
+  });
+  if (!ask) return;
+  const logTurn = conversationHistory.findLast((turn) => typeof turn.log_id === 'string' && turn.log_id !== '');
+  openConversationRating({
+    logId: logTurn.log_id,
+    question: conversationHistory[0].question,
+    onRated: (note) => {
+      // Die Kopie je Turn gibt es nur im Browser: das Handoff schneidet alte Turns ab.
+      conversationHistory.forEach((turn) => {
+        Object.assign(turn, { rating: note, conversation_rating: note });
+        bubbleByTurn.get(turn)?.querySelector('.answer-rating')?.showRating?.(note);
+      });
+      saveConversationHistory();
+    },
+    onDismiss: () => writePromptFlag('ratingPromptDismissed', '1'),
+  });
+  // Erst nach erfolgreichem showModal(): wirft es, bleibt die Konversation unmarkiert.
+  writePromptFlag('ratingPromptShown', conversationId);
+}
+
+// Desktop: Maus verlässt die Seite nach oben. Handy: Rückkehr in den Tab. Nicht im Embed.
+if (!embedExpandButton) {
+  const coarse = () => window.matchMedia('(pointer: coarse)').matches;
+  document.documentElement.addEventListener('mouseleave', (e) => {
+    if (e.clientY <= 0 && !coarse()) maybeAskForRating();
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && coarse()) maybeAskForRating();
+  });
+}
 
 // Fix (2026-09-01, real gemeldet: Frage verschwand nach kurzem Aufblitzen,
 // keine Antwort): stand vorher VOR der obigen questionForm.addEventListener
