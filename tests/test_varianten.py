@@ -337,6 +337,49 @@ def test_b_web_citations_become_numbers_at_sentence_end_like_a(env):
     assert [r["url"] for r in body["web_refs"]] == [REAL, other]
 
 
+def _cite(*pairs):
+    return [SimpleNamespace(type="web_search_result_location", url=u, cited_text=t) for u, t in pairs]
+
+
+def _cited_blocks(other):
+    """REAL zweimal per Beleg und dazwischen einmal als Link, other einmal."""
+    return _msg("", urls=(REAL, other)).content[:2] + [
+        SimpleNamespace(type="text", text="Erstens.", citations=_cite((REAL, "## **Stelle**\n eins"), (REAL, "Stelle zwei"))),
+        SimpleNamespace(type="text", text=f" Siehe [Artikel]({REAL})."),
+        SimpleNamespace(type="text", text=" Zweitens.", citations=_cite((other, "Andere Stelle"), (REAL, "Stelle drei"))),
+    ]
+
+
+def test_c_web_citations_become_numbers_and_cards_like_b(env):
+    other = "https://other.example.org/zwei"
+    env.claude.next_stream = FakeStream(_msg("", blocks=_cited_blocks(other)))
+    body = post(env, "c", offen=True).json()
+    assert body["answer"] == "Erstens [1]. Siehe Artikel [1]. Zweitens [2] [1]."
+    assert [r["url"] for r in body["web_refs"]] == [REAL, other]
+
+
+@pytest.mark.parametrize("variant", ["b", "c"])
+def test_web_cards_show_the_cited_passage_of_each_occurrence(env, variant):
+    other = "https://other.example.org/zwei"
+    env.claude.next_stream = FakeStream(_msg("", blocks=_cited_blocks(other)))
+    real, second = post(env, variant).json()["web_refs"]
+    # Vorkommen 2 ist ein Link ohne Beleg der API: kein Highlight, nie die Stelle eines anderen Satzes
+    assert real["highlighted_texts"] == ["Stelle eins … Stelle zwei", "", "Stelle drei"]
+    assert real["text"] == "Stelle eins … Stelle zwei … Stelle drei"
+    assert second["text"] == "Andere Stelle" and second["highlighted_texts"] == ["Andere Stelle"]
+
+
+def test_c_invented_numbers_and_quotes_marker_do_not_touch_the_answer(env):
+    body = _c(env, f"Erfunden [3]. Web [x]({REAL}). {llm._QUOTES_MARKER} Rest bleibt.")
+    assert body["answer"].startswith("Erfunden. Web x [1].") and body["answer"].endswith("Rest bleibt.")
+
+
+def test_c_history_carries_no_source_numbers(env):
+    env.claude.next_stream = FakeStream(_msg("x"))
+    routes_varianten._run_c("Frage?", "de", None, False, [{"question": "F", "answer": "Satz eins [1]. Satz zwei [2]."}])
+    assert env.claude.calls[0]["messages"][1]["content"] == "Satz eins. Satz zwei."
+
+
 def test_b_unknown_curated_numbers_removed_before_web_numbers(env):
     # eine kuratierte Quelle: [1] bleibt, [0] und [2] (wäre sonst die Web-Karte) fallen weg
     body = _b_ok(env, f"Eins [1]. Erfunden [2]. Null [0]. Bild [bild:1.1] bleibt. Web [x]({REAL}).")
@@ -998,11 +1041,11 @@ def test_b_in_rollout_keeps_text_but_computes_no_highlights(env):
     assert calls == [] and src["text"] == "Text eins." and src["highlighted_texts"] == []
 
 
-def test_page_js_has_no_skill_c_link_and_makes_ab_citations_clickable():
+def test_page_js_has_no_skill_c_link_and_makes_citations_clickable_for_all_variants():
     js = (_VR / "varianten.js").read_text(encoding="utf-8")
     assert "variante-c" not in js and "skillCLink" not in js
     assert "from '/question-sources.js'" in js and "makeCitationsClickable(body, [...(data.sources || []), ...(data.web_refs || [])])" in js
-    assert "variant !== 'c'" in js  # C bleibt bei answerHtml/vr-cite
+    assert "const clickable" not in js  # auch C hat aufklappbare Web-Karten (Idee f3899f2d)
 
 
 def test_b_run_like_the_rollout_computes_no_highlights(env):
