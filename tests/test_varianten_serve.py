@@ -704,6 +704,20 @@ def test_chat_c_logs_only_web_cards_from_number_one(env):
     assert s["url"] == REAL and s["is_web_fallback"] is True and "a" not in entry()["variant_sources"]
 
 
+def test_chat_c_shows_numbers_and_logs_the_cited_passage(env):
+    stream = ScriptStream([("search",), ("text", LONG + " Belegt.")])
+    stream.current_message_snapshot.content[-1].citations = [
+        SimpleNamespace(type="web_search_result_location", url=REAL, cited_text="Die zitierte Stelle")]
+    serve(env, "c")
+    env.client.next = stream
+    events, _ = post(env)
+    answer = next(e for e in events if e["type"] == "answer")["answer"]
+    (card,) = next(e for e in events if e["type"] == "done")["sources"]
+    assert answer.endswith("Belegt [1].") and card["highlighted_texts"] == ["Die zitierte Stelle"]
+    (s,) = _logged(entry(), "c")
+    assert s["text"] == "Die zitierte Stelle" and s["highlighted_texts"] == ["Die zitierte Stelle"]
+
+
 def test_chat_b_client_gone_after_an_ok_result_still_logs_the_sources(env):
     serve(env, "b", [("text", SHORT + " [1]")])
     args = gen_args(env)

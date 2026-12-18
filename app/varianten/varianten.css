@@ -41,7 +41,6 @@
 /* Links wie #chat-messages a */
 .vr-answer a, .vr-skill-links a { color: var(--color-accent); text-decoration: underline; }
 .vr-answer a:hover, .vr-answer a:focus-visible, .vr-skill-links a:hover, .vr-skill-links a:focus-visible { color: var(--color-accent-hover); }
-.vr-cite { color: var(--vr-color); font-size: 0.85rem; }
 .vr-running { margin: 0; color: var(--color-text-muted); font-size: 0.85rem; }
 .vr-figure { margin: 0; display: flex; flex-direction: column; gap: 0.25rem; }
 .vr-figure img { max-width: 100%; height: auto; border: 1px solid var(--color-border); }

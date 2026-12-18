@@ -323,24 +323,44 @@ _CITE_MARK_RE = re.compile("\ue000([^\ue001]*)\ue001")
 _CITE_TAIL_RE = re.compile(r"[.!?:;,]?\s*\Z")
 
 
-def _text_with_cite_marks(content) -> str:
+def _text_with_cite_marks(content) -> tuple[str, dict[str, list[str]]]:
     """Wie _text_after_last_search, aber jeder Textblock mit Web-Beleg (citations der Websuche)
     bekommt an seinem Satzende (vor dem Satzzeichen) eine Marke je URL; _number_cite_marks
-    macht daraus [n] passend zur Web-Karte. Wie A: [n] am Satzende, nur wo das Modell belegt."""
+    macht daraus [n] passend zur Web-Karte. Wie A: [n] am Satzende, nur wo das Modell belegt.
+    Dazu je URL die zitierten Textstellen, eine je Marke (Idee f3899f2d: Ausschnitt der Web-Karte)."""
+    passages: dict[str, list[str]] = {}
     if not _text_after_last_search(content):
-        return ""
+        return "", passages
     last = max((i for i, b in enumerate(content) if b.type in llm._WEB_SEARCH_BLOCK_TYPES), default=-1)
     parts = []
     for block in content[last + 1:]:
         if block.type != "text":
             continue
         text = _PRIVATE_RE.sub("", block.text)  # Marken setzt nur der Code, nie das Modell
-        urls = dict.fromkeys(u for c in getattr(block, "citations", None) or [] if (u := getattr(c, "url", None)))
+        urls: dict[str, dict] = {}
+        for c in getattr(block, "citations", None) or []:
+            if u := getattr(c, "url", None):
+                quote = re.sub(r"\*+|#+ ", "", getattr(c, "cited_text", None) or "")  # Markdown der Webseite
+                quote = " ".join(_CONTROL_RE.sub(" ", quote).split())
+                urls.setdefault(u, {})[quote] = None
+        for u, quotes in urls.items():
+            passages.setdefault(u, []).append(" … ".join(filter(None, quotes)))
         if urls:
             cut = _CITE_TAIL_RE.search(text).start()
             text = text[:cut] + "".join(f"\ue000{u}\ue001" for u in urls) + text[cut:]
         parts.append(text)
-    return "".join(parts).strip()
+    return "".join(parts).strip(), passages
+
+
+def _occurrence_passages(text: str, passages: dict[str, list[str]]) -> dict[str, list[str]]:
+    """Textstelle je späterem [n] einer URL, in Reihenfolge des Textes (wie highlighted_texts im Chat).
+    Ein Markdown-Link wird auch zu [n], hat aber keinen Beleg der API: leere Stelle."""
+    queues = {u: iter(p) for u, p in passages.items()}
+    out: dict[str, list[str]] = {}
+    for m in re.finditer(f"{_CITE_MARK_RE.pattern}|{web_search_tool.MD_LINK_RE.pattern}", text):
+        mark, link = m.group(1), m.group(3)
+        out.setdefault(mark or link, []).append(next(queues[mark], "") if mark else "")
+    return out
 
 
 _CITE_NUMBER_RE = re.compile(r" ?\[(\d+)\]")
@@ -475,8 +495,10 @@ def _as_chat_refs(result: dict, offset: int = 0) -> list[ChunkRef]:
         url = src["url"]
         title = src.get("title") or src.get("domain") or url
         key = hashlib.sha1(url.encode()).hexdigest()[:12]
+        passages = src.get("passages") or []
         refs.append(ChunkRef(
-            chunk_id=f"web:{key}", source_id=f"web:{key}", title=title, url=url, position=offset + i, text="",
+            chunk_id=f"web:{key}", source_id=f"web:{key}", title=title, url=url, position=offset + i,
+            text=" … ".join(dict.fromkeys(filter(None, passages))), highlighted_texts=passages if any(passages) else [],
             is_web_fallback=True, images=[ImageRef(src=images[url], alt=title[:300])] if url in images else [],
         ))
     return refs
@@ -498,14 +520,14 @@ def _finish_claude(variant, model, started, message, usage_dict, stop, **kw):
 
 
 def _finish_claude_unchecked(variant, model, started, message, usage_dict, stop, offer_allowed=False, lang="de", sources=None,
-                   web_pics=True, cite_marks=False):
+                   web_pics=True):
     """Antwort bereinigen (nur echte Links, gültige Bild-Marker) und Bilder suchen."""
     if message is None:
         return _result(variant, model, started, status="timeout")
     real = web_search_tool.real_search_result_urls(message)
-    text = _text_with_cite_marks(message.content) if cite_marks else _text_after_last_search(message.content)
+    text, passages = _text_with_cite_marks(message.content)
     quotes = {}
-    if cite_marks:  # B: ---QUOTES---Block abtrennen (wie A), Zitate nur für die Markierung beim Klick
+    if variant == "b":  # ---QUOTES---Block abtrennen (wie A), Zitate nur für die Markierung beim Klick
         text, _, block = text.partition(llm._QUOTES_MARKER)  # nicht parse_answer_and_quotes: das kürzt "Antwort" am Anfang
         text = text.strip()
         for m in llm._QUOTE_LINE_RE.finditer(block):
@@ -517,17 +539,17 @@ def _finish_claude_unchecked(variant, model, started, message, usage_dict, stop,
     if offer_allowed and KEIN_BEZUG in text:
         text, offer, real = NO_TOPIC_HINT[lang], True, set()
     offered = [len(s["images"]) for s in sources or []]
-    if not cite_marks:
-        text = _PRIVATE_RE.sub("", text)
     text = llm.filter_image_markers(_drop_unreal_links(_CONTROL_RE.sub("", text), real), offered)
     cited = _cited_urls(message.content, text, real)
-    if cite_marks:  # Nummern wie _links_to_cards: Web-Karten hinter den kuratierten Quellen
-        text = _number_cite_marks(_drop_unknown_numbers(text, len(sources or [])), cited, len(sources or []))
+    passages = _occurrence_passages(text, passages)
+    # Nummern wie _links_to_cards: Web-Karten hinter den kuratierten Quellen (C hat keine: ab 1)
+    text = _number_cite_marks(_drop_unknown_numbers(text, len(sources or [])), cited, len(sources or []))
     titles = _titles(message.content)
     web_images_out = web_image_entries(cited) if web_pics else []
     return _result(
         variant, model, started, status=status, answer=text, offer=offer, sources=sources or [],
-        web_sources=[{"url": u, "title": titles.get(u, ""), "domain": urlsplit(u).hostname or ""} for u in cited],
+        web_sources=[{"url": u, "title": titles.get(u, ""), "domain": urlsplit(u).hostname or "",
+                      "passages": passages.get(u, [])} for u in cited],
         web_images=web_images_out, **_with_cost(usage_dict), **({"quotes": quotes} if quotes else {}),
     )
 
@@ -572,7 +594,7 @@ def _run_b(question: str, lang: str, email: str | None, history=(), web_pics: bo
         )
         sources = [_slim(r) for r in _redact_restricted_refs(with_images, sources_by_id, True)]
         result = _finish_claude("b", MODEL_B, started, message, usage_dict, stop_reason, lang=lang, sources=sources,
-                                web_pics=web_pics, cite_marks=True)
+                                web_pics=web_pics)
         result["prompt_version"] = version
         if highlights and embedding is not None:  # wie im Chat (ohne Zitate: lokaler Satz), kein Modellaufruf
             try:  # Fehler hier darf die bezahlte Antwort nicht zum Spaltenfehler machen
@@ -596,6 +618,8 @@ def _run_c(question: str, lang: str, email: str | None, offen: bool, history=(),
         # Reine Standardantwort: keine Systemanweisung aus variante_c*.md (Datei bleibt liegen, wird nicht gelesen);
         # nur im Chat (offen=False) der Themen-Check, damit C dort keine themenfremden Fragen beantwortet.
         system = "" if offen else _C_THEMA
+        # Die [n] setzt die App, nicht das Modell: im Verlauf würden sie den Stil von C verfälschen.
+        history = [{**t, "answer": _drop_unknown_numbers(t.get("answer") or "", 0)} for t in history or []]
         message, usage_dict, stop_reason = _call_claude(
             MODEL_C, system, f"Frage: {question}", "varianten_c", email, qlang, history, on_event=on_event, stop=stop
         )
@@ -616,7 +640,10 @@ def variante_a(body: VariantenIn, request: Request, x_lang: str = Header(default
 
 @router.post("/api/varianten/b", dependencies=[Depends(_limit)])
 def variante_b(body: VariantenIn, request: Request, x_lang: str = Header(default=i18n.DEFAULT_LANG)):
-    result = _run_b(body.question, _lang(x_lang), _email(request), highlights=True, prompt="current")
+    return _with_web_refs(_run_b(body.question, _lang(x_lang), _email(request), highlights=True, prompt="current"))
+
+
+def _with_web_refs(result: dict) -> dict:
     # Wie im Chat: Web-Links werden "Text [n]" hinter den kuratierten Quellen, web_refs sind ihre Karten.
     offset = len(result.get("sources") or [])
     if result.get("answer"):
@@ -627,7 +654,7 @@ def variante_b(body: VariantenIn, request: Request, x_lang: str = Header(default
 
 @router.post("/api/varianten/c", dependencies=[Depends(_limit)])
 def variante_c(body: VariantenIn, request: Request, x_lang: str = Header(default=i18n.DEFAULT_LANG)):
-    return _run_c(body.question, _lang(x_lang), _email(request), body.offen)
+    return _with_web_refs(_run_c(body.question, _lang(x_lang), _email(request), body.offen))
 
 
 @router.post("/api/varianten/titel", dependencies=[Depends(_limit)])

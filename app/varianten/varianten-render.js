@@ -47,16 +47,6 @@ export function splitAtImageMarker(text, sources) {
   return { before: before.replace(ALL_MARKERS_RE, ''), image, after: after.replace(ALL_MARKERS_RE, '') };
 }
 
-// Markdown (HTML wird vorher maskiert, siehe markdown.js) plus Beleg-Nummern [n]
-// als eigene Spans.
-export function answerHtml(text, renderMarkdown) {
-  // Nur Text außerhalb von Tags (sonst träfe es z. B. href="...[1]...").
-  return renderMarkdown(text)
-    .split(/(<[^>]*>)/)
-    .map((part, i) => (i % 2 ? part : part.replace(/\[(\d{1,2})\]/g, '<span class="vr-cite">[$1]</span>')))
-    .join('');
-}
-
 export function formatCost(eur, incomplete, lang) {
   if (eur == null) return lang === 'en' ? 'unknown' : 'unbekannt'; // Idee c17c5b0f: unbekannt ist nicht 0
   const text = new Intl.NumberFormat(lang === 'en' ? 'en-GB' : 'de-DE', {

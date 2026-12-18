@@ -1,25 +1,24 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { renderMarkdown } from '../static/markdown.js';
-import { answerHtml, createRunGuard, formatCost, formatTotalCost, isSubmitShortcut, safeHref, safeImageSrc, splitAtImageMarker } from '../app/varianten/varianten-render.js';
+import { createRunGuard, formatCost, formatTotalCost, isSubmitShortcut, safeHref, safeImageSrc, splitAtImageMarker } from '../app/varianten/varianten-render.js';
 
 test('javascript:-Link wird kein <a>', () => {
-  const html = answerHtml('Klick [hier](javascript:alert(1)) jetzt', renderMarkdown);
+  const html = renderMarkdown('Klick [hier](javascript:alert(1)) jetzt');
   assert.ok(!html.includes('<a '));
   assert.ok(!html.includes('href'));
 });
 
 test('<script> in der Antwort bleibt Text', () => {
-  const html = answerHtml('<script>alert(1)</script> und <img src=x onerror=alert(1)>', renderMarkdown);
+  const html = renderMarkdown('<script>alert(1)</script> und <img src=x onerror=alert(1)>');
   assert.ok(!html.includes('<script'));
   assert.ok(!html.includes('<img'));
   assert.ok(html.includes('&lt;script&gt;'));
 });
 
-test('https-Link bleibt Link, Beleg [n] wird eigener Span', () => {
-  const html = answerHtml('Siehe [Quelle](https://example.org/a) [2].', renderMarkdown);
+test('https-Link bleibt Link', () => {
+  const html = renderMarkdown('Siehe [Quelle](https://example.org/a) [2].');
   assert.ok(html.includes('<a href="https://example.org/a">Quelle</a>'));
-  assert.ok(html.includes('<span class="vr-cite">[2]</span>'));
 });
 
 test('safeHref nur http(s)', () => {
@@ -63,12 +62,6 @@ test('Unbekannte Kosten (null) heißen "unbekannt", nie 0,0000 €', () => {
   assert.equal(formatCost(null, false, 'en'), 'unknown');
   assert.equal(formatCost(undefined, true, 'de'), 'unbekannt');
   assert.equal(formatCost(0, false, 'de'), '0,0000 €');
-});
-
-test('[n]-Ersetzen trifft nie Attribute (href mit [1])', () => {
-  const html = answerHtml('[Quelle](https://real.example/a[1]b) und [2]', renderMarkdown);
-  assert.ok(!/href="[^"]*<span/.test(html));
-  assert.ok(html.includes('<span class="vr-cite">[2]</span>'));
 });
 
 test('Laufzähler verwirft veraltete Antworten', () => {

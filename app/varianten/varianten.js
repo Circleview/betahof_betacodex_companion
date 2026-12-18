@@ -6,7 +6,7 @@ import { renderMarkdown } from '/markdown.js';
 import { createAutosize } from '/autosize-input.js';
 import { makeCitationsClickable } from '/question-sources.js';
 import { keepEditField, panelFor } from '/varianten/varianten-feintuning.js?v=knoepfe1';
-import { answerHtml, createRunGuard, el, formatCost, formatTotalCost, isSubmitShortcut, needsTitle, safeHref, safeImageSrc, splitAtImageMarker } from '/varianten/varianten-render.js?v=knoepfe1';
+import { createRunGuard, el, formatCost, formatTotalCost, isSubmitShortcut, needsTitle, safeHref, safeImageSrc, splitAtImageMarker } from '/varianten/varianten-render.js?v=knoepfe1';
 
 await initI18n();
 await initAuth();
@@ -112,21 +112,19 @@ function answerNode(variant, data, running) {
     box.append(el('p', null, t('varianten.errorGeneric', { detail: data.error })));
   }
   const { before, image, after } = splitAtImageMarker(data.answer || '', data.sources);
-  // A und B: [n] klappt wie im Chat die Quelle auf (Idee 9f755652); C hat nur Web-Links und bleibt bei vr-cite.
-  const clickable = variant !== 'c';
   const body = el('div', 'vr-answer-body');
   const addText = (text) => {
     if (!text.trim()) return;
     const div = el('div');
-    div.innerHTML = clickable ? renderMarkdown(text) : answerHtml(text, renderMarkdown);
+    div.innerHTML = renderMarkdown(text);
     body.append(div);
   };
   addText(before);
   if (image) body.append(figure(image.src, image.alt || image.title, t('varianten.imageSource', { domain: image.title })));
   addText(after);
   box.append(body);
-  // B: Web-Quellen hängen als web_refs hinter den kuratierten (Server zählt [n] genauso)
-  if (clickable) makeCitationsClickable(body, [...(data.sources || []), ...(data.web_refs || [])]);
+  // [n] klappt wie im Chat die Quelle auf; Web-Quellen von B und C hängen als web_refs hinter den kuratierten (Server zählt genauso)
+  makeCitationsClickable(body, [...(data.sources || []), ...(data.web_refs || [])]);
   (data.web_images || []).forEach((img) => {
     const src = safeImageSrc(img.src);
     if (src) box.append(figure(src, '', t('varianten.imageSource', { domain: img.domain })));
