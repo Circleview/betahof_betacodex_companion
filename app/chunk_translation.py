@@ -1,6 +1,7 @@
 """Idee daea2459: KI-Übersetzung eines Quellen-Ausschnitts (Chunk) ins Englische, per Klick.
 
-POST /api/chunk-translation {chunk_id} -> {translation, source_text}. Kein freier Text, Zielsprache fest "en".
+POST /api/chunk-translation {chunk_id, text} -> {translation}. "text" ist der angezeigte Ausschnitt und muss exakt dem
+gespeicherten Chunk entsprechen (sonst 409); übersetzt wird nur der gespeicherte Text. Zielsprache fest "en".
 Cache in data/chunk_translations.json (Schlüssel "chunk_id|en"), Kosten im Kanal "translate"."""
 import hashlib
 import logging
@@ -124,19 +125,23 @@ def translate_chunk(payload: ChunkTranslationIn, request: Request, x_lang: str =
     if entry.get("restricted") or entry.get("text_lang") in (None, "", "en"):
         raise not_found
 
+    # Veralteter Ausschnitt im Client: 409 ohne KI-Aufruf, ohne Limitverbrauch, auch bei Cache; nie der gespeicherte Text.
+    if payload.text != text:
+        raise HTTPException(409, i18n.get_message("chunk_translation_changed", x_lang))
+
     key = f"{payload.chunk_id}|en"
     digest = hashlib.sha256(text.encode()).hexdigest()
     hit = _read().get(key)
     if isinstance(hit, dict) and hit.get("hash") == digest and hit.get("v") == PROMPT_VERSION and hit.get("text"):
-        return {"translation": hit["text"], "source_text": text}
+        return {"translation": hit["text"]}
 
     # Neue Übersetzung kostet Geld: IP-Grenze zuerst (zählt nur hier), dann das Tageslimit aus dem Verbrauchslog.
     if ratelimit.is_rate_limited(f"chunk-translation-new-ip:{ip}", max_requests=HOUR_LIMIT, window_seconds=3600):
         raise HTTPException(429, i18n.get_message("rate_limited", x_lang))
     if _day_count() >= DAY_LIMIT:
-        raise HTTPException(429, i18n.get_message("rate_limited", x_lang))
+        raise HTTPException(429, i18n.get_message("chunk_translation_day_limit", x_lang))
     translation = _translate(text, main._get_current_user_email(request))  # außerhalb der Sperre
     if translation is None:
         raise HTTPException(502, i18n.get_message("chunk_translation_failed", x_lang))
     _write(lambda d: d.__setitem__(key, {"source_id": source_id, "hash": digest, "v": PROMPT_VERSION, "text": translation}))
-    return {"translation": translation, "source_text": text}
+    return {"translation": translation}

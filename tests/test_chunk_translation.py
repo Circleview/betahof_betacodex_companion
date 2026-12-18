@@ -61,8 +61,16 @@ def set_source(sid, **fields):
     jsonstore.save(main_module.SOURCES_FILE, sources)
 
 
-def post(c, chunk_id, **extra):
-    return c.post("/api/chunk-translation", json={"chunk_id": chunk_id, **extra})
+def post(c, chunk_id, text=None, lang=None, **extra):
+    """Schickt wie der Client den angezeigten Ausschnitt mit (Standard: der gespeicherte Chunk-Text)."""
+    if text is None:
+        sid, _, pos = chunk_id.partition("::")
+        try:
+            text = vectorstore.get_source_chunk_texts(sid)[int(pos)]
+        except Exception:
+            text = "irgendein Text"
+    headers = {"X-Lang": lang} if lang else {}
+    return c.post("/api/chunk-translation", json={"chunk_id": chunk_id, "text": text, **extra}, headers=headers)
 
 
 def stored():
@@ -75,7 +83,7 @@ def test_first_call_translates_and_second_comes_from_cache(anon_client, client, 
     assert r.status_code == 200
     body = r.json()
     assert body["translation"].startswith("# Self-organization")
-    assert body["source_text"] == vectorstore.get_source_chunk_texts(sid)[0]
+    assert set(body) == {"translation"}  # Idee daea2459 S1: nie der gespeicherte Text zurück
     assert len(fake.calls) == 1
     cost_entries = [e for e in usage.list_entries() if e["channel"] == "translate"]
     assert len(cost_entries) == 1 and cost_entries[0]["email"] is None
@@ -97,15 +105,50 @@ def test_call_parameters_and_cost_account_for_logged_in_user(client, fake):
     assert [e["email"] for e in usage.list_entries() if e["channel"] == "translate"] == [PFLEGER]
 
 
-def test_changed_chunk_text_is_translated_again(anon_client, client, fake):
+def test_changed_chunk_text_old_client_text_gets_409_new_text_is_translated_again(anon_client, client, fake):
     sid = add_source(client)
     post(anon_client, f"{sid}::0")
     vectorstore.delete_source_chunks(sid)
     new_text = DE_TEXT + " Neuer Satz, der die Länge nur wenig verändert und trotzdem anders ist."
     vectorstore.add_chunks([f"{sid}::0"], [new_text], [[1.0, 0.0]],
                            [{"source_id": sid, "position": 0, "title": "Quelle", "authors": ["A"], "date": "", "url": ""}])
-    r = post(anon_client, f"{sid}::0")
-    assert r.json()["source_text"] == new_text and len(fake.calls) == 2
+    assert post(anon_client, f"{sid}::0", text=DE_TEXT).status_code == 409  # Client zeigt noch den alten Text
+    assert len(fake.calls) == 1
+    r = post(anon_client, f"{sid}::0", text=new_text)
+    assert r.status_code == 200 and len(fake.calls) == 2
+
+
+@pytest.mark.parametrize("cached", [False, True])
+def test_wrong_text_gets_409_without_ai_call_limit_use_or_leak(anon_client, client, fake, cached, monkeypatch):
+    sid = add_source(client)
+    if cached:
+        post(anon_client, f"{sid}::0")
+    fake.calls.clear()
+    new_before = len([e for e in usage.list_entries() if e["channel"] == "translate"])
+    for wrong in (DE_TEXT + " ", DE_TEXT[:-5], "ganz anderer Text"):
+        r = post(anon_client, f"{sid}::0", text=wrong, lang="de")
+        assert r.status_code == 409
+        assert r.json()["detail"] == main_module.i18n.get_message("chunk_translation_changed", "de")
+        assert DE_TEXT not in r.text and "Selbstorganisation" not in r.text
+    assert post(anon_client, f"{sid}::0", text="x", lang="en").json()["detail"].startswith("This source has changed")
+    assert fake.calls == []
+    assert len([e for e in usage.list_entries() if e["channel"] == "translate"]) == new_before
+    # das Stundenlimit bleibt unberührt: 30 neue Übersetzungen gehen danach noch durch
+    ids = [add_source(client, text=f"Satz {i}: " + DE_TEXT) for i in range(29 if cached else 30)]
+    assert {post(anon_client, f"{i}::0").status_code for i in ids} == {200}
+
+
+def test_text_is_required_and_bounded(anon_client, client, fake):
+    sid = add_source(client)
+    assert anon_client.post("/api/chunk-translation", json={"chunk_id": f"{sid}::0"}).status_code == 422
+    assert post(anon_client, f"{sid}::0", text="").status_code == 422
+    assert post(anon_client, f"{sid}::0", text="x" * 20001).status_code == 422
+    assert fake.calls == []
+
+
+def test_404_comes_before_409(anon_client, client, fake):
+    sid = add_source(client, lang="en")
+    assert post(anon_client, f"{sid}::0", text="falsch").status_code == 404
 
 
 def test_other_prompt_version_is_translated_again(anon_client, client, fake):
@@ -170,7 +213,6 @@ def test_unavailable_chunks_return_404_without_ai_call_even_with_cache(anon_clie
 
 def test_extra_body_field_is_rejected(anon_client, client, fake):
     sid = add_source(client)
-    assert post(anon_client, f"{sid}::0", text="frei").status_code == 422
     assert post(anon_client, f"{sid}::0", target="fr").status_code == 422
     assert anon_client.post("/api/chunk-translation", json={"chunk_id": "x" * 201}).status_code == 422
     assert fake.calls == []
@@ -204,6 +246,21 @@ def test_301st_new_translation_per_day_is_limited_and_counts_from_usage_log(anon
     assert fake.calls == []
     ratelimit._request_log.clear()  # Speicherzähler leer: das Tageslimit gilt weiter
     assert post(anon_client, f"{sid}::0").status_code == 429
+
+
+def test_daily_limit_has_its_own_message_hour_limit_keeps_the_general_one(anon_client, client, fake):
+    sid = add_source(client)
+    now = datetime.now(timezone.utc).isoformat()
+    jsonstore.save(usage.USAGE_FILE, [{"ts": now, "channel": "translate"} for _ in range(300)])
+    de = post(anon_client, f"{sid}::0", lang="de").json()["detail"]
+    en = post(anon_client, f"{sid}::0", lang="en").json()["detail"]
+    assert de == "Das Tageslimit für neue Übersetzungen ist erreicht. Bitte morgen wieder versuchen."
+    assert en == "The daily limit for new translations has been reached. Please try again tomorrow."
+    jsonstore.save(usage.USAGE_FILE, [])
+    ids = [add_source(client, text=f"Satz {i}: " + DE_TEXT) for i in range(31)]
+    for i in ids[:30]:
+        post(anon_client, f"{i}::0")
+    assert post(anon_client, f"{ids[30]}::0", lang="en").json()["detail"] == main_module.i18n.get_message("rate_limited", "en")
 
 
 def test_299_entries_leave_room_for_exactly_one_more(anon_client, client, fake):

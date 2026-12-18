@@ -428,9 +428,11 @@ class MessageOut(BaseModel):
 
 
 class ChunkTranslationIn(BaseModel):
-    # Idee daea2459: nur die Chunk-ID, nie freier Text (kein offener Übersetzungs-Proxy).
+    # Idee daea2459: Chunk-ID plus der angezeigte Ausschnitt. Der Text wird nur verglichen, nie übersetzt:
+    # weicht er vom gespeicherten Chunk ab, gibt es 409 (kein offener Übersetzungs-Proxy, kein Auslesen des Volltexts).
     model_config = ConfigDict(extra="forbid")
     chunk_id: str = Field(min_length=1, max_length=200)
+    text: str = Field(min_length=1, max_length=20000)
 
 
 class SpeechIn(BaseModel):
