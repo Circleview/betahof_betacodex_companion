@@ -20,9 +20,10 @@ function storage(init = {}, { full = false } = {}) {
 // Lädt i18n.js frisch, wie ein Seitenaufruf. Gleiche Speicher-Objekte = gleicher Browser bzw. Tab.
 async function loadPage({ local = storage(), tab = storage(), search = '' } = {}) {
   const switcher = { children: [], append() {}, appendChild(b) { this.children.push(b); }, set innerHTML(_v) { this.children = []; } };
+  const listeners = {};
   globalThis.localStorage = local;
   globalThis.sessionStorage = tab;
-  globalThis.window = { location: { search, pathname: '/' } };
+  globalThis.window = { location: { search, pathname: '/', origin: 'https://chat.test' } };
   globalThis.history = { replaceState() {} };
   globalThis.fetch = async () => ({ json: async () => ({}) });
   globalThis.CustomEvent = class { constructor(type) { this.type = type; } };
@@ -32,10 +33,16 @@ async function loadPage({ local = storage(), tab = storage(), search = '' } = {}
     getElementById: (id) => (id === 'lang-switcher' ? switcher : null),
     createElement: () => ({ addEventListener(_type, fn) { this.click = fn; } }),
     dispatchEvent() {},
+    addEventListener(type, fn) { listeners[type] = fn; },
   };
   const mod = await import(`data:text/javascript,${encodeURIComponent(`${source}\n// ${run++}`)}`);
   await mod.initI18n();
-  return { ...mod, local, tab, click: (lang) => switcher.children.find((b) => b.textContent === lang.toUpperCase()).click() };
+  const press = (href, type = 'pointerdown') => {
+    const a = { href };
+    listeners[type]?.({ target: { closest: () => a } });
+    return a.href;
+  };
+  return { ...mod, local, tab, press, click: (lang) => switcher.children.find((b) => b.textContent === lang.toUpperCase()).click() };
 }
 
 test('automatische Umstellung bleibt im Tab', async () => {
@@ -93,4 +100,28 @@ test('voller Tab-Speicher (langer Chatverlauf) verhindert die Umstellung nicht',
   const page = await loadPage({ tab: storage({}, { full: true }) });
   await page.setLang('de');
   assert.equal(page.getLang(), 'de');
+});
+
+test('interner Link in neuen Tab nimmt die Tab-Sprache mit (Maus und Tastatur)', async () => {
+  const page = await loadPage();
+  await page.setLang('de');
+  for (const type of ['pointerdown', 'click']) {
+    const url = new URL(page.press('https://chat.test/import.html?source=a%26b&handoff=x#s2', type));
+    assert.equal(url.searchParams.get('lang'), 'de');
+    assert.equal(url.searchParams.get('source'), 'a&b');
+    assert.equal(url.searchParams.get('handoff'), 'x');
+    assert.equal(url.hash, '#s2');
+  }
+});
+
+test('fremde Links, Dateien und Links ohne Tab-Sprache bleiben unverändert', async () => {
+  const page = await loadPage();
+  const own = 'https://chat.test/import.html?source=1';
+  assert.equal(page.press(own), own, 'keine Tab-Sprache');
+  await page.setLang('de');
+  for (const href of ['https://example.org/a.html', 'https://chat.test/api/sources/1/file', 'mailto:x@example.org', '']) {
+    assert.equal(page.press(href), href);
+  }
+  await page.click('en');
+  assert.equal(page.press(own), own, 'eigene Wahl gilt ohnehin überall');
 });

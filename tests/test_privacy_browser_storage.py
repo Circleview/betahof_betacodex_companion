@@ -12,9 +12,9 @@ STATIC = Path(__file__).resolve().parent.parent / "static"
 
 PAGES = [
     ("/datenschutz.html", "Speicher Ihres Browsers:",
-     ["Sprache", "Vorlesetempo", "Chatverlauf", "Kreativ-Modus", "Browser-Tab", "Folgefrage", "fünf Minuten", "löschen"]),
+     ["Dauerhaft nur, wenn Sie", "selbst anklicken", "Sprache", "Vorlesetempo", "Chatverlauf", "Kreativ-Modus", "Browser-Tab", "Folgefrage", "fünf Minuten", "löschen"]),
     ("/privacy.html", "Your browser's storage:",
-     ["language", "reading speed", "chat history", "Creative Mode", "browser tab", "follow-up question", "five minutes", "delete"]),
+     ["Permanently only if you", "yourself", "language", "reading speed", "chat history", "Creative Mode", "browser tab", "follow-up question", "five minutes", "delete"]),
 ]
 
 
@@ -41,7 +41,7 @@ def test_storage_keys_are_covered_by_privacy_policy():
         keys |= set(re.findall(r"const \w*(?:STORAGE_KEY|RATING_PROMPT\w*) = '(\w+)'", source))
         keys |= set(re.findall(r"'(ratingPrompt\w+)'", source))
     assert keys == {
-        "lang", "speechRate", "conversationHistory", "conversationId",
+        "lang", "langChoice", "speechRate", "conversationHistory", "conversationId",
         "creativeDocument", "creativeSources", "creativeGeneration",
         "ratingPromptShown", "ratingPromptDismissed",
     }
