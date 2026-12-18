@@ -40,6 +40,16 @@ def aggregate(entries: list[dict], all_entries: list[dict] | None = None) -> dic
         for e in (entries if all_entries is None else all_entries)
         if isinstance(e.get("conversation_rating"), int)
     }
+    # Zugeteilte Variante je Konversation aus dem vollen Bestand: fallback_from einer Fallback-Runde
+    # (A sprang für B/C ein), sonst variant der ersten Runde. Unabhängig vom Versionsfilter.
+    assigned = {}
+    for group in question_log._turns(entries if all_entries is None else all_entries).values():
+        fallback = next(
+            (m["fallback_from"] for t in group for m in (t.get("variant_meta") or {}).values()
+             if isinstance(m, dict) and m.get("fallback_from")),
+            None,
+        )
+        assigned[group[0].get("conversation_id") or group[0]["id"]] = fallback or str(group[0].get("variant") or "").lower()
     points: dict[str, list[tuple[float, float]]] = {k: [] for k in "abc"}
     notes: dict[str, list[float]] = {k: [] for k in "abc"}
     ranks: dict[str, list[float]] = {k: [] for k in "abc"}
@@ -49,13 +59,16 @@ def aggregate(entries: list[dict], all_entries: list[dict] | None = None) -> dic
             if letter in ranks:
                 ranks[letter].append(rank)
         variant = str(turns[0].get("variant") or "").lower()
+        conv_key = turns[0].get("conversation_id") or turns[0]["id"]
+        if conv_key in conv_notes:
+            variant = assigned.get(conv_key, variant)
         ratings = [
             t["rating"] for t in turns
             # Idee 6293338a: A nach einem B/C-Fallback ist keine freie Ausspielung (sonst verzerrt die Auswertung).
             if isinstance(t.get("rating"), int)
             and not any(isinstance(m, dict) and m.get("fallback_from") for m in (t.get("variant_meta") or {}).values())
         ]
-        conv_note = conv_notes.get(turns[0].get("conversation_id") or turns[0]["id"])
+        conv_note = conv_notes.get(conv_key)
         if variant in notes and (conv_note is not None or ratings):
             note = conv_note if conv_note is not None else fmean(ratings)
             notes[variant].append(note)
