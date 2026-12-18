@@ -11554,3 +11554,80 @@ def test_privacy_pages_describe_anonymous_source_tracking():
     ):
         for needle in needles:
             assert needle in text, needle
+
+
+# Idee f0284ebb: Eingabeart (Mikrofon/Text) im Fragen-Log.
+@pytest.mark.parametrize("mode", ["voice", "text"])
+def test_ask_logs_input_mode(client, monkeypatch, mode):
+    monkeypatch.setattr(main_module, "IS_DEV_ENVIRONMENT", False)
+
+    client.post("/api/ask", json={"question": "Frage", "is_first_message": True, "input_mode": mode})
+
+    assert question_log.list_entries()[0]["input_mode"] == mode
+
+
+def test_ask_logs_input_mode_for_follow_up(client, monkeypatch):
+    monkeypatch.setattr(main_module, "IS_DEV_ENVIRONMENT", False)
+
+    client.post("/api/ask", json={"question": "Folge", "conversation_id": CID, "input_mode": "voice"})
+
+    entry = question_log.list_entries()[0]
+    assert entry["event_types"] == ["follow_up"] and entry["input_mode"] == "voice"
+
+
+@pytest.mark.parametrize("body_extra", [{}, {"input_mode": None}])
+def test_ask_without_input_mode_logs_no_key(client, monkeypatch, body_extra):
+    monkeypatch.setattr(main_module, "IS_DEV_ENVIRONMENT", False)
+    client.post("/api/sources", json={"title": "Q", "text": "Text."})
+
+    res = client.post("/api/ask", json={"question": "Frage", "is_first_message": True, **body_extra})
+
+    assert res.status_code == 200
+    assert "input_mode" not in question_log.list_entries()[0]
+
+
+@pytest.mark.parametrize("bad", ["audio", "", True, 1, "VOICE"])
+def test_ask_rejects_invalid_input_mode(client, monkeypatch, bad):
+    monkeypatch.setattr(main_module, "IS_DEV_ENVIRONMENT", False)
+
+    res = client.post("/api/ask", json={"question": "Frage", "input_mode": bad})
+
+    assert res.status_code == 422
+    assert question_log.list_entries() == []
+
+
+def test_ask_does_not_log_input_mode_in_dev_environment(client):
+    client.post("/api/ask", json={"question": "Frage", "input_mode": "voice"})
+
+    assert question_log.list_entries() == []
+
+
+def test_ask_does_not_log_input_mode_for_system_admin(anon_client, monkeypatch):
+    login(anon_client, "admin@test.local", users.SYSTEM_ADMIN)
+    monkeypatch.setattr(main_module, "IS_DEV_ENVIRONMENT", False)
+
+    anon_client.post("/api/ask", json={"question": "Frage", "input_mode": "voice"})
+
+    assert question_log.list_entries() == []
+
+
+def test_question_log_api_returns_input_mode_and_null_for_old_entries(admin_client):
+    question_log.log_question("Neu", input_mode="voice")
+    question_log.log_question("Alt")
+
+    lst = {e["text"]: e for e in admin_client.get("/api/question-log").json()}
+    single = admin_client.get(f"/api/question-log/{lst['Neu']['id']}").json()
+
+    assert lst["Neu"]["input_mode"] == "voice"
+    assert lst["Alt"]["input_mode"] is None
+    assert single["input_mode"] == "voice"
+
+
+@pytest.mark.parametrize("path", ["datenschutz.html", "privacy.html"])
+def test_privacy_pages_mention_input_mode_and_no_longer_claim_local_speech(path):
+    html = (Path(__file__).resolve().parent.parent / "static" / path).read_text(encoding="utf-8")
+    flat = " ".join(html.split())
+
+    assert ("eingesprochen oder als Text eingegeben" if path == "datenschutz.html"
+            else "spoken using the microphone button or entered as text") in flat
+    assert "vollständig lokal" not in flat and "entirely locally" not in flat
