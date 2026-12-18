@@ -206,6 +206,7 @@ class QuestionLogEntryOut(BaseModel):
     conversation_id: str | None = None
     # Idee 918e687b: Bewertung 1-5 und Antwortvariante; fehlen bei Altbestand.
     rating: int | None = None
+    conversation_rating: int | None = None  # Idee 31a81645: am ersten Eintrag der Konversation
     variant: str | None = None
     # Idee f0284ebb: "voice"/"text"; fehlt bei Altbestand, Kreativ, MCP.
     input_mode: str | None = None
@@ -221,6 +222,7 @@ class QuestionLogEntryOut(BaseModel):
 class AnswerRatingIn(BaseModel):
     log_id: str = Field(pattern="^[0-9a-f]{32}$")
     rating: StrictInt = Field(ge=1, le=5)  # StrictInt: true/"3" -> 422
+    scope: Literal["answer", "conversation"] = "answer"  # Idee 31a81645
 
 
 class FeedbackIn(BaseModel):
@@ -329,6 +331,7 @@ class ConversationTurnIn(BaseModel):
     # Idee 918e687b: Bewertung 1-5 (nur bei ANSWER_VARIANTS_ENABLED); sonst None.
     log_id: str | None = Field(None, pattern="^[0-9a-f]{32}$")
     rating: Literal[1, 2, 3, 4, 5] | None = None
+    conversation_rating: Literal[1, 2, 3, 4, 5] | None = None  # Idee 31a81645
 
 
 class ConversationHandoffIn(BaseModel):

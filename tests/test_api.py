@@ -11705,10 +11705,10 @@ def test_conversation_and_answer_ratings_share_the_rate_limit(client, monkeypatc
 
 def test_conversation_rating_unknown_and_foreign_entries_change_nothing(client, monkeypatch):
     _rating_on(monkeypatch)
-    feedback_id = question_log.log_feedback("Frage", "Antwort", "up")
+    question_log.log_feedback("Frage", "Antwort", "up")
     before = question_log.list_entries()
 
-    for log_id in ("b" * 32, feedback_id):
+    for log_id in ("b" * 32, before[0]["id"]):
         res = client.post("/api/answer-rating", json={"log_id": log_id, "rating": 3, "scope": "conversation"})
         assert res.status_code == 200
     assert question_log.list_entries() == before
