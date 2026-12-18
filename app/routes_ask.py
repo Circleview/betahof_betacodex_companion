@@ -5,6 +5,8 @@ import logging
 import os
 import time
 import uuid
+
+import anyio
 from fastapi import APIRouter, HTTPException, Header, Request
 from fastapi.responses import Response, StreamingResponse
 from urllib.parse import parse_qs, quote, urlsplit
@@ -330,6 +332,22 @@ def _ask_event_stream(
             varianten_rollout.start(log_id, question_text, history, lang, todo)
 
 
+class _ClosingStream(StreamingResponse):
+    """Schließt den Generator auch, wenn der Client weg ist (Idee f3899f2d): Starlette lässt ihn sonst
+    liegen, und sein finally (Fragen-Log, Hintergrund-Varianten) läuft nie."""
+
+    def __init__(self, content, **kw):
+        super().__init__(content, **kw)
+        self._generator = content
+
+    async def __call__(self, scope, receive, send):
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            with anyio.CancelScope(shield=True):
+                await anyio.to_thread.run_sync(self._generator.close)
+
+
 def _ask_stream(served, **args):
     """Idee 6293338a: die ausgespielte Variante (a/b/c) als NDJSON-Stream. B/C streamen live; fällt
     eine aus, bevor Text gesendet wurde, übernimmt A (der Grund steht in variant_meta)."""
@@ -647,7 +665,7 @@ def ask(question: QuestionIn, request: Request, x_lang: str = Header(default=i18
     )
 
     chunk_docs = [chunk_ref.text for chunk_ref in chunk_refs]
-    return StreamingResponse(
+    return _ClosingStream(
         _ask_stream(
             served,
             question_text=question.question,

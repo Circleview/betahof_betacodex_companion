@@ -39,7 +39,9 @@ def embed_passages(texts: list[str]) -> list[list[float]]:
     model = _get_model()
     prefixed = [f"passage: {t}" for t in texts]
     with _encode_lock:
-        return model.encode(prefixed, normalize_embeddings=True).tolist()
+        # Kleine Stapel: alle Texte eines Stapels werden auf den längsten aufgefüllt. Gemessen (Sätze aus
+        # 12 Abschnitten, 2 Threads): 32er 7,5 s, 4er 3,6 s, gleiche Ergebnisse (Idee f3899f2d).
+        return model.encode(prefixed, normalize_embeddings=True, batch_size=4).tolist()
 
 
 def embed_query(text: str) -> list[float]:
