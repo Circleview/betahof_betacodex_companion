@@ -50,8 +50,8 @@ Assistent das offen, statt zu spekulieren.
 - Chat-Oberfläche, Antworten erscheinen als Stream Wort für Wort statt
   nach langem Warten auf einmal.
 - Englische Oberfläche: Fremdsprachige Quellen zeigen den englischen Titel,
-  das Label „translated“ und einen Link über Google Translate. Quellen, die
-  sich so nicht übersetzen lassen (PDF, Audio, Video, YouTube, LinkedIn,
+  das Label „translated“ und zwei Links: „Original source (German)“ und
+  „Translate source with Google“. Quellen, die sich so nicht übersetzen lassen (PDF, Audio, Video, YouTube, LinkedIn,
   defekter Link), bleiben sichtbar (Link zum Original); nur geschützte
   (eingeschränkte) Quellen blendet die englische Oberfläche aus. Der
   Textausschnitt in der Quellenkarte lässt sich per Klick („Show AI
@@ -66,6 +66,8 @@ Assistent das offen, statt zu spekulieren.
   tatsächlich verwendete Textstelle – ein Klick springt zur passierten
   Original-Quelle und hebt die exakte Textpassage hervor, bei
   Video/Audio-Quellen inklusive Zeitstempel.
+- Ein Klick auf den Titel einer Quelle (Karte oder Liste) klappt ihre
+  KI-Zusammenfassung auf; nach außen führen nur die Links (Idee daea2459).
 - Bewertung 1–5 je Antwort (Idee 918e687b), hinter dem Schalter
   `ANSWER_VARIANTS_ENABLED` (seit v0.106.1 der eine Experiment-Schalter, Standard
   aus; aus = Daumen wie bisher). Die
@@ -444,8 +446,8 @@ Andere MCP-Clients brauchen die Adresse `https://companion.betahof.com/mcp`
   Das Mehr-Menü der Navigation greift, sobald die Leiste nicht in eine Zeile passt.
 - Quellen-Tracking (Idee ec21da55): zählt anonym, welche Quellen-Aktionen
   Gäste im Chat und Embed nutzen (Quellenangabe, Kurzbeschreibung, Original,
-  Autor:in, angeforderte KI-Übersetzung, davon über Google Translate geöffnete
-  Links, je Chat/Verwendete Quellen/Quellenliste) und wie viele neue
+  Autor:in, angeforderte KI-Übersetzung, über Google Translate geöffnete
+  Links – getrennt vom Original –, je Chat/Verwendete Quellen/Quellenliste) und wie viele neue
   Gast-Konversationen beginnen. Nur Tageszähler je Klickart in
   `data/source_tracking.json` (730 Tage), keine IP, Quelle oder Konto;
   Angemeldete zählen nie; `POST /api/track` (60/Min je IP, nicht im
