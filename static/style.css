@@ -7063,7 +7063,10 @@ details a {
   color: var(--color-accent);
 }
 
-.review-feedback-text:focus-visible,
+.review-feedback-text:focus-visible {
+  outline-offset: 0; /* bündig am Feldrand wie alle Felder, keine Doppellinie */
+}
+
 .review-feedback-toggle:focus-visible,
 .review-feedback-mic:focus-visible {
   outline: 3px solid var(--color-focus);
