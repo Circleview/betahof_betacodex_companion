@@ -468,9 +468,6 @@ const SECTION_SEND_ICON =
 // anzufassen) bleibt das gelöst, und Abbruch oder Erkennungsfehler (z.B.
 // Mikrofon verweigert) setzen den Zustand ebenfalls zurück.
 let sectionIsListening = false;
-// Anzahl Aufnahme-Enden, die zu einer beim Abschnittswechsel gestoppten
-// Aufnahme gehören und onListeningChange(false) noch auslösen werden.
-let staleSectionEnds = 0;
 let activeSectionIndex = null;
 let activeSectionTextarea = null;
 let activeSectionMicBtn = null;
@@ -488,12 +485,6 @@ const sectionSpeechController = createSpeechController({
     autoGrowTextarea(activeSectionTextarea);
   },
   onListeningChange: (listening) => {
-    // Spätes Ende der alten Aufnahme nach einem Abschnittswechsel (siehe
-    // onSectionMicClick): weder Zustand noch Ziel der neuen Aufnahme anfassen.
-    if (!listening && staleSectionEnds > 0) {
-      staleSectionEnds -= 1;
-      return;
-    }
     sectionIsListening = listening;
     activeSectionMicBtn?.classList.toggle('recording', listening);
     if (activeSectionTextarea) {
@@ -504,19 +495,12 @@ const sectionSpeechController = createSpeechController({
 });
 
 function onSectionMicClick(index, textarea, micBtn) {
-  if (sectionIsListening && activeSectionIndex === index) {
+  // Auch wenn noch ein ANDERER Abschnitt aufnimmt (nur Millisekunden möglich,
+  // toggleSectionPanel hat ihn schon gestoppt): nur stoppen. Ein start() vor
+  // onend wirft InvalidStateError, und der alte Text ginge an den neuen Abschnitt.
+  if (sectionIsListening) {
     sectionSpeechController.stopListening();
     return;
-  }
-  if (sectionIsListening) {
-    // Alten Abschnitt sofort freigeben; sein verspätetes onend wird ignoriert.
-    sectionSpeechController.stopListening();
-    staleSectionEnds += 1;
-    activeSectionMicBtn?.classList.remove('recording');
-    if (activeSectionTextarea) {
-      activeSectionTextarea.readOnly = false;
-      activeSectionTextarea.classList.remove('dictating');
-    }
   }
   activeSectionIndex = index;
   activeSectionTextarea = textarea;

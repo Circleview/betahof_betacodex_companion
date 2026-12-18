@@ -118,19 +118,22 @@ test('Abschnitt: nach Erkennungsfehler startet der nächste Klick wieder', async
   assert.equal(s.rec.starts, 2);
 });
 
-test('Abschnitt: Wechsel bei laufender Aufnahme - spätes Ende der alten Aufnahme verfälscht den neuen Zustand nicht', async () => {
+test('Abschnitt: Mikrofon-Klick vor dem Ende der alten Aufnahme startet nicht doppelt, der Text bleibt beim alten Abschnitt', async () => {
   const s = await boot();
   const a = await openSection(s, 1);
   const b = await openSection(s, 2);
   await a.micBtn.dispatch('click');
+  s.rec.say('kürzer fassen');
+  const startsBefore = s.rec.starts;
   await b.micBtn.dispatch('click');
+  assert.equal(s.rec.starts, startsBefore, 'kein start() bei laufender Aufnahme');
   await tick(50);
-  assert.equal(b.textarea.readOnly, true, 'neue Aufnahme bleibt aktiv');
-  assert.equal(b.micBtn.classList.contains('recording'), true);
-  assert.equal(a.textarea.readOnly, false, 'alter Abschnitt wieder frei');
-  assert.equal(a.micBtn.classList.contains('recording'), false);
-  // und die neue Aufnahme lässt sich per Klick beenden
-  const stopsBefore = s.rec.stops;
+  assert.equal(a.textarea.value, 'kürzer fassen');
+  assert.equal(b.textarea.value, '');
+  assert.equal(a.textarea.readOnly, false);
+  assert.equal(s.requests.length, 1);
+  // Danach genügt ein Klick für die neue Aufnahme.
   await b.micBtn.dispatch('click');
-  assert.equal(s.rec.stops, stopsBefore + 1);
+  assert.equal(s.rec.starts, startsBefore + 1);
+  assert.equal(b.textarea.readOnly, true);
 });
