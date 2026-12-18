@@ -94,7 +94,7 @@ test('Fremdsprachige Quelle: beschriftete Links (Original, Google) im Textbereic
 });
 
 test('KI-Übersetzung und Zusammenfassung stören sich nicht', async () => {
-  globalThis.fetch = async () => new Response(JSON.stringify({ translation: 'Translated text.', source_text: 'Originaltext Satz.' }), { status: 200 });
+  globalThis.fetch = async () => new Response(JSON.stringify({ translation: 'Translated text.' }), { status: 200 });
   const card = buildSourceInfo(SRC({ chunk_id: 'cboth' }), null);
   await toggle(card).dispatch('click');
   const tbtn = find(card, (e) => e.className === 'source-translation-btn');
