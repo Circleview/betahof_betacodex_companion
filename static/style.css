@@ -7574,3 +7574,97 @@ details a {
   font-weight: 600;
   line-height: 1.5;
 }
+
+/* Idee daea2459: KI-Übersetzung des Quellen-Ausschnitts (EN-UI, fremdsprachige Quelle). */
+.source-translation {
+  margin: 0 0 0.5rem;
+  font-size: 0.9rem;
+}
+
+.source-translation-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.35rem;
+  margin: 0 0 0.4rem;
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+}
+
+.source-translation-note .source-summary-icon {
+  flex: none;
+  padding-top: 0.15em;
+}
+
+.source-translation-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.75rem;
+  padding: 0 0.1rem;
+  background: none;
+  border: 0;
+  color: var(--color-text);
+  font-size: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.source-translation-btn:hover {
+  text-decoration-thickness: 2px;
+}
+
+.source-translation-btn:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.source-translation-btn:disabled {
+  cursor: progress;
+  text-decoration: none;
+  color: var(--color-text-muted);
+}
+
+.source-translation-status {
+  margin: 0.25rem 0 0;
+  color: var(--color-text);
+}
+
+.source-translation-status:empty {
+  display: none;
+}
+
+.source-translation-text {
+  margin: 0 0 0.5rem;
+  color: var(--color-text-muted);
+  white-space: pre-line;
+}
+
+/* Statistik (Idee daea2459): Klickart als Knopf mit Tooltip (Maus, Fokus, Antippen). */
+.eval-tip-btn {
+  display: inline;
+  max-width: 100%;
+  padding: 0.35rem 0;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  cursor: help;
+}
+
+.eval-tip-btn:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.eval-table .eval-sub-row td:first-child {
+  padding-left: 1.5rem;
+  color: var(--color-text-muted);
+}
+
+.eval-tracking-tip {
+  max-width: min(18rem, calc(100vw - 16px));
+}
