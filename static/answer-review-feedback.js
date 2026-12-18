@@ -15,10 +15,11 @@ export function joinDictation(basis, live) {
   return clipFeedback(head && tail ? `${head} ${tail}` : head || tail);
 }
 
-// Ein Saver je Eintrag (entry_id fest gebunden). send(slot, text, {keepalive}) liefert ein Promise und wirft bei Fehler.
+// Ein Saver je Eintrag (entry_id fest gebunden). send(slot, text) liefert ein Promise und wirft bei Fehler.
 // Je Slot läuft höchstens ein PUT; wer währenddessen tippt, bekommt danach den neuesten Stand gesendet.
 export function createFeedbackSaver({ send, initial = {}, debounceMs = 800, onStatus = () => {} }) {
   const SLOTS = [1, 2, 3];
+  const UNKNOWN = Symbol('unknown');
   const latest = {};
   const confirmed = {};
   const timers = {};
@@ -29,7 +30,7 @@ export function createFeedbackSaver({ send, initial = {}, debounceMs = 800, onSt
   const busy = (slot) => Boolean(running[slot]) && !running[slot].done;
   const dirty = (slot) => latest[slot] !== confirmed[slot];
 
-  function drain(slot, keepalive = false) {
+  function drain(slot) {
     if (busy(slot)) return running[slot].p;
     const rec = { done: false };
     running[slot] = rec;
@@ -38,12 +39,13 @@ export function createFeedbackSaver({ send, initial = {}, debounceMs = 800, onSt
         while (dirty(slot)) {
           const sent = latest[slot];
           status(slot, 'saving');
-          await send(slot, sent, { keepalive });
+          await send(slot, sent);
           confirmed[slot] = sent;
         }
         status(slot, 'saved');
         return true;
       } catch {
+        confirmed[slot] = UNKNOWN; // Serverstand unbekannt: auch ein späteres Leeren muss gesendet werden
         status(slot, 'failed');
         return false;
       } finally {
@@ -70,10 +72,11 @@ export function createFeedbackSaver({ send, initial = {}, debounceMs = 800, onSt
       clearTimers();
       return (await Promise.all(SLOTS.map((s) => drain(s)))).every(Boolean);
     },
-    // Für pagehide: sofort, ohne Warten, mit keepalive.
+    // Für pagehide: sofort, ohne Warten (der PUT trägt immer keepalive). Läuft für einen Slot schon ein PUT, folgt der
+    // neueste Stand erst nach dessen Antwort; ein paralleler PUT könnte den älteren überholen. Restrisiko beim Schließen.
     flushNow() {
       clearTimers();
-      SLOTS.forEach((s) => { if (dirty(s)) drain(s, true); });
+      SLOTS.forEach((s) => { if (dirty(s)) drain(s); });
     },
     pending() { return SLOTS.some(dirty); },
     dispose() { dead = true; clearTimers(); },

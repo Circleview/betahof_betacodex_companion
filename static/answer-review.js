@@ -114,7 +114,7 @@ function newFeedback(data) {
   fbs = list;
   saver = createFeedbackSaver({
     initial,
-    send: (slot, text, opts) => putFeedback(data.entry_id, slot, text, opts),
+    send: (slot, text) => putFeedback(data.entry_id, slot, text),
     onStatus: (slot, status) => { list[slot - 1].status = status; if (list === fbs) paintFeedback(list[slot - 1]); },
   });
 }
@@ -165,12 +165,12 @@ function paintMic(fb) {
   fb.live.textContent = rec ? t('answerReview.feedback.recording') : '';
 }
 
-async function putFeedback(id, slot, text, opts) {
+async function putFeedback(id, slot, text) {
   const res = await fetch(`/api/answer-review/${encodeURIComponent(id)}/feedback`, {
     method: 'PUT',
     headers: headers({ 'Content-Type': 'application/json' }),
     body: JSON.stringify({ slot, text }),
-    keepalive: Boolean(opts && opts.keepalive),
+    keepalive: true, // überlebt das Schließen der Seite
     signal: AbortSignal.timeout(10000),
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -236,12 +236,7 @@ async function stopAllRecording() {
   for (const sp of Object.values(speech)) {
     if (!sp.session) continue;
     sp.controller.stopListening();
-    if (!(await waitEnded(sp, 1500))) {
-      const s = sp.session;
-      sp.session = null;
-      if (s) { s.fb.textarea.readOnly = false; paintMic(s.fb); }
-      sp.waiters.splice(0);
-    }
+    if (!(await waitEnded(sp, 1500))) endSession(sp); // hängt: Sitzung verwerfen, späte Transkripte ändern nichts mehr
   }
 }
 
@@ -267,7 +262,7 @@ async function toggleMic(fb) {
   try {
     for (const o of others) {
       o.controller.stopListening();
-      if (!(await waitEnded(o, 1500))) return; // alte Aufnahme hängt: nicht starten, Zustand bleibt wie er ist
+      if (!(await waitEnded(o, 1500))) { endSession(o); return; } // alte Aufnahme hängt: verwerfen, nicht starten
     }
     if (entry && !busy) startRecording(fb);
   } finally {
@@ -303,6 +298,7 @@ function lockCards(message) {
   update();
 }
 
+window.addEventListener('resize', () => fbs.forEach((fb) => { if (fb.open) autoGrowTextarea(fb.textarea); }));
 window.addEventListener('pagehide', () => { if (saver) saver.flushNow(); });
 document.addEventListener('visibilitychange', () => {
   if (!saver) return;
@@ -574,8 +570,12 @@ function change(next) {
     .then(() => put(id, payload))
     .catch(async (err) => {
       saveFailed = true;
-      if (saver) await saver.flush(); // offenen Feedback-Text zuerst senden; bei gleichem Eintrag bleibt er ohnehin stehen
-      if (entry && entry.entry_id === id) await loadNext(err.message || t('answerReview.saveFailed'));
+      const sent = saver ? await saver.flush() : true; // offenen Feedback-Text zuerst senden; bei gleichem Eintrag bleibt er ohnehin stehen
+      if (entry && entry.entry_id === id) {
+        const message = err.message || t('answerReview.saveFailed');
+        await loadNext(message);
+        if (!sent && entry && entry.entry_id !== id) setStatus(`${message} ${t('answerReview.feedback.lost')}`);
+      }
     });
 }
 

@@ -7006,6 +7006,7 @@ details a {
 
 .review-feedback-text {
   flex: 1;
+  margin: 0; /* globale textarea-Regel setzt margin-top, das Feld säße unter dem Mikrofon */
   min-width: 0;
   min-height: 96px;
   resize: none;

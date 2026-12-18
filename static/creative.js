@@ -224,11 +224,7 @@ async function maybeAutoSwitchLang(text) {
   }
 }
 
-// Nutzerwunsch (2026-08-26): Anweisungsfeld soll mit dem eingegebenen Text
-// mitwachsen, statt intern zu scrollen - Höhe bei jeder Eingabe auf den
-// tatsächlich benötigten Inhalt zurücksetzen (Standard-Auto-Grow-Muster,
-// funktioniert plattformübergreifend ohne die neuere CSS-Eigenschaft
-// field-sizing, die noch nicht überall unterstützt wird).
+// Nutzerwunsch (2026-08-26): Anweisungsfeld wächst mit dem Text mit (autoGrowTextarea: autosize-input.js).
 instructionField.addEventListener('input', () => autoGrowTextarea(instructionField));
 
 // Nutzerwunsch (Livegang-Vorbereitung, 2026-09-10): Umschalt+Enter sendet die
