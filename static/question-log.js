@@ -196,18 +196,21 @@ function buildFeedbackBadge(feedback) {
 
 // Chip "Nutzernote ★★★☆☆ 3/5" (Idee 918e687b) - nur per textContent, Variante ist
 // ein freier String und gehört nie in className/innerHTML. Die Variante nur,
-// wenn kein "Ausgespielt"-Chip daneben steht.
-function buildRatingMark(entry) {
+// wenn kein "Ausgespielt"-Chip daneben steht. Idee 31a81645: dieselbe Marke für
+// die Note der ganzen Konversation (conversation_rating, ohne Variante).
+function buildRatingMark(entry, conversation = false) {
+  const value = conversation ? entry.conversation_rating : entry.rating;
   const span = document.createElement('span');
   span.className = 'question-log-rating-mark';
-  const n = Math.max(0, Math.min(5, Number(entry.rating) || 0));
+  const n = Math.max(0, Math.min(5, Number(value) || 0));
   const stars = document.createElement('span');
   stars.className = 'question-log-rating-stars';
   stars.setAttribute('aria-hidden', 'true');
   stars.textContent = '★'.repeat(n) + '☆'.repeat(5 - n);
-  const variant = entry.variant && !hasDetails(entry) ? ` · ${entry.variant}` : '';
-  span.append(`${t('questionLog.ratingLabel')} `, stars, ` ${entry.rating}/5${variant}`);
-  span.title = t('questionLog.ratingTitle');
+  const variant = !conversation && entry.variant && !hasDetails(entry) ? ` · ${entry.variant}` : '';
+  const prefix = conversation ? 'questionLog.conversationRating' : 'questionLog.rating';
+  span.append(`${t(`${prefix}Label`)} `, stars, ` ${value}/5${variant}`);
+  span.title = t(`${prefix}Title`);
   return span;
 }
 
@@ -329,6 +332,7 @@ function buildEntryElement(entry, k, n, blockStart) {
   }
 
   if (entry.rating) li.appendChild(buildRatingMark(entry));
+  if (entry.conversation_rating) li.appendChild(buildRatingMark(entry, true));
   const detailed = hasDetails(entry);
   if (detailed) {
     const served = document.createElement('span');
@@ -575,7 +579,7 @@ async function loadQuestionLog() {
     allEntries = await res.json();
     // Filter "Bewertung" nur zeigen, wenn überhaupt ein Eintrag bewertet ist.
     const ratingFilter = filterButtons.find((b) => b.dataset.eventType === 'rating');
-    if (ratingFilter) ratingFilter.hidden = !allEntries.some((e) => e.rating);
+    if (ratingFilter) ratingFilter.hidden = !allEntries.some((e) => e.rating || e.conversation_rating);
     applyFilter();
   } catch (err) {
     statusEl.textContent = t('questionLog.loadFailed');
