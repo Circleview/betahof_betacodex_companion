@@ -66,3 +66,72 @@ def test_sources_per_round_like_chat():
     assert "addEventListener('i18n:changed', onLangChange)" in js
     css = (STATIC / "style.css").read_text(encoding="utf-8")
     assert ".review-card-body .citation-card .citation-title-link" in css
+
+
+# --- Idee f92ffd8c: Feedback je Variante ---
+def _js():
+    return (STATIC / "answer-review.js").read_text(encoding="utf-8")
+
+
+def _css():
+    return (STATIC / "style.css").read_text(encoding="utf-8")
+
+
+def test_feedback_i18n_keys_exist_in_both_languages():
+    names = "open close edit label placeholder mic micStop recording saving saved failed lost".split()
+    for lang in ("de", "en"):
+        d = json.loads((STATIC / "i18n" / f"{lang}.json").read_text(encoding="utf-8"))
+        assert not [n for n in names if f"answerReview.feedback.{n}" not in d], lang
+    js = _js()
+    for n in names:
+        assert f"answerReview.feedback.{n}" in js, n
+
+
+def test_autogrow_moved_to_autosize_input_and_shared():
+    auto = (STATIC / "autosize-input.js").read_text(encoding="utf-8")
+    assert "export function autoGrowTextarea(" in auto
+    creative = (STATIC / "creative.js").read_text(encoding="utf-8")
+    assert "function autoGrowTextarea(" not in creative
+    for src in (creative, _js()):
+        # F6: ohne Query, NoCacheStaticFiles setzt no-cache schon
+        assert re.search(r"import \{[^}]*\bautoGrowTextarea\b[^}]*\} from '/autosize-input\.js';", src)
+
+
+def test_feedback_dictation_one_controller_per_card_and_guarded_start():
+    js = _js()
+    assert "createSpeechController" in js and "from '/speech.js'" in js
+    card = js[js.index("function buildFeedback"):]
+    assert "createSpeechController({" in card[:card.index("\nfunction ", 10)]  # je Karte, nicht auf Seitenebene
+    assert not re.search(r"^const \w+ = createSpeechController", js, flags=re.M)
+    assert "startListening()" in js and re.search(r"try \{[^}]*startListening\(\)[^}]*\} catch", js, flags=re.S)
+    assert "readOnly" in js and "joinDictation(" in js
+    assert "controller.supported" in js  # ohne Spracherkennung kein Mikrofon
+
+
+def test_feedback_saved_before_leaving_and_on_page_hide():
+    js = _js()
+    assert "AbortSignal.timeout(10000)" in js
+    assert "cardsEl.inert = true" in js and "cardsEl.inert = false" in js
+    assert re.search(r"finally \{[^}]*cardsEl\.inert = false", js, flags=re.S)
+    assert "addEventListener('pagehide'" in js and "addEventListener('visibilitychange'" in js
+    assert "flushNow()" in js and "flush()" in js
+    assert "answerReview.feedback.lost" in js
+    assert "maxlength" not in js.lower()  # zählt UTF-16, clipFeedback zählt Codepunkte
+    assert "detail" not in js[js.index("function putFeedback"):][:600]  # eigene Texte, bei 422 ist detail eine Liste
+
+
+def test_feedback_layout_css_matches_prototype():
+    css = _css()
+    assert "@media (max-width: 480px) {\n  .review-cards" not in css  # auf 700 px angehoben
+    mobile = css[css.index("@media (max-width: 700px)"):]
+    mobile = mobile[:mobile.index("\n}\n")]
+    assert ".review-cards" in mobile and "margin-inline: calc(50% - 50vw)" in mobile
+    assert ".review-next" in mobile and "width: 100%" in mobile
+    desk = css[css.index("@media (min-width: 701px)"):]
+    desk = desk[:desk.index("\n}\n")]
+    assert ".review-actions" in desk and "justify-content: flex-end" in desk and ".review-bar" in desk
+    fb = css[css.index(".review-feedback-text {"):][:400]
+    assert "min-height: 96px" in fb
+    tog = css[css.index(".review-feedback-toggle {"):][:500]
+    assert "min-height: 44px" in tog and "font-size: 0.85rem" in tog
+    assert ".review-feedback-toggle svg" in css and "width: 12px" in css[css.index(".review-feedback-toggle svg"):][:120]
