@@ -183,6 +183,16 @@ export function createSpeechController({
     recognition?.stop();
   }
 
+  // Bricht die Aufnahme ab, ohne den Text zu übergeben: Puffer leeren, damit
+  // onend keinen Text findet und onTranscript nicht ruft (stopListening
+  // sendet den Text dagegen absichtlich ab). onListeningChange(false) kommt
+  // wie sonst über onend.
+  function cancelListening() {
+    transcriptBuffer = '';
+    latestLiveText = '';
+    recognition?.abort();
+  }
+
   // sequenceToken verweist auf die aktuell laufende Vorlesung - jeder
   // speak()/stopSpeaking()-Aufruf ersetzt ihn, wodurch noch ausstehende
   // Callbacks einer bereits abgebrochenen Vorlesung sich selbst als
@@ -436,6 +446,7 @@ export function createSpeechController({
     supported,
     startListening,
     stopListening,
+    cancelListening,
     speak,
     stopSpeaking,
     getPlaybackRate,
