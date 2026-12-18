@@ -480,7 +480,7 @@ def test_reviewer_next_has_exactly_the_blind_fields(http):
     reviewer(http)
     seed()
     body = http.post("/api/answer-review/next").json()
-    assert set(body) == {"entry_id", "text", "title", "turns", "ranks", "bad"}
+    assert set(body) == {"entry_id", "text", "title", "turns", "ranks", "bad", "feedback"}
     dumped = json.dumps(body)
     assert "@" not in dumped and "conversation_id" not in dumped
 
@@ -617,3 +617,215 @@ def test_conversation_waits_30_minutes_after_the_last_question(monkeypatch):
     last = datetime.fromisoformat(question_log.list_entries()[0]["timestamp"])
     assert nxt("a@x", now=last + timedelta(minutes=29)) is None
     assert nxt("a@x", now=last + timedelta(minutes=30))["entry_id"]
+
+
+# --- Idee f92ffd8c: Feedback je Variante ---
+
+
+def fb(entry_id, email, slot, text):
+    return question_log.save_feedback(entry_id, email, slot, text)
+
+
+def fb_put(http, entry_id, slot, text):
+    return http.put(f"/api/answer-review/{entry_id}/feedback", json={"slot": slot, "text": text})
+
+
+def test_feedback_is_stored_by_letter_and_shown_at_same_slot():
+    entry_id = seed()
+    view = nxt("a@x")
+    assert view["feedback"] == {}
+    order = raw(entry_id)["reviews"]["a@x"]["order"]
+    assert fb(entry_id, "a@x", 2, "  gut  ") == "ok"
+    assert raw(entry_id)["reviews"]["a@x"]["feedback"] == {order[1]: "gut"}
+    assert nxt("a@x")["feedback"] == {"2": "gut"}
+
+
+def test_feedback_empty_text_deletes_key_and_unchanged_text_does_not_write(monkeypatch):
+    entry_id = seed()
+    nxt("a@x")
+    fb(entry_id, "a@x", 1, "x")
+    fb(entry_id, "a@x", 3, "z")
+    saves = []
+    real = question_log._save
+    monkeypatch.setattr(question_log, "_save", lambda e: (saves.append(1), real(e)))
+    assert fb(entry_id, "a@x", 1, " x ") == "ok"
+    assert saves == []
+    assert fb(entry_id, "a@x", 1, "   ") == "ok"
+    assert nxt("a@x")["feedback"] == {"3": "z"}
+    assert fb(entry_id, "a@x", 3, "") == "ok"
+    assert "feedback" not in raw(entry_id)["reviews"]["a@x"] or raw(entry_id)["reviews"]["a@x"]["feedback"] == {}
+
+
+def test_feedback_and_ranks_do_not_overwrite_each_other():
+    entry_id = seed()
+    nxt("a@x")
+    fb(entry_id, "a@x", 1, "eins")
+    assert question_log.save_review(entry_id, "a@x", {1: 1}, set(), now=T0) == "ok"
+    fb(entry_id, "a@x", 2, "zwei")
+    review = raw(entry_id)["reviews"]["a@x"]
+    assert review["ranks"] == {"1": 1}
+    assert nxt("a@x")["feedback"] == {"1": "eins", "2": "zwei"}
+
+
+def test_parallel_feedback_on_three_slots_keeps_all():
+    entry_id = seed()
+    nxt("a@x")
+    threads = [threading.Thread(target=fb, args=(entry_id, "a@x", s, f"t{s}")) for s in (1, 2, 3)]
+    [t.start() for t in threads]
+    [t.join() for t in threads]
+    assert nxt("a@x")["feedback"] == {"1": "t1", "2": "t2", "3": "t3"}
+
+
+def test_feedback_does_not_touch_updated_counts_or_completeness():
+    entry_id = seed()
+    nxt("a@x")
+    before = raw(entry_id)["reviews"]["a@x"]["updated_at"]
+    fb(entry_id, "a@x", 1, "x")
+    review = raw(entry_id)["reviews"]["a@x"]
+    assert review["updated_at"] == before
+    assert not question_log._complete(review)
+    nxt("b@x")
+    # Reservierung läuft trotz Feedback nach 7 Tagen ab
+    assert question_log._counts(review, T0 + 8 * DAY) is False
+
+
+def test_feedback_survives_skip_and_follows_variant_after_new_shuffle():
+    entry_id = seed()
+    nxt("a@x")
+    order = raw(entry_id)["reviews"]["a@x"]["order"]
+    fb(entry_id, "a@x", 3, "dritte")
+    letter = order[2]
+    assert question_log.skip_review(entry_id, "a@x", now=T0) == "ok"
+    assert raw(entry_id)["reviews"]["a@x"]["feedback"] == {letter: "dritte"}
+    assert fb(entry_id, "a@x", 1, "x") == "not_found"
+    view = nxt("a@x", now=T0 + 4 * DAY)
+    new_order = raw(entry_id)["reviews"]["a@x"]["order"]
+    assert view["feedback"] == {str(new_order.index(letter) + 1): "dritte"}
+    # zweites Zurückstellen behält es ebenfalls
+    question_log.skip_review(entry_id, "a@x", now=T0 + 4 * DAY)
+    assert raw(entry_id)["reviews"]["a@x"]["feedback"] == {letter: "dritte"}
+
+
+def test_feedback_not_found_without_reservation_and_unavailable_on_broken_log():
+    entry_id = seed()
+    assert fb(entry_id, "a@x", 1, "x") == "not_found"
+    nxt("b@x")
+    assert fb(entry_id, "a@x", 1, "x") == "not_found"
+    question_log.QUESTION_LOG_FILE.write_bytes(b"[{kaputt")
+    assert fb(entry_id, "b@x", 1, "x") == "unavailable"
+
+
+def test_feedback_allowed_when_two_others_complete_and_on_own_complete_review():
+    entry_id = seed()
+    nxt("a@x")
+    late = T0 + 8 * DAY  # Reservierung von a ist abgelaufen, b und m bekommen den Eintrag
+    nxt("b@x", now=late)
+    nxt("m@x", now=late)
+    full("m@x", entry_id, now=late)
+    full("b@x", entry_id, now=late)
+    # a hat noch eine offene Reservierung, zwei andere sind fertig: Rang = 409, Feedback = ok
+    assert full("a@x", entry_id, now=late) == "conflict"
+    assert fb(entry_id, "a@x", 1, "trotzdem") == "ok"
+    assert fb(entry_id, "m@x", 2, "nach fertig") == "ok"
+    assert not question_log._complete(raw(entry_id)["reviews"]["a@x"])
+
+
+def test_next_mine_branch_returns_feedback_for_own_incomplete_review():
+    entry_id = seed()
+    nxt("a@x")
+    fb(entry_id, "a@x", 2, "zwei")
+    seed("andere")
+    assert nxt("a@x")["entry_id"] == entry_id
+    assert nxt("a@x")["feedback"] == {"2": "zwei"}
+
+
+def test_feedback_http_happy_path_and_blindness(http):
+    reviewer(http)
+    entry_id = seed()
+    http.post("/api/answer-review/next")
+    r = fb_put(http, entry_id, 2, "Text 😀")
+    assert r.status_code == 200 and r.json() == {"ok": True}
+    body = http.post("/api/answer-review/next").json()
+    assert body["feedback"] == {"2": "Text 😀"}
+    assert "order" not in json.dumps(body)
+    assert set(body) == {"entry_id", "text", "title", "turns", "ranks", "bad", "feedback"}
+
+
+def test_feedback_hidden_from_second_reviewer_and_question_log(http):
+    entry_id = seed()
+    nxt("a@x")
+    fb(entry_id, "a@x", 1, "GEHEIM-FEEDBACK")
+    reviewer(http)
+    body = http.post("/api/answer-review/next").json()
+    assert body["feedback"] == {}
+    admin(http, "adm@test.local")
+    for resp in (http.get("/api/question-log").json(), http.get(f"/api/question-log/{entry_id}").json()):
+        assert "GEHEIM-FEEDBACK" not in json.dumps(resp)
+
+
+def test_feedback_http_limits(http):
+    reviewer(http)
+    entry_id = seed()
+    http.post("/api/answer-review/next")
+    assert fb_put(http, entry_id, 1, "😀" * 2000).status_code == 200
+    assert fb_put(http, entry_id, 1, "a" * 2001).status_code == 422
+    assert fb_put(http, entry_id, 1, "😀" * 2001).status_code == 422
+    assert fb_put(http, entry_id, 4, "x").status_code == 422
+    assert fb_put(http, entry_id, 0, "x").status_code == 422
+    assert fb_put(http, entry_id, True, "x").status_code == 422
+    url = f"/api/answer-review/{entry_id}/feedback"
+    assert http.put(url, json={"slot": 1, "text": "x", "extra": 1}).status_code == 422
+    assert http.put(url, json={"slot": 1}).status_code == 422
+    assert fb_put(http, entry_id, 1, "").status_code == 200
+
+
+def test_feedback_lone_surrogate_is_422_not_500(http):
+    # Ein einzelnes Surrogat im JSON liess die 422-Antwort an der Kodierung scheitern (500).
+    reviewer(http)
+    entry_id = seed()
+    http.post("/api/answer-review/next")
+    r = http.put(f"/api/answer-review/{entry_id}/feedback", content=b'{"slot": 1, "text": "\\ud83d"}', headers={"Content-Type": "application/json"})
+    assert r.status_code == 422
+
+
+def test_feedback_http_access_switch_and_errors(http, monkeypatch):
+    assert fb_put(http, "x", 1, "t").status_code == 403
+    as_user(http, "q@test.local", users.QUELLEN_PFLEGER)
+    assert fb_put(http, "x", 1, "t").status_code == 403
+    reviewer(http)
+    entry_id = seed()
+    assert fb_put(http, entry_id, 1, "t").status_code == 404  # keine eigene Reservierung
+    http.post("/api/answer-review/next")
+    monkeypatch.setenv("ANSWER_VARIANTS_ENABLED", "")
+    assert fb_put(http, entry_id, 1, "t").status_code == 409
+    monkeypatch.setenv("ANSWER_VARIANTS_ENABLED", "true")
+    question_log.QUESTION_LOG_FILE.write_bytes(b"[{kaputt")
+    assert fb_put(http, entry_id, 1, "t").status_code == 503
+
+
+def test_feedback_has_own_rate_limit_of_120_per_minute(http):
+    reviewer(http)
+    entry_id = seed()
+    http.post("/api/answer-review/next")
+    codes = [fb_put(http, entry_id, 1, "t").status_code for _ in range(120)]
+    assert set(codes) == {200}
+    assert fb_put(http, entry_id, 1, "t").status_code == 429
+    assert http.post("/api/answer-review/next").status_code == 200  # next/skip bleiben frei
+    assert http.post(f"/api/answer-review/{entry_id}/skip").status_code == 200
+
+
+def test_next_and_skip_limit_does_not_block_feedback(http):
+    reviewer(http)
+    entry_id = seed()
+    for _ in range(60):
+        http.post("/api/answer-review/next")
+    assert http.post("/api/answer-review/next").status_code == 429
+    assert fb_put(http, entry_id, 1, "t").status_code == 200
+
+
+def test_old_data_without_feedback_field_loads():
+    entry_id = seed()
+    nxt("a@x")
+    review = raw(entry_id)["reviews"]["a@x"]
+    assert "feedback" not in review
+    assert nxt("a@x")["feedback"] == {}

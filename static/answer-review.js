@@ -2,6 +2,9 @@ import { initI18n, t, getLang } from '/i18n.js';
 import { initAuth } from '/auth.js';
 import { renderMarkdown } from '/markdown.js';
 import { makeCitationsClickable, buildSourcesList, extractCitedSources } from '/question-sources.js';
+import { createSpeechController } from '/speech.js';
+import { autoGrowTextarea } from '/autosize-input.js';
+import { clipFeedback, joinDictation, createFeedbackSaver, FEEDBACK_MAX } from '/answer-review-feedback.js';
 import { emptyState, fromPayload, toPayload, pick, toggleBad, isComplete, slotView } from '/answer-review-rank.js';
 
 // Idee 6c29251b: blinde Antwortbewertung (Rolle Antwort-Qualitätsprüfer:in, auch System-Admins). Die Rang-Logik
@@ -36,6 +39,10 @@ let entry = null; // {entry_id, text, title, turns:[{question, answers:[{slot,te
 let state = emptyState();
 let chain = Promise.resolve();
 let cards = []; // {slot, el, stateEl, bars:{rank:btn}, trash, rounds:[{label, n}]}
+let fbs = []; // Feedback-Elemente je Variante, einmal je Eintrag gebaut und bei Sprachwechsel in neue Karten umgehängt
+let saver = null; // createFeedbackSaver, fest an den aktuellen Eintrag gebunden
+let busy = false; // Weitergehen läuft: Karten und Knöpfe gesperrt
+let locked = false; // 403/409 bei ungesichertem Feedback: Text stehen lassen, Karten sperren
 
 function setStatus(text) {
   statusEl.textContent = text || '';
@@ -47,7 +54,259 @@ function setAria(btn, pressed, disabled) {
   btn.setAttribute('aria-disabled', String(disabled));
 }
 
-function buildCard(answer, index) {
+// --- Idee f92ffd8c: Feedback je Variante (freiwillig, Autosave, Diktat) ---
+const CHEVRON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="m5 9 7 7 7-7"/></svg>';
+const MIC_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg>';
+
+function mk(tag, cls, extra = {}) {
+  const el = document.createElement(tag);
+  el.className = cls;
+  Object.assign(el, extra);
+  return el;
+}
+
+// Elemente einmal je Eintrag bauen; sie überleben Sprachwechsel (Text, Aufklappzustand, Aufnahme bleiben).
+function buildFeedback(slot) {
+  const fb = { slot, open: false, status: '', text: '' };
+  fb.bar = mk('div', 'review-feedback-bar');
+  fb.toggle = mk('button', 'review-feedback-toggle', { type: 'button' });
+  fb.toggle.setAttribute('data-testid', 'feedback-toggle');
+  fb.toggle.setAttribute('aria-controls', `review-fb-${slot}`);
+  fb.toggleLabel = document.createElement('span');
+  fb.toggle.append(fb.toggleLabel);
+  fb.toggle.insertAdjacentHTML('beforeend', CHEVRON);
+  fb.saveEl = mk('span', 'review-feedback-save', { role: 'status' });
+  fb.saveEl.setAttribute('data-testid', 'feedback-status');
+  fb.bar.append(fb.toggle, fb.saveEl);
+
+  fb.panel = mk('div', 'review-feedback', { id: `review-fb-${slot}`, hidden: true });
+  const top = mk('div', 'review-feedback-top');
+  fb.label = mk('label', 'review-feedback-label', { htmlFor: `review-fb-text-${slot}` });
+  const counter = document.createElement('small');
+  fb.count = document.createElement('span');
+  counter.append(fb.count, document.createTextNode(` / ${FEEDBACK_MAX}`));
+  top.append(fb.label, counter);
+  const row = mk('div', 'review-feedback-row');
+  fb.textarea = mk('textarea', 'review-feedback-text', { id: `review-fb-text-${slot}` });
+  fb.textarea.setAttribute('data-testid', 'feedback-text');
+  fb.mic = mk('button', 'mic-button review-feedback-mic', { type: 'button', hidden: !speechFor(slot).controller.supported });
+  fb.mic.setAttribute('data-testid', 'feedback-mic');
+  fb.mic.innerHTML = MIC_ICON;
+  row.append(fb.textarea, fb.mic);
+  fb.live = mk('div', 'review-feedback-live', { role: 'status' });
+  fb.panel.append(top, row, fb.live);
+
+  fb.toggle.addEventListener('click', () => setOpen(fb, !fb.open));
+  fb.textarea.addEventListener('input', () => {
+    const clipped = clipFeedback(fb.textarea.value); // Codepunkte wie der Server (das HTML-Attribut zählt UTF-16)
+    if (clipped !== fb.textarea.value) fb.textarea.value = clipped;
+    setText(fb, clipped);
+  });
+  fb.mic.addEventListener('click', () => toggleMic(fb));
+  return fb;
+}
+
+function newFeedback(data) {
+  disposeSaver();
+  const initial = data.feedback || {};
+  const list = [1, 2, 3].map(buildFeedback);
+  list.forEach((fb) => { fb.text = initial[fb.slot] || ''; fb.textarea.value = fb.text; });
+  fbs = list;
+  saver = createFeedbackSaver({
+    initial,
+    send: (slot, text) => putFeedback(data.entry_id, slot, text),
+    onStatus: (slot, status) => { list[slot - 1].status = status; if (list === fbs) paintFeedback(list[slot - 1]); },
+  });
+}
+
+function disposeSaver() {
+  if (saver) saver.dispose();
+  saver = null;
+}
+
+function setText(fb, text) {
+  fb.text = text;
+  if (saver) saver.set(fb.slot, text);
+  paintFeedback(fb);
+}
+
+function setOpen(fb, open) {
+  if (!open) stopRecordingOf(fb);
+  fb.open = open;
+  fb.panel.hidden = !open;
+  paintFeedback(fb);
+  if (open) fb.textarea.focus();
+}
+
+function paintFeedback(fb) {
+  const n = fb.slot;
+  fb.toggleLabel.textContent = t(fb.open ? 'answerReview.feedback.close' : fb.text ? 'answerReview.feedback.edit' : 'answerReview.feedback.open');
+  fb.toggle.setAttribute('aria-expanded', String(fb.open));
+  fb.toggle.disabled = !enabled;
+  fb.toggle.title = enabled ? '' : t('answerReview.disabledTitle');
+  fb.saveEl.className = `review-feedback-save${fb.status === 'saving' ? ' review-feedback-save--dirty' : fb.status === 'failed' ? ' review-feedback-save--err' : ''}`;
+  fb.saveEl.textContent = fb.status === 'saving' ? t('answerReview.feedback.saving')
+    : fb.status === 'failed' ? t('answerReview.feedback.failed')
+    : fb.status === 'saved' && fb.text ? t('answerReview.feedback.saved') : '';
+  fb.label.textContent = t('answerReview.feedback.label', { n });
+  fb.textarea.placeholder = t('answerReview.feedback.placeholder');
+  fb.count.textContent = String(Array.from(fb.text).length);
+  paintMic(fb);
+  if (fb.open) autoGrowTextarea(fb.textarea);
+}
+
+function paintMic(fb) {
+  const rec = isRecording(fb);
+  fb.mic.classList.toggle('recording', rec);
+  fb.mic.setAttribute('aria-pressed', String(rec));
+  const label = t(rec ? 'answerReview.feedback.micStop' : 'answerReview.feedback.mic');
+  fb.mic.setAttribute('aria-label', label);
+  fb.mic.title = label;
+  fb.live.textContent = rec ? t('answerReview.feedback.recording') : '';
+}
+
+async function putFeedback(id, slot, text) {
+  const res = await fetch(`/api/answer-review/${encodeURIComponent(id)}/feedback`, {
+    method: 'PUT',
+    headers: headers({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ slot, text }),
+    keepalive: true, // überlebt das Schließen der Seite
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+}
+
+// Diktat: ein Controller je Karte, einmal angelegt. Jede Aufnahme ist eine Sitzung {fb, entryId, base}; Transkripte
+// einer beendeten oder fremden Sitzung werden verworfen. Die Sitzung endet erst einen Tick nach onListeningChange(false),
+// weil speech.js den letzten Text NACH dem Ende meldet.
+const speech = {};
+let micStarting = false;
+
+function speechFor(slot) {
+  if (speech[slot]) return speech[slot];
+  const sp = { session: null, waiters: [] };
+  const apply = (live) => {
+    const s = sp.session;
+    if (!s || !entry || entry.entry_id !== s.entryId || s.fb !== fbs[slot - 1]) return;
+    const text = joinDictation(s.base, live);
+    s.fb.textarea.value = text;
+    setText(s.fb, text);
+  };
+  sp.controller = createSpeechController({
+    onInterimTranscript: apply,
+    onTranscript: apply,
+    onListeningChange: (on) => {
+      if (on) return;
+      const s = sp.session;
+      setTimeout(() => { if (sp.session === s) endSession(sp); }, 0);
+    },
+  });
+  speech[slot] = sp;
+  return sp;
+}
+
+function isRecording(fb) {
+  const s = speech[fb.slot] && speech[fb.slot].session;
+  return Boolean(s && s.fb === fb);
+}
+
+function endSession(sp) {
+  const s = sp.session;
+  if (!s) return;
+  sp.session = null;
+  s.fb.textarea.readOnly = false;
+  paintMic(s.fb);
+  sp.waiters.splice(0).forEach((done) => done(true));
+}
+
+function waitEnded(sp, ms) {
+  if (!sp.session) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(false), ms);
+    sp.waiters.push((ok) => { clearTimeout(timer); resolve(ok); });
+  });
+}
+
+function stopRecordingOf(fb) {
+  if (isRecording(fb)) speech[fb.slot].controller.stopListening();
+}
+
+// Beendet alle Aufnahmen. Nach Zeitablauf wird die Sitzung verworfen (späte Transkripte ändern nichts mehr).
+async function stopAllRecording() {
+  for (const sp of Object.values(speech)) {
+    if (!sp.session) continue;
+    sp.controller.stopListening();
+    if (!(await waitEnded(sp, 1500))) endSession(sp); // hängt: Sitzung verwerfen, späte Transkripte ändern nichts mehr
+  }
+}
+
+function startRecording(fb) {
+  const sp = speechFor(fb.slot);
+  sp.session = { fb, entryId: entry.entry_id, base: fb.textarea.value };
+  fb.textarea.readOnly = true;
+  paintMic(fb);
+  try {
+    sp.controller.startListening();
+  } catch {
+    endSession(sp); // Feld nie readOnly hängen lassen
+  }
+}
+
+async function toggleMic(fb) {
+  const sp = speechFor(fb.slot);
+  if (sp.session) { sp.controller.stopListening(); return; }
+  if (micStarting || busy || !enabled || !entry) return;
+  const others = Object.values(speech).filter((o) => o !== sp && o.session);
+  if (!others.length) { startRecording(fb); return; }
+  micStarting = true;
+  try {
+    for (const o of others) {
+      o.controller.stopListening();
+      if (!(await waitEnded(o, 1500))) { endSession(o); return; } // alte Aufnahme hängt: verwerfen, nicht starten
+    }
+    if (entry && !busy) startRecording(fb);
+  } finally {
+    micStarting = false;
+  }
+}
+
+// Weitergehen (Nächste, Zurückstellen): Karten sperren, Aufnahme beenden, Ränge abwarten, Feedback senden, dann action.
+// Scheitert das Feedback, geht es trotzdem weiter und lost meldet es danach.
+async function guarded(action) {
+  if (busy || !enabled || !entry) return;
+  busy = true;
+  cardsEl.inert = true;
+  update();
+  try {
+    await stopAllRecording();
+    await chain;
+    const lost = saver && !(await saver.flush()) ? t('answerReview.feedback.lost') : null;
+    await action(lost);
+  } finally {
+    busy = false;
+    cardsEl.inert = locked;
+    update();
+  }
+}
+
+// Gesperrt (403/409) bei ungesichertem Feedback: Text stehen lassen, nicht leer neu bauen.
+function lockCards(message) {
+  locked = true;
+  enabled = false;
+  cardsEl.inert = true;
+  setStatus(message);
+  update();
+}
+
+window.addEventListener('resize', () => fbs.forEach((fb) => { if (fb.open) autoGrowTextarea(fb.textarea); }));
+window.addEventListener('pagehide', () => { if (saver) saver.flushNow(); });
+document.addEventListener('visibilitychange', () => {
+  if (!saver) return;
+  if (document.visibilityState === 'hidden') saver.flushNow();
+  else saver.flush(); // F4: Unbestätigtes erneut senden
+});
+
+function buildCard(answer, index, fb) {
   const el = document.createElement('div');
   el.className = 'review-card';
   el.setAttribute('data-testid', 'review-card');
@@ -140,7 +399,7 @@ function buildCard(answer, index) {
   stateEl.className = 'review-card-state';
   foot.appendChild(stateEl);
 
-  el.append(head, body, foot);
+  el.append(head, fb.bar, fb.panel, body, foot);
   return { slot: answer.slot, index, el, label, group, body, stateEl, bars, trash, rounds };
 }
 
@@ -196,9 +455,10 @@ function update() {
   progressEl.textContent = !entry ? ''
     : complete ? t('answerReview.progress.done')
     : t('answerReview.progress.partial', { done, n: active.length });
-  nextBtn.disabled = !complete || !enabled;
+  nextBtn.disabled = !complete || !enabled || busy;
   nextBtn.title = complete ? t('answerReview.nextTip') : t('answerReview.nextTipBlocked');
-  skipBtn.disabled = !entry || !enabled || complete;
+  skipBtn.disabled = !entry || !enabled || complete || busy;
+  fbs.forEach(paintFeedback);
 }
 
 function showDisabled() {
@@ -207,7 +467,9 @@ function showDisabled() {
   state = emptyState();
   questionEl.textContent = '';
   questionTitleEl.hidden = true;
-  cards = [1, 2, 3].map((slot, i) => buildCard({ slot, turns: [] }, i));
+  disposeSaver();
+  fbs = [1, 2, 3].map(buildFeedback);
+  cards = [1, 2, 3].map((slot, i) => buildCard({ slot, turns: [] }, i, fbs[i]));
   cardsEl.replaceChildren(...cards.map((c) => c.el));
   cardsEl.classList.add('review-cards--off');
   hintEl.hidden = false;
@@ -218,6 +480,8 @@ function showDisabled() {
 
 function showEmpty() {
   entry = null;
+  disposeSaver();
+  fbs = [];
   cards = [];
   questionEl.textContent = '';
   questionTitleEl.hidden = true;
@@ -238,12 +502,15 @@ function renderCards() {
   cards = [0, 1, 2].map((i) => buildCard({
     slot: i + 1,
     turns: entry.turns.map((turn) => ({ question: turn.question, text: turn.answers[i].text, sources: turn.answers[i].sources })),
-  }, i));
+  }, i, fbs[i]));
   cardsEl.replaceChildren(...cards.map((c) => c.el));
 }
 
 function showEntry(data) {
+  // Gleicher Eintrag nach einem Rang-Fehler: ungespeicherter lokaler Text gewinnt, Felder und Saver bleiben.
+  const same = entry && entry.entry_id === data.entry_id && saver;
   entry = data;
+  if (!same) newFeedback(data);
   state = fromPayload({ ranks: data.ranks, bad: data.bad });
   // Lange Frage: Kurzüberschrift (Server) fett, volle Frage darunter schlichter.
   // Nutzerwunsch: „Die Frage:“ vor die Überschrift (Kurzüberschrift oder kurze Frage selbst).
@@ -264,6 +531,10 @@ function showEntry(data) {
 async function loadNext(message) {
   try {
     const res = await fetch('/api/answer-review/next', { method: 'POST', headers: headers() });
+    if ((res.status === 403 || res.status === 409) && saver && saver.pending()) {
+      lockCards(t(res.status === 403 ? 'answerReview.noAccess' : 'answerReview.disabledTitle'));
+      return;
+    }
     if (res.status === 403) { cardsEl.replaceChildren(); barEl.hidden = true; setStatus(t('answerReview.noAccess')); return; }
     if (res.status === 409) { showDisabled(); return; }
     if (!res.ok) { setStatus((await errorText(res)) || t('answerReview.loadFailed')); return; }
@@ -299,33 +570,40 @@ function change(next) {
     .then(() => put(id, payload))
     .catch(async (err) => {
       saveFailed = true;
-      if (entry && entry.entry_id === id) await loadNext(err.message || t('answerReview.saveFailed'));
+      const sent = saver ? await saver.flush() : true; // offenen Feedback-Text zuerst senden; bei gleichem Eintrag bleibt er ohnehin stehen
+      if (entry && entry.entry_id === id) {
+        const message = err.message || t('answerReview.saveFailed');
+        await loadNext(message);
+        if (!sent && entry && entry.entry_id !== id) setStatus(`${message} ${t('answerReview.feedback.lost')}`);
+      }
     });
 }
 
-nextBtn.addEventListener('click', async () => {
+nextBtn.addEventListener('click', () => {
   if (!enabled || !entry || !isComplete(state)) return;
-  await chain;
-  // Fehler-Check 6c29251b: catch hat schon neu geladen und die Meldung gezeigt.
-  if (saveFailed) return;
-  await loadNext();
+  guarded(async (lost) => {
+    // Fehler-Check 6c29251b: catch hat bei einem Rang-Fehler schon neu geladen und die Meldung gezeigt.
+    if (saveFailed) return;
+    await loadNext(lost);
+  });
 });
 
-skipBtn.addEventListener('click', async () => {
+skipBtn.addEventListener('click', () => {
   if (!enabled || !entry) return;
   const id = entry.entry_id;
-  await chain;
-  try {
-    const res = await fetch(`/api/answer-review/${encodeURIComponent(id)}/skip`, { method: 'POST', headers: headers() });
-    if (!res.ok) {
-      await loadNext(await errorText(res));
+  guarded(async (lost) => {
+    try {
+      const res = await fetch(`/api/answer-review/${encodeURIComponent(id)}/skip`, { method: 'POST', headers: headers() });
+      if (!res.ok) {
+        await loadNext((await errorText(res)) || lost);
+        return;
+      }
+    } catch {
+      setStatus(t('answerReview.loadFailed'));
       return;
     }
-  } catch {
-    setStatus(t('answerReview.loadFailed'));
-    return;
-  }
-  await loadNext();
+    await loadNext(lost);
+  });
 });
 
 // Sprachwechsel: ausgeblendete Quellen und Marker hängen an der Sprache, also Karten aus entry neu bauen (state bleibt).

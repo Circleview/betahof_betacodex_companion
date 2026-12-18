@@ -6874,18 +6874,204 @@ details a {
   outline-offset: 2px;
 }
 
-@media (max-width: 480px) {
-  .review-cards {
-    flex-direction: column;
+/* Bis 700 px: Karten und Leiste randlos (wie .page-band), Knöpfe gleich breit untereinander. */
+@media (max-width: 700px) {
+  .review-cards,
+  .review-bar {
+    margin-inline: calc(50% - 50vw);
   }
   .review-card {
-    flex-basis: auto;
+    flex-basis: 100%;
+    border-inline: 0;
   }
-  .review-actions,
+  .review-actions {
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+  }
   .review-next,
   .review-skip {
     width: 100%;
   }
+}
+
+/* Ab 701 px: Knöpfe und Statustext rechtsbündig, auch im Umbruch. */
+@media (min-width: 701px) {
+  .review-bar,
+  .review-actions {
+    justify-content: flex-end;
+  }
+  .review-progress {
+    text-align: right;
+  }
+}
+
+/* Idee f92ffd8c: freiwilliges Feedback je Variante (unter dem Rangbalken). */
+.review-feedback-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 0.75rem;
+  padding: 0 1rem;
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.review-feedback-toggle {
+  min-height: 44px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.review-feedback-toggle:hover:not(:disabled) {
+  color: var(--color-text);
+}
+
+.review-feedback-toggle:hover:not(:disabled) span {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.review-feedback-toggle:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.review-feedback-toggle svg {
+  width: 12px;
+  height: 12px;
+  transition: transform 0.15s;
+}
+
+.review-feedback-toggle[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+.review-feedback-save {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--color-success);
+}
+
+.review-feedback-save--dirty { color: var(--color-warning); }
+.review-feedback-save--err { color: var(--color-danger); }
+
+.review-feedback {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem 0.5rem;
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.review-feedback[hidden] {
+  display: none;
+}
+
+.review-feedback-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+  color: var(--color-text-muted);
+}
+
+.review-feedback-label {
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.review-feedback-top small {
+  font-size: 0.8rem;
+}
+
+.review-feedback-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: stretch;
+}
+
+.review-feedback-text {
+  flex: 1;
+  margin: 0; /* globale textarea-Regel setzt margin-top, das Feld säße unter dem Mikrofon */
+  min-width: 0;
+  min-height: 96px;
+  resize: none;
+  overflow: hidden;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+
+/* Mikrofon: .mic-button wiederverwendet, auf dieser Seite eckig und 44 px; Aufnahme in Akzentfarbe. */
+.review-feedback-mic {
+  width: 44px;
+  height: 44px;
+  border-radius: 0;
+  border: 1px solid var(--color-text);
+  background: transparent;
+  color: var(--color-text);
+  align-self: flex-start;
+}
+
+.review-feedback-mic[hidden] {
+  display: none;
+}
+
+.review-feedback-mic svg {
+  width: 20px;
+  height: 20px;
+}
+
+.review-feedback-mic.recording {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  animation: review-mic-pulse 1.2s infinite;
+}
+
+@keyframes review-mic-pulse {
+  50% { opacity: 0.7; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .review-feedback-toggle svg { transition: none; }
+  .review-feedback-mic.recording { animation: none; }
+}
+
+.review-feedback-live {
+  min-height: 1.2em;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--color-accent);
+}
+
+.review-feedback-text:focus-visible {
+  outline-offset: 0; /* bündig am Feldrand wie alle Felder, keine Doppellinie */
+}
+
+.review-feedback-toggle:focus-visible,
+.review-feedback-mic:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
 }
 
 .review-card-body a {
