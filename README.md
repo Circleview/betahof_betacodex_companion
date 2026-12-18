@@ -65,6 +65,13 @@ Assistent das offen, statt zu spekulieren.
   das Fragen-Log zeigt die Marke „n/5 · A“ (bzw. B/C). Die Datenschutzerklärung DE/EN zieht mit demselben Schalter
   mit: Der Server liefert den Absatz zur Bewertung nur bei an aus
   (Markierungen `<!-- answer-rating:on/off -->` in den Seiten).
+- Note je Konversation (Idee 31a81645, gleicher Schalter): Nach einer Konversation fragt ein Fenster
+  („Wie nützlich war diese Konversation?“, Skala 1–5), wenn der Mauszeiger die Seite oben verlässt
+  (am Handy: Rückkehr zur Seite) und die letzte Antwort mindestens 10 s sichtbar war. Nicht im Embed.
+  `POST /api/answer-rating` mit `scope: "conversation"` speichert `conversation_rating` einmalig am
+  ersten Eintrag der Konversation; die Auswertung zählt dann nur diese Note. Das Fragen-Log zeigt sie
+  als Marke „Note der Konversation“ (Filter „Bewertung“ prüft beide Noten). Ob das Fenster gezeigt
+  oder abgelehnt wurde, steht nur in `sessionStorage` des Tabs. Datenschutzerklärung DE/EN ergänzt.
 - Inline-Bild: Das Modell kennt die gezeigten Quellen-Bilder (Alt-Text,
   Dateiname, Seite) und setzt höchstens EINEN Marker `[bild:n.m]` (Ausschnitt
   n, Bild m) hinter den Absatz, den das Bild klar veranschaulicht – kein Bild
