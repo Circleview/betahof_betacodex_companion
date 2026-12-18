@@ -718,12 +718,13 @@ def test_feedback_not_found_without_reservation_and_unavailable_on_broken_log():
 def test_feedback_allowed_when_two_others_complete_and_on_own_complete_review():
     entry_id = seed()
     nxt("a@x")
-    nxt("b@x")
-    nxt("m@x")
-    full("m@x", entry_id)
-    full("b@x", entry_id)
-    # a@x hat noch eine offene Reservierung, zwei andere sind fertig: Rang = 409, Feedback = ok
-    assert full("a@x", entry_id) == "conflict"
+    late = T0 + 8 * DAY  # Reservierung von a ist abgelaufen, b und m bekommen den Eintrag
+    nxt("b@x", now=late)
+    nxt("m@x", now=late)
+    full("m@x", entry_id, now=late)
+    full("b@x", entry_id, now=late)
+    # a hat noch eine offene Reservierung, zwei andere sind fertig: Rang = 409, Feedback = ok
+    assert full("a@x", entry_id, now=late) == "conflict"
     assert fb(entry_id, "a@x", 1, "trotzdem") == "ok"
     assert fb(entry_id, "m@x", 2, "nach fertig") == "ok"
     assert not question_log._complete(raw(entry_id)["reviews"]["a@x"])

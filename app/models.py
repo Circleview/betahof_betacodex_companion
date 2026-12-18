@@ -166,6 +166,13 @@ class AnswerReviewIn(BaseModel):
     bad: list[_Small] = Field(default=[], max_length=2)
 
 
+class AnswerReviewFeedbackIn(BaseModel):
+    # Idee f92ffd8c: freiwilliges Feedback zu einer Variante (Slot), leer = löschen.
+    model_config = ConfigDict(extra="forbid")
+    slot: _Small
+    text: str = Field(max_length=2000)
+
+
 class QuestionLogEntryOut(BaseModel):
     # Nutzerwunsch (2026-09-01): das Fragen-Log kennt jetzt drei
     # Ereignistypen ("first_question"/"no_answer"/"feedback", siehe

@@ -30,7 +30,11 @@ Antwortbewertung (Idee 6c29251b), nur bei ANSWER_VARIANTS_ENABLED befüllt:
   (Nutzerentscheidung) und verschwindet mit dem Eintrag (730 Tage/Löschen).
   Je Prüfer: {"order": ["c","a","b"] (Slot 1..3 -> Variante, nie nach außen),
   "ranks": {"<slot>": rang}, "bad": [slot, ...] (höchstens 2),
-  "updated_at": iso, "skips"?: n, "skipped_at"?: iso}.
+  "updated_at": iso, "skips"?: n, "skipped_at"?: iso,
+  "feedback"?: {"<buchstabe>": text} (Idee f92ffd8c: freiwilliger Freitext je Variante, Schlüssel =
+  Variantenbuchstabe, damit er nach neuer Mischung bei seiner Variante bleibt; höchstens 2000 Zeichen;
+  bleibt beim Zurückstellen; zählt nie für Vollständigkeit/Grenze 2, ändert updated_at nicht;
+  nur die schreibende Person sieht ihn, nie Fragen-Log/Auswertung/zweite Prüfer:in)}.
   Ohne "order" = zurückgestellt (skips>=1): zählt nie für die Grenze 2.
   Vollständig = alle Slots entweder bad oder mit eindeutigem Rang 1..n,
   n = 3 - len(bad). Für die Grenze 2 zählen vollständige Bewertungen und
@@ -492,6 +496,7 @@ def _view(entry: dict, review: dict, turns: list[dict]) -> dict:
         ],
         "ranks": dict(review.get("ranks", {})),
         "bad": list(review.get("bad", [])),
+        "feedback": {str(i + 1): review["feedback"][c] for i, c in enumerate(letters) if (review.get("feedback") or {}).get(c)},
     }
 
 
@@ -533,6 +538,8 @@ def next_for_review(email: str, now: datetime | None = None):
         review = {"order": order, "ranks": {}, "bad": [], "updated_at": now.isoformat()}
         if old.get("skips"):
             review["skips"] = old["skips"]
+        if old.get("feedback"):
+            review["feedback"] = old["feedback"]
         entry["reviews"][email] = review
         return _view(entry, review, turns[entry["id"]]) if _try_save(entries) else "unavailable"
 
@@ -587,6 +594,36 @@ def skip_review(entry_id: str, email: str, now: datetime | None = None) -> str:
             "skipped_at": now.isoformat(),
             "updated_at": now.isoformat(),
         }
+        if review.get("feedback"):
+            entry["reviews"][email]["feedback"] = review["feedback"]
+        return "ok" if _try_save(entries) else "unavailable"
+
+
+def save_feedback(entry_id: str, email: str, slot: int, text: str, now: datetime | None = None) -> str:
+    """Setzt das Feedback zu einem Slot (getrimmt; leer löscht). Nur mit eigener Reservierung.
+    "ok" | "not_found" | "unavailable". Rührt Ränge und updated_at nicht an, kein Schreibvorgang bei gleichem Text."""
+    email = users._normalize_email(email)
+    text = text.strip()
+    with _question_log_lock:
+        entries = _writable()
+        if entries is None:
+            return "unavailable"
+        entry = next((e for e in entries if e.get("id") == entry_id), None)
+        review = ((entry or {}).get("reviews") or {}).get(email)
+        if not review or not review.get("order"):
+            return "not_found"
+        letter = review["order"][slot - 1]
+        feedback = review.get("feedback") or {}
+        if feedback.get(letter, "") == text:
+            return "ok"
+        if text:
+            feedback[letter] = text
+        else:
+            feedback.pop(letter, None)
+        if feedback:
+            review["feedback"] = feedback
+        else:
+            review.pop("feedback", None)
         return "ok" if _try_save(entries) else "unavailable"
 
 

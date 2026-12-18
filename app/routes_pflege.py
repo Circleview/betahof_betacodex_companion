@@ -24,6 +24,7 @@ from app import (
     web_index,
 )
 from app.models import (
+    AnswerReviewFeedbackIn,
     AnswerReviewIn,
     BrokenLinksCountOut,
     ExtractedSource,
@@ -821,6 +822,21 @@ def answer_review_save(
     except ValueError:
         raise HTTPException(422, i18n.get_message("answer_review_invalid", x_lang))
     _review_raise(result, x_lang)
+    return {"ok": True}
+
+
+# Idee f92ffd8c: eigener Topf, damit Tippen (Autosave) die 60/Minute von next/skip nicht verbraucht.
+@router.put("/api/answer-review/{entry_id}/feedback")
+def answer_review_feedback(
+    entry_id: str,
+    payload: AnswerReviewFeedbackIn,
+    x_lang: str = Header(default=i18n.DEFAULT_LANG),
+    user: str = Depends(main.require_role(users.ANTWORT_PRUEFER)),
+):
+    _review_enabled(x_lang)
+    if ratelimit.is_rate_limited(f"answer-review-feedback:{user}", max_requests=120, window_seconds=60):
+        raise HTTPException(429, i18n.get_message("rate_limited", x_lang))
+    _review_raise(question_log.save_feedback(entry_id, user, payload.slot, payload.text), x_lang)
     return {"ok": True}
 
 
