@@ -849,6 +849,22 @@ def test_import_js_has_no_orphaned_dom_elements():
     )
 
 
+def test_done_event_fills_the_card_text_of_a_restricted_source():
+    """Idee f3899f2d: geschützte Quellen kommen im frühen "sources"-Event ohne Text; erst "done"
+    bringt die Belegstelle - ohne Übernahme blieb die aufgeklappte Karte leer."""
+    js_source = _question_js_source()
+    match = re.search(r"^function applyDoneSources\(.*?^}", js_source, re.DOTALL | re.MULTILINE)
+    assert match, "applyDoneSources wurde in question.js nicht gefunden."
+    script = (
+        "const refreshImageStrip = () => {}; const extractCitedSources = () => [];\n" + match.group(0)
+        + "\nconst early = [{ text: '', highlighted_texts: [], images: [] }];"
+        + "applyDoneSources(null, early, [{ text: 'Stelle', highlighted_texts: ['Stelle'], images: ['b'] }]);"
+        + "console.log(JSON.stringify(early));"
+    )
+    result = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True)
+    assert json.loads(result.stdout) == [{"text": "Stelle", "highlighted_texts": ["Stelle"], "images": ["b"]}]
+
+
 def test_question_js_has_no_orphaned_dom_elements():
     js_source = _question_js_source()
     all_orphaned = []
@@ -5232,7 +5248,7 @@ def _run_refresh(body: str):
         "function bubbleWith(text) { const b = new FakeNode('element', 'div'); const p = document.createElement('p');"
         " b.appendChild(p); p.appendChild(document.createTextNode(text)); return b; }\n"
         "function strips(b) { return b.querySelectorAll('.source-image-strip'); }\n" + body,
-        "makeCitationsClickable", "extractCitedSources", *_STRIP_FUNCS, "refreshImageStrip", "applyDoneImages",
+        "makeCitationsClickable", "extractCitedSources", *_STRIP_FUNCS, "refreshImageStrip", "applyDoneSources",
     )
 
 
@@ -5246,8 +5262,8 @@ const b = bubbleWith('A [1] B [2]');
 makeCitationsClickable(b, early);
 refreshImageStrip(b, extractCitedSources(b, early));
 const before = strips(b).map((s) => summarize(s).figures.map((f) => f.img.src));
-applyDoneImages(b, early, done);
-applyDoneImages(b, early, done);
+applyDoneSources(b, early, done);
+applyDoneSources(b, early, done);
 console.log(JSON.stringify({{before, after: strips(b).map((s) => summarize(s).figures.map((f) => f.img.src)),
   stored: early.map((s) => s.images.length)}}));
 """)
@@ -5262,7 +5278,7 @@ const early = {json.dumps(early)}; const done = {json.dumps(done)};
 const b = bubbleWith('A [1]');
 makeCitationsClickable(b, early);
 refreshImageStrip(b, extractCitedSources(b, early));
-applyDoneImages(b, early, done);
+applyDoneSources(b, early, done);
 console.log(JSON.stringify(strips(b).length));
 """)
     assert result == 0
@@ -6170,7 +6186,7 @@ def test_question_js_wires_inline_image_into_live_view_copy_and_done():
     assert "placeInlineImage(assistantBubble, null)" in js  # Skeleton im Live-Stream
     assert re.search(r"placeInlineImage\(bubble, sources\);\s*makeCitationsClickable\(bubble, sources\)", js)
     assert "\\[bild:\\d{1,2}\\.\\d{1,2}\\]" in js.split("function buildCopyAnswerButton")[1].split("startSpeaking")[0]
-    done = js.split("function applyDoneImages")[1].split("\n}\n")[0]
+    done = js.split("function applyDoneSources")[1].split("\n}\n")[0]
     assert "placeInlineImage" not in done
 
 

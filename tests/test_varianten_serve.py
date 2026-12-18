@@ -410,15 +410,27 @@ def test_log_holds_markdown_link_text_and_matching_letter_while_the_stream_has_c
     assert e["variant_meta"]["c"]["status"] == "waiting" and "b" not in {k for k in e["variant_meta"] if e["variant_meta"][k]["status"] == "waiting"}
 
 
-def test_background_starts_only_after_the_answer_event_with_the_rest(env):
-    serve(env, "b", [("text", LONG)])
-    gen = routes_ask._ask_stream("b", **gen_args(env, should_log_question_events=True))
-    log_id = None
-    for line in gen:
-        event = json.loads(line)
-        if event["type"] == "answer":
-            assert env.bg == []
-    assert len(env.bg) == 1 and env.bg[0][-1] == "ac"
+@pytest.mark.parametrize("letter, rest", [("a", "bc"), ("b", "ac"), ("c", "ab")])
+def test_background_starts_only_after_the_done_event_with_the_rest(env, letter, rest):
+    # Idee f3899f2d: die Hintergrund-Varianten nahmen den Markierungen die CPU weg (11 bis 22 s bis "done")
+    serve(env, letter, [("text", LONG)])
+    if letter == "a":
+        env.monkeypatch.setattr(llm, "stream_answer_question", lambda *a, **kw: iter([LONG]))
+    seen = []
+    for line in routes_ask._ask_stream(letter, **gen_args(env, should_log_question_events=True)):
+        seen.append(json.loads(line)["type"])
+        assert env.bg == []
+    assert seen[-1] == "done" and [b[-1] for b in env.bg] == [rest]
+
+
+def test_served_a_closed_after_the_answer_still_starts_the_background(env):
+    serve(env, "a")
+    env.monkeypatch.setattr(llm, "stream_answer_question", lambda *a, **kw: iter([LONG]))
+    gen = routes_ask._ask_stream("a", **gen_args(env))
+    while json.loads(next(gen))["type"] != "answer":
+        pass
+    gen.close()
+    assert [b[-1] for b in env.bg] == ["bc"]
 
 
 def test_served_a_starts_background_for_b_and_c(env):

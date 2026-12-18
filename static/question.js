@@ -508,10 +508,13 @@ export function refreshImageStrip(bubble, cited, found = []) {
 
 // done-Event: das Backend wählt das Bild einer geschützten Quelle am
 // tatsächlich zitierten Chunk - die Bilder des frühen sources-Events
-// ersetzen (gleiche Objekte wie in der gespeicherten Konversation).
-function applyDoneImages(bubble, earlySources, doneSources) {
+// ersetzen (gleiche Objekte wie in der gespeicherten Konversation). Ebenso
+// Hervorhebungen und Text: geschützte Quellen haben vorher noch keinen Text.
+function applyDoneSources(bubble, earlySources, doneSources) {
   doneSources.forEach((s, i) => {
-    if (earlySources[i]) earlySources[i].images = s.images;
+    if (!earlySources[i]) return;
+    const { images, text, highlighted_texts } = s;
+    Object.assign(earlySources[i], { images, text, highlighted_texts });
   });
   refreshImageStrip(bubble, extractCitedSources(bubble, earlySources), earlySources);
 }
@@ -887,10 +890,7 @@ questionForm.addEventListener('submit', async (e) => {
       // oben schon verteilt hat (Sidebar, Zitat-Karten), bekommen jetzt ihre
       // Hervorhebungen - ein späterer Klick auf "[n]" zeigt dann den
       // passenden Ausschnitt, auch wenn die Karte schon vorher geöffnet war.
-      doneEvent.sources.forEach((s, i) => {
-        if (earlySources[i]) earlySources[i].highlighted_texts = s.highlighted_texts;
-      });
-      applyDoneImages(assistantBubble, earlySources, doneEvent.sources);
+      applyDoneSources(assistantBubble, earlySources, doneEvent.sources);
     } else {
       // Fallback, falls das "sources"-Event wider Erwarten nie ankam.
       attachAnswerSources(assistantBubble, doneEvent.sources);

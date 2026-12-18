@@ -288,8 +288,8 @@ def _ask_event_stream(
     # sie noch nicht kennen (lief bewusst VOR der Suche, siehe dortiger
     # Kommentar), wird hier nachgetragen.
     if log_id:
-        # Idee bcf23cb8: A und "waiting" für B/C in einem Schreibvorgang; B/C erst NACH der
-        # Chat-Antwort einreihen (nie Dev/Systemadmin: dort ist log_id None). start() wirft nie.
+        # Idee bcf23cb8: A und "waiting" für B/C in einem Schreibvorgang; B/C erst NACH "done"
+        # einreihen (nie Dev/Systemadmin: dort ist log_id None). start() wirft nie.
         variants_on = main.answer_variants_enabled()
         meta = None
         todo = "bc"
@@ -304,7 +304,6 @@ def _ask_event_stream(
             meta = {**varianten_rollout.waiting_meta(todo), "a": a, **(fallback or {}).get("meta", {})}
         question_log.set_answer(log_id, log_answer, served=("a" if variants_on else None), meta=meta,
                                 prompts={"a": info.get("prompt_version")})
-        varianten_rollout.start(log_id, question_text, history, lang, todo)
 
     # Backlog (2026-07-31, ergaenzt 2026-08-03): der fertige Antworttext
     # steht hier bereits fest - die folgende Highlight-Berechnung (lokales
@@ -314,17 +313,21 @@ def _ask_event_stream(
     # Highlights warten muss (siehe question.js: onAnswer-Callback schaltet
     # ihn schon hier frei). NUR falls oben (beim Marker-Fund) noch nicht
     # gefeuert - sonst gäbe es zwei identische "answer"-Events.
-    if not answer_sent:
-        yield json.dumps({"type": "answer", "answer": answer_text, **(answer_extra or {})}) + "\n"
+    try:
+        if not answer_sent:
+            yield json.dumps({"type": "answer", "answer": answer_text, **(answer_extra or {})}) + "\n"
 
-    done = _done_event(
-        answer_text, chunk_refs, chunk_docs, query_embedding, quotes_by_citation, sources_by_id, can_view_full_text
-    )
-    if log_id and main.answer_variants_enabled():  # Idee 01a4f0bd: Quellen der Chat-Antwort fürs Log (nach Fallback ebenfalls A)
-        from app import routes_varianten  # lazy: routes_varianten importiert dieses Modul
+        done = _done_event(
+            answer_text, chunk_refs, chunk_docs, query_embedding, quotes_by_citation, sources_by_id, can_view_full_text
+        )
+        if log_id and main.answer_variants_enabled():  # Idee 01a4f0bd: Quellen der Chat-Antwort fürs Log (nach Fallback ebenfalls A)
+            from app import routes_varianten  # lazy: routes_varianten importiert dieses Modul
 
-        routes_varianten.save_sources(log_id, "a", done, answer_text)
-    yield done
+            routes_varianten.save_sources(log_id, "a", done, answer_text)
+        yield done
+    finally:  # B/C erst nach "done" (auch wenn der Client weg ist): sonst fehlt den Hervorhebungen die CPU
+        if log_id:
+            varianten_rollout.start(log_id, question_text, history, lang, todo)
 
 
 def _ask_stream(served, **args):

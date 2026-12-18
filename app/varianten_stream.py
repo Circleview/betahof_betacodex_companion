@@ -234,7 +234,7 @@ def stream(served: str, a: dict):
             "sources": [r.model_dump() for r in corpus] + [r.model_dump() for r in rv._as_chat_refs(result, offset)],
         })
         yield _line({"type": "answer", "answer": text_chat, **(a["answer_extra"] or {})})
-        start_background()
+        # Hintergrund erst nach "done" (finally): sonst nimmt er den Hervorhebungen die CPU weg (Idee f3899f2d)
         try:  # Bilder erst nach dem Text (og:image-Abruf braucht bis zu 12 s)
             if result["web_sources"]:
                 result["web_images"] = rv.web_image_entries([s["url"] for s in result["web_sources"]])
