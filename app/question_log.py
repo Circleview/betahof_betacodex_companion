@@ -111,13 +111,17 @@ def _append(entry: dict) -> str | None:
 
 
 def log_question(
-    text: str, conversation_id: str | None = None, first: bool = True, variant: str | None = None
+    text: str, conversation_id: str | None = None, first: bool = True, variant: str | None = None,
+    input_mode: str | None = None,
 ) -> str | None:
     """first=False: Folgefrage ("follow_up") statt "first_question".
-    variant (Idee 918e687b): Antwortweise, nur bei aktiver Bewertung gesetzt."""
+    variant (Idee 918e687b): Antwortweise, nur bei aktiver Bewertung gesetzt.
+    input_mode (Idee f0284ebb): "voice" oder "text", nur wenn vom Client gesetzt."""
     entry = {"event_types": ["first_question" if first else "follow_up"], "text": text}
     if variant is not None:
         entry["variant"] = variant
+    if input_mode is not None:
+        entry["input_mode"] = input_mode
     if conversation_id:
         entry["conversation_id"] = conversation_id
     return _append(entry)

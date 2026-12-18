@@ -124,6 +124,8 @@ class QuestionIn(BaseModel):
     # im Browser), fasst die Einträge im Fragen-Log zu einem Chat zusammen.
     # Der Server prüft das Format in app/main.py (_valid_conversation_id).
     conversation_id: str | None = Field(None, max_length=64)
+    # Idee f0284ebb: Eingabeart, vom Client gesetzt (fälschbar - nie für Limits/Rechte nutzen).
+    input_mode: Literal["voice", "text"] | None = None
 
 
 class CreativeRequestIn(BaseModel):
@@ -198,6 +200,8 @@ class QuestionLogEntryOut(BaseModel):
     # Idee 918e687b: Bewertung 1-5 und Antwortvariante; fehlen bei Altbestand.
     rating: int | None = None
     variant: str | None = None
+    # Idee f0284ebb: "voice"/"text"; fehlt bei Altbestand, Kreativ, MCP.
+    input_mode: str | None = None
     # Idee bcf23cb8: Antwortvarianten a/b/c und je Variante Status, Modell,
     # Kosten (variant_meta); fehlen bei Altbestand und ausgeschaltetem Schalter.
     variants: dict[str, str] | None = None

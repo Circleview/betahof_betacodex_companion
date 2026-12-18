@@ -110,7 +110,9 @@
   generated for it (including revisions of individual sections and any
   thumbs feedback you give on it) – likewise Creative Mode instructions
   submitted via MCP access (section 10), as well as questions and answers
-  via the MCP tool ask_question, also anonymously.
+  via the MCP tool ask_question, also anonymously. For questions in
+  conversation mode, we also store whether the question was spoken using the
+  microphone button or entered as text; we do not store any audio recording.
   This data is used solely for internal analysis of topic gaps and
   answer quality and is only accessible to system administrators in the
   internal question log (people with the answer quality reviewer role only
@@ -197,8 +199,10 @@
 
   <h3>6. Voice input and output</h3>
   <p><strong>Voice input (microphone):</strong> Speech-to-text conversion
-  happens entirely locally in your browser via its built-in speech
-  recognition. No audio data is sent to our server or any third party.</p>
+  is performed by your browser's speech recognition. Depending on the
+  browser, audio data is transmitted to its provider for this purpose (for
+  Google Chrome, e.g. to Google). No audio data is sent to our server. This
+  only happens when you use the microphone button.</p>
   <p><strong>Voice output (read-aloud):</strong> If you use the feature to
   have an answer read aloud, the answer text is transmitted to
   <strong>Google Ireland Limited</strong> (part of Google/Alphabet, USA)

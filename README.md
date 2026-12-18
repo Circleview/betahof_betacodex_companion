@@ -228,7 +228,7 @@ Assistent das offen, statt zu spekulieren.
   bleibt über Reload erhalten). Das Feedback landet mit Anweisung und
   erzeugtem Text im Fragen-Log (Badge "Kreativ-Modus", der Link öffnet die
   Anweisung im Kreativ-Modus).
-- Fragen-Log (System-Admin): enthält alle Fragen und Antworten im Konversationsmodus, je Konversation über eine zufällige Kennung zusammengefasst (ohne IP-Adresse oder Konto); lädt schnell auch bei vielen Einträgen -
+- Fragen-Log (System-Admin): enthält alle Fragen und Antworten im Konversationsmodus, je Konversation über eine zufällige Kennung zusammengefasst (ohne IP-Adresse oder Konto); jede Frage trägt ein Etikett "Eingesprochen" oder "Eingetippt" (Feld `input_mode`, nur Mikrofon-Knopf zählt als eingesprochen, keine Tonaufnahme gespeichert); lädt schnell auch bei vielen Einträgen -
   die Liste kommt schlank ohne Antworttexte (jede Antwort erst beim
   Aufklappen), gerendert werden seitenweise 30 Einträge (Nachladen beim
   Scrollen), die Filter wirken trotzdem immer auf den gesamten Bestand.
