@@ -2,7 +2,7 @@ import { areaOf } from '/source-tracking.js?v=ec21da55';
 import { t, getLang } from '/i18n.js';
 import { renderMarkdown } from '/markdown.js';
 import { hasRole } from '/auth.js';
-import { displayTitle, citationHref, citationLinkLabel, isHiddenForLang, translatedBadge, isForeignText, languageName } from '/source-lang.js';
+import { displayTitle, citationHref, citationLinkLabel, isHiddenForLang, translatedBadge, isForeignText, languageName, buildSourceLinkEls } from '/source-lang.js';
 import { buildSourceTranslation } from '/source-translation.js';
 import { createConversationHandoffToken } from '/conversation-handoff.js';
 
@@ -211,19 +211,7 @@ function buildSourceReader(s) {
   meta.className = 'source-reader-meta';
   const year = s.date ? s.date.split('-')[0] : null;
   meta.textContent = [(s.authors || []).join(', '), year].filter(Boolean).join(' · ');
-  const url = citationHref(s);
-  if (url) {
-    const a = document.createElement('a');
-    a.href = url;
-    a.target = '_blank';
-    a.rel = 'noopener noreferrer';
-    a.className = 'external-link';
-    const label = citationLinkLabel(s);
-    a.title = label;
-    a.setAttribute('aria-label', label);
-    a.innerHTML = EXTERNAL_LINK_ICON;
-    meta.appendChild(a);
-  }
+  meta.append(...buildSourceLinkEls(s, { iconHtml: EXTERNAL_LINK_ICON, labeled: true }));
   article.appendChild(meta);
 
   function sectionHeading(labelKey) {
@@ -366,7 +354,7 @@ function updateCitedSource(sourceId, changes) {
     .forEach((wrapper) => {
       const heading = wrapper.querySelector('.citation-card-heading');
       heading.replaceChildren();
-      appendCitationHeading(heading, cited || { source_id: sourceId, ...changes });
+      wrapper.refreshHeading(cited || { source_id: sourceId, ...changes });
       if (changes.deleted) wrapper.querySelector('.citation-card-text .external-link:last-child')?.remove();
     });
 }
@@ -458,7 +446,7 @@ function appendExcludeWebPageButton(container, s) {
 // Autor:innen-Profil. Gilt einheitlich für kuratierte UND Web-Fallback-
 // Quellen, sofern eine URL vorhanden ist (listen_url hat Vorrang, siehe
 // citationUrl-Definitionen weiter unten).
-function appendTitleText(container, s) {
+function appendTitleText(container, s, toggle) {
   // Nutzerwunsch (2026-09-23): eine Quelle mit erkanntem defektem Link
   // (url_reachable === false, siehe Quellenverwaltung) soll auch hier
   // nicht mehr verlinkt werden - fällt auf denselben Pfad wie eine Quelle
@@ -470,41 +458,30 @@ function appendTitleText(container, s) {
     container.appendChild(span);
     return;
   }
-  const citationUrl = citationHref(s);
   const badge = translatedBadge(s);
-  if (!citationUrl) {
+  // Nutzerwunsch 2026-12-19: der Titel öffnet nie eine Seite. In der Karte klappt er (mit Zusammenfassung)
+  // einen Bereich auf, in der Liste ist er einfacher Text im <summary>.
+  if (toggle) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'citation-title-toggle';
+    btn.textContent = displayTitle(s);
+    btn.setAttribute('aria-expanded', 'false');
+    btn.setAttribute('aria-controls', toggle.id);
+    btn.addEventListener('click', () => {
+      const open = toggle.panel.hidden;
+      toggle.panel.hidden = !open;
+      btn.setAttribute('aria-expanded', String(open));
+    });
+    container.appendChild(btn);
+  } else {
     container.appendChild(document.createTextNode(displayTitle(s)));
-    if (badge) container.append(' ', badge);
-    return;
   }
-  const a = document.createElement('a');
-  a.href = citationUrl;
-  a.target = '_blank';
-  a.rel = 'noopener noreferrer';
-  a.className = 'citation-title-link';
-  const label = citationLinkLabel(s);
-  a.title = label;
-  a.textContent = displayTitle(s);
-  // Verhindert, dass ein Klick auf den Titel innerhalb eines <summary>
-  // (siehe buildSourcesList) zusätzlich das umgebende <details>-Element
-  // auf-/zuklappt - analog appendAuthorLinks.
-  a.addEventListener('click', (e) => e.stopPropagation());
-  container.appendChild(a);
-
-  // Nutzerwunsch (2026-09-23): der Titel verlinkt bereits nach außen, das
-  // war bisher rein optisch (nur Unterstreichung) nicht als externer Link
-  // erkennbar - dasselbe Icon/dieselbe Klasse wie überall sonst im Code für
-  // "öffnet extern" (z.B. am Ende des Chunk-Ausschnitts in buildSourceInfo).
-  const icon = document.createElement('a');
-  icon.href = citationUrl;
-  icon.target = '_blank';
-  icon.rel = 'noopener noreferrer';
-  icon.className = 'external-link';
-  icon.title = label;
-  icon.setAttribute('aria-label', label);
-  icon.innerHTML = EXTERNAL_LINK_ICON;
-  icon.addEventListener('click', (e) => e.stopPropagation());
-  container.appendChild(icon);
+  // Link-Symbol neben dem Titel: Weg zum Original nur bei nicht fremdsprachigen Quellen;
+  // fremdsprachige zeigen zwei beschriftete Links im Textbereich.
+  if (!isForeignText(s)) {
+    container.append(...buildSourceLinkEls(s, { iconHtml: EXTERNAL_LINK_ICON }));
+  }
   if (badge) container.append(' ', badge);
 }
 
@@ -543,8 +520,8 @@ function appendAuthorLinks(container, authorNames) {
 // weggelassen statt eines Platzhaltertexts (anders als in der
 // Quellenverwaltung, static/import.js, wo Quellen-Pfleger:innen genau das
 // Fehlen erkennen müssen, um es zu beheben).
-function appendCitationHeading(container, s) {
-  appendTitleText(container, s);
+function appendCitationHeading(container, s, toggle) {
+  appendTitleText(container, s, toggle);
   if (s.authors && s.authors.length) {
     container.appendChild(document.createTextNode(' – '));
     appendAuthorLinks(container, s.authors);
@@ -603,6 +580,8 @@ function appendTextWithHighlight(container, text, highlight) {
   if (end < text.length) container.appendChild(document.createTextNode(text.slice(end)));
 }
 
+let summaryPanelCounter = 0;
+
 export function buildSourceInfo(s, highlight) {
   const wrapper = document.createElement('div');
   wrapper.className = 'citation-card-content';
@@ -619,8 +598,29 @@ export function buildSourceInfo(s, highlight) {
     badge.setAttribute('aria-label', label);
     heading.appendChild(badge);
   }
-  appendCitationHeading(heading, s);
+  // Zusammenfassung (Oberflächensprache, KI-Icon wie in der Liste) direkt unter der Titelzeile, zugeklappt.
+  let toggle;
+  let summaryPanel = null;
+  if (s.summary && !s.deleted) {
+    summaryPanel = document.createElement('div');
+    summaryPanel.className = 'citation-card-summary';
+    summaryPanel.id = `citation-summary-${++summaryPanelCounter}`;
+    summaryPanel.hidden = true;
+    const sp = document.createElement('p');
+    if (s.summary_ai_generated !== false) sp.append(aiIcon('import.aiSummaryTooltip'), ' ');
+    sp.append(s.summary);
+    summaryPanel.appendChild(sp);
+    toggle = { id: summaryPanel.id, panel: summaryPanel };
+  }
+  const webBadge = heading.firstChild;
+  wrapper.refreshHeading = (src) => {
+    heading.replaceChildren();
+    if (webBadge && s.is_web_fallback) heading.appendChild(webBadge);
+    appendCitationHeading(heading, src, src.deleted ? undefined : toggle);
+  };
+  wrapper.refreshHeading(s);
   wrapper.appendChild(heading);
+  if (summaryPanel) wrapper.appendChild(summaryPanel);
 
   const excerpt = document.createElement('p');
   excerpt.className = 'citation-card-text';
@@ -661,19 +661,7 @@ export function buildSourceInfo(s, highlight) {
   // Nutzerwunsch (2026-09-23): eine Quelle mit erkanntem defektem Link soll
   // nirgendwo mehr verlinkt werden, auch nicht hier am Ende des Chunk-
   // Ausschnitts.
-  const citationUrl = citationHref(s);
-  if (citationUrl) {
-    const a = document.createElement('a');
-    a.href = citationUrl;
-    a.target = '_blank';
-    a.rel = 'noopener noreferrer';
-    a.className = 'external-link';
-    const label = citationLinkLabel(s);
-    a.title = label;
-    a.setAttribute('aria-label', label);
-    a.innerHTML = EXTERNAL_LINK_ICON;
-    excerpt.appendChild(a);
-  }
+  excerpt.append(...buildSourceLinkEls(s, { iconHtml: EXTERNAL_LINK_ICON, labeled: true }));
   // Web-Fallback-Chunks stehen NICHT im Quellenverzeichnis (kein
   // sources.json-Eintrag) - appendSourceLink würde auf einen 404 verlinken.
   // Der direkte Link zur Original-URL oben deckt "Quelle im Internet
@@ -723,19 +711,7 @@ export function buildSourcesList(sources) {
     // Nutzerwunsch (2026-09-23): eine Quelle mit erkanntem defektem Link
     // soll nirgendwo mehr verlinkt werden, auch nicht hier in der
     // Sidebar-Quellenliste.
-    const citationUrl = citationHref(s);
-    if (citationUrl) {
-      const a = document.createElement('a');
-      a.href = citationUrl;
-      a.target = '_blank';
-      a.rel = 'noopener noreferrer';
-      a.className = 'external-link';
-      const label = citationLinkLabel(s);
-      a.title = label;
-      a.setAttribute('aria-label', label);
-      a.innerHTML = EXTERNAL_LINK_ICON;
-      p.appendChild(a);
-    }
+    p.append(...buildSourceLinkEls(s, { iconHtml: EXTERNAL_LINK_ICON, labeled: true }));
     // Bugfix: appendSourceLink() wurde hier bisher unbedingt aufgerufen -
     // bei Web-Fallback-Quellen (kein sources.json-Eintrag) verlinkte das auf
     // einen 404 (siehe analoge, bereits vorhandene Fallunterscheidung in

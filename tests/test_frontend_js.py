@@ -172,7 +172,7 @@ def test_find_highlight_range_returns_null_when_nothing_matches():
     assert range_ is None
 
 
-def _run_append_title_text(source_obj):
+def _run_append_title_text(source_obj, lang="de"):
     """Führt static/question.js#appendTitleText per Node real aus, mit
     minimalen DOM-Stubs (kein volles jsdom nötig - die Funktion nutzt nur
     createElement/createTextNode/appendChild/addEventListener)."""
@@ -190,8 +190,10 @@ class FakeNode {{
     this.children = [];
   }}
   appendChild(child) {{ this.children.push(child); return child; }}
+  append(...xs) {{ xs.forEach((x) => this.children.push(typeof x === 'string' ? new FakeNode('text', x) : x)); }}
   addEventListener() {{}}
   setAttribute() {{}}
+  get classList() {{ return {{ add: () => {{}} }}; }}
 }}
 const document = {{
   createElement: (tag) => new FakeNode('element:' + tag, null),
@@ -201,6 +203,7 @@ const document = {{
 {func_source}
 
 const container = new FakeNode('container', null);
+globalThis.__UI_LANG = {json.dumps(lang)};
 appendTitleText(container, {json.dumps(source_obj)});
 console.log(JSON.stringify(container.children.map((c) => ({{
   type: c.type,
@@ -213,23 +216,22 @@ console.log(JSON.stringify(container.children.map((c) => ({{
     return _run_node(script)
 
 
-def test_append_title_text_links_title_when_url_present():
+def test_append_title_text_title_is_plain_text_and_icon_links_to_original():
+    """Nutzerwunsch 2026-12-19: der Titel öffnet nie eine Seite; das Link-Symbol bleibt der Weg zum Original."""
     children = _run_append_title_text({"title": "Ein Artikel", "url": "https://beispiel.org/artikel"})
     assert len(children) == 2
-    assert children[0]["type"] == "element:a"
-    assert children[0]["href"] == "https://beispiel.org/artikel"
-    assert children[0]["textContent"] == "Ein Artikel"
-    assert children[0]["className"] == "citation-title-link"
+    assert children[0]["type"] == "text" and children[0]["value"] == "Ein Artikel"
     assert children[1]["type"] == "element:a"
     assert children[1]["href"] == "https://beispiel.org/artikel"
     assert children[1]["className"] == "external-link"
+    assert not any(c["className"] == "citation-title-link" for c in children)
 
 
-def test_append_title_text_prefers_listen_url_over_url():
+def test_append_title_text_icon_prefers_listen_url_over_url():
     children = _run_append_title_text(
         {"title": "Ein Podcast", "url": "https://beispiel.org/seite", "listen_url": "https://beispiel.org/audio.mp3"}
     )
-    assert children[0]["href"] == "https://beispiel.org/audio.mp3"
+    assert children[1]["href"] == "https://beispiel.org/audio.mp3"
 
 
 def test_append_title_text_renders_plain_text_without_url():
@@ -249,6 +251,13 @@ def test_append_title_text_renders_plain_text_when_link_unreachable():
     assert len(children) == 1
     assert children[0]["type"] == "text"
     assert children[0]["value"] == "Ein Artikel"
+
+
+def test_append_title_text_foreign_source_gets_no_icon_next_to_title():
+    """Fremdsprachige Quellen zeigen die zwei beschrifteten Links im Textbereich, kein Symbol am Titel."""
+    script_obj = {"title": "T", "url": "https://beispiel.org/a", "text_lang": "de"}
+    children = _run_append_title_text(script_obj, lang="en")
+    assert children[0]["type"] == "text" and not any(c["type"] == "element:a" for c in children)
 
 
 def _run_append_exclude_web_page_button(*, is_pfleger, source_obj, fetch_ok=True):
@@ -5232,7 +5241,7 @@ console.log(JSON.stringify(['https://a.example/x', 'http://a.example/', 'javascr
 
 def test_append_title_text_does_not_link_javascript_url():
     result = _run_append_title_text({"title": "T", "url": "javascript:alert(1)"})
-    assert all(not c["href"] for c in result)
+    assert all(not c["href"] for c in result) and len(result) == 1
     assert result[0]["value"] == "T"
 
 
@@ -5616,6 +5625,67 @@ def test_source_lang_link_label_names_source_language_when_google_cannot_transla
     assert label("en", _lang_src()) == "common.machineTranslatedLink"
     assert label("de", pdf) == "common.openSource"
     assert label("en", {**pdf, "text_lang": "en"}) == "common.openSource"
+
+
+def _run_links(lang, src):
+    script = (
+        """
+class FakeA {
+  constructor() { this.kids = []; this.attrs = {}; this.className = ''; this.title = ''; this.innerHTML = '';
+    const self = this; this.classList = { add: (c) => { self.className += ' ' + c; } }; }
+  append(x) { this.kids.push(String(x)); }
+  setAttribute(k, v) { this.attrs[k] = v; }
+  getAttribute(k) { return this.attrs[k] ?? null; }
+  get textContent() { return this.kids.join(''); }
+}
+const document = { createElement: () => new FakeA() };
+function t(k, p) { return p ? k + '|' + JSON.stringify(p) : k; }
+""" + "\nfunction t(k, p) { return p ? k + '|' + JSON.stringify(p) : k; }\n" + _source_lang_js()
+        + f"\nglobalThis.__UI_LANG = {json.dumps(lang)};\nconst s = {json.dumps(src)};\n"
+        "const els = buildSourceLinkEls(s, { iconHtml: '<i></i>', labeled: true });\n"
+        "console.log(JSON.stringify({ data: sourceLinks(s), els: els.map((a) => ({ href: a.href, text: a.textContent, title: a.title, cls: a.className, aria: a.getAttribute('aria-label') })) }));"
+    )
+    return _run_node(script)
+
+
+def test_source_links_two_labeled_links_for_translatable_foreign_source():
+    """Nutzerwunsch 2026-12-19: Original (Sprache aus text_lang) und Google Translate als zwei Links."""
+    r = _run_links("en", _lang_src())
+    assert [d["kind"] for d in r["data"]] == ["original", "translate"]
+    assert r["data"][0]["href"] == _DE_URL
+    assert r["data"][0]["label"] == 'common.openOriginalLang|{"lang":"German"}'
+    assert r["data"][1]["href"] == _TRANSLATE + "https%3A%2F%2Fbeispiel.org%2Fartikel%3Fx%3D1%26y%3D2"
+    assert r["data"][1]["label"] == "common.translateWithGoogle"
+    assert [(e["href"], e["text"]) for e in r["els"]] == [
+        (_DE_URL, 'common.openOriginalLang|{"lang":"German"}'),
+        (r["data"][1]["href"], "common.translateWithGoogle"),
+    ]
+    assert all("source-link-labeled" in e["cls"] for e in r["els"])
+
+
+def test_source_links_language_follows_text_lang():
+    r = _run_links("en", _lang_src(text_lang="fr"))
+    assert r["data"][0]["label"] == 'common.openOriginalLang|{"lang":"French"}'
+
+
+@pytest.mark.parametrize(
+    "lang, src, kinds",
+    [
+        ("en", _lang_src(url="https://beispiel.org/a.pdf"), ["original"]),
+        ("en", _lang_src(url="https://www.youtube.com/watch?v=x"), ["original"]),
+        ("en", _lang_src(url="https://www.linkedin.com/posts/x"), ["original"]),
+        ("en", _lang_src(listen_url="https://beispiel.org/audio"), ["original"]),
+        ("en", _lang_src(url_reachable=False), []),
+        ("en", _lang_src(url=None), []),
+        ("de", _lang_src(), ["original"]),
+        ("en", _lang_src(text_lang="en"), ["original"]),
+    ],
+)
+def test_source_links_single_or_none(lang, src, kinds):
+    r = _run_links(lang, src)
+    assert [d["kind"] for d in r["data"]] == kinds
+    if kinds:  # ein Link: nur Symbol mit Tooltip und aria-label, kein sichtbarer Text
+        assert r["els"][0]["text"] == "" and r["els"][0]["aria"] == r["data"][0]["label"]
 
 
 def test_sources_list_without_summary_says_source_language_instead_of_foreign_words():

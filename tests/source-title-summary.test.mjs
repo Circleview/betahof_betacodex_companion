@@ -1,0 +1,117 @@
+// Idee daea2459 (Nachtrag 2): Klick auf den Quellentitel klappt die KI-Zusammenfassung auf, nie eine externe Seite.
+import { test, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { descendants, installDom } from './helpers/fake-dom.mjs';
+import { importStatic } from './helpers/load-static.mjs';
+
+globalThis.__lang = 'en';
+globalThis.__tracked = [];
+globalThis.__stubs = {
+  'i18n.js': { getLang: () => globalThis.__lang, t: (k, p) => (p ? `${k}|${JSON.stringify(p)}` : k) },
+  'source-tracking.js': { track: (...a) => globalThis.__tracked.push(a), logIdOf: () => 'L1', areaOf: () => null },
+  'auth.js': { hasRole: () => false },
+  'markdown.js': { renderMarkdown: (s) => s },
+  'conversation-handoff.js': { createConversationHandoffToken: async () => null },
+};
+const { buildSourceInfo, buildSourcesList } = await importStatic('question-sources.js');
+
+const SRC = (extra = {}) => ({
+  source_id: 's1', chunk_id: 'ct1', title: 'Titel', text_lang: 'de', url: 'https://beispiel.org/a', authors: [], date: null,
+  text: 'Originaltext Satz.', summary: 'Die Zusammenfassung.', summary_ai_generated: true, ...extra,
+});
+const find = (el, pred) => descendants(el).find(pred);
+const all = (el, pred) => descendants(el).filter(pred);
+const toggle = (card) => find(card, (e) => e.className === 'citation-title-toggle');
+const panel = (card) => find(card, (e) => e.className === 'citation-card-summary');
+const texts = (el) => [el, ...descendants(el)].map((e) => e.textContent).filter(Boolean).join('|');
+const heading = (card) => find(card, (e) => e.className === 'citation-card-heading');
+
+beforeEach(() => {
+  installDom();
+  globalThis.__lang = 'en';
+  globalThis.__tracked = [];
+});
+
+test('Titel ist ein Knopf mit aria-expanded/aria-controls, Bereich beim Öffnen zugeklappt', () => {
+  const card = buildSourceInfo(SRC(), null);
+  const btn = toggle(card);
+  assert.equal(btn.tagName, 'BUTTON');
+  assert.equal(btn.type, 'button');
+  assert.equal(btn.getAttribute('aria-expanded'), 'false');
+  assert.equal(btn.getAttribute('aria-controls'), panel(card).id);
+  assert.ok(panel(card).id);
+  assert.equal(panel(card).hidden, true);
+  assert.equal(btn.textContent, 'Titel');
+});
+
+test('Klick klappt die Zusammenfassung auf und zu; Titel ist kein Link', async () => {
+  const card = buildSourceInfo(SRC(), null);
+  const btn = toggle(card);
+  await btn.dispatch('click');
+  assert.equal(btn.getAttribute('aria-expanded'), 'true');
+  assert.equal(panel(card).hidden, false);
+  assert.ok(texts(panel(card)).includes('Die Zusammenfassung.'));
+  assert.ok(find(panel(card), (e) => e.className === 'source-summary-icon'), 'KI-Icon');
+  await btn.dispatch('click');
+  assert.equal(btn.getAttribute('aria-expanded'), 'false');
+  assert.equal(panel(card).hidden, true);
+  assert.equal(all(heading(card), (e) => e.className === 'citation-title-link').length, 0);
+  assert.equal(all(heading(card), (e) => e.tagName === 'A' && e.textContent === 'Titel').length, 0);
+});
+
+test('Zusammenfassung steht zwischen Titelzeile und Textausschnitt', () => {
+  const card = buildSourceInfo(SRC(), null);
+  const names = card.children.map((c) => c.className);
+  assert.ok(names.indexOf('citation-card-heading') < names.indexOf('citation-card-summary'));
+  assert.ok(names.indexOf('citation-card-summary') < names.indexOf('citation-card-text'));
+});
+
+test('ohne Zusammenfassung: kein Knopf, Titel als einfacher Text', () => {
+  const card = buildSourceInfo(SRC({ summary: null }), null);
+  assert.equal(toggle(card), undefined);
+  assert.equal(panel(card), undefined);
+  assert.ok(texts(heading(card)).includes('Titel'));
+});
+
+test('DE-Oberfläche: gleiches Verhalten, deutsche Quelle ohne zweiten Link neben dem Titel', async () => {
+  globalThis.__lang = 'de';
+  const card = buildSourceInfo(SRC(), null);
+  await toggle(card).dispatch('click');
+  assert.equal(panel(card).hidden, false);
+});
+
+test('Link-Symbol neben dem Titel: nur bei nicht fremdsprachiger Quelle (Weg zum Original)', () => {
+  const icons = (card) => all(heading(card), (e) => e.tagName === 'A' && e.className === 'external-link');
+  assert.equal(icons(buildSourceInfo(SRC({ text_lang: 'en' }), null)).length, 1);
+  assert.equal(icons(buildSourceInfo(SRC(), null)).length, 0);
+});
+
+test('Fremdsprachige Quelle: beschriftete Links (Original, Google) im Textbereich der Karte', () => {
+  const card = buildSourceInfo(SRC(), null);
+  const labeled = all(card, (e) => e.tagName === 'A' && e.classList.contains('source-link-labeled'));
+  assert.deepEqual(labeled.map((a) => texts(a)), ['common.openOriginalLang|{"lang":"German"}', 'common.translateWithGoogle']);
+  assert.ok(labeled[1].href.startsWith('https://translate.google.com/translate?sl=de&tl=en&u='));
+});
+
+test('KI-Übersetzung und Zusammenfassung stören sich nicht', async () => {
+  globalThis.fetch = async () => new Response(JSON.stringify({ translation: 'Translated text.', source_text: 'Originaltext Satz.' }), { status: 200 });
+  const card = buildSourceInfo(SRC({ chunk_id: 'cboth' }), null);
+  await toggle(card).dispatch('click');
+  const tbtn = find(card, (e) => e.className === 'source-translation-btn');
+  await tbtn.dispatch('click');
+  assert.equal(panel(card).hidden, false);
+  assert.ok(texts(find(card, (e) => e.className === 'citation-card-text')).includes('Translated text.'));
+  await toggle(card).dispatch('click');
+  assert.equal(panel(card).hidden, true);
+  assert.ok(texts(find(card, (e) => e.className === 'citation-card-text')).includes('Translated text.'));
+});
+
+test('Quellenliste: Titel im <summary> ist einfacher Text ohne Link', () => {
+  const list = buildSourcesList([SRC(), SRC({ source_id: 's2', text_lang: 'en' })]);
+  const summaries = all(list, (e) => e.tagName === 'SUMMARY');
+  assert.equal(summaries.length, 2);
+  for (const s of summaries) {
+    assert.equal(all(s, (e) => e.tagName === 'A' && e.className === 'citation-title-link').length, 0);
+    assert.ok(texts(s).includes('Titel'));
+  }
+});

@@ -299,6 +299,29 @@ async function load() {
 
 // ---- Quellen-Nutzung (Idee ec21da55) --------------------------------------
 let tracking = null;
+
+// Tooltip je Klickart: Maus, Tab-Fokus und Antippen öffnen, Escape und Tippen daneben schließen (Idee daea2459).
+const trackingTip = $('eval-tracking-tip');
+let tipOwner = null;
+function showTrackingTip(btn, text) {
+  tipOwner = btn;
+  trackingTip.textContent = text;
+  const section = trackingTip.parentElement.getBoundingClientRect();
+  const r = btn.getBoundingClientRect();
+  trackingTip.classList.remove('hidden');
+  // Mitte unter dem Label, aber links und rechts mindestens 8 px vom Fensterrand.
+  const w = trackingTip.offsetWidth;
+  const center = Math.min(Math.max(r.left + r.width / 2, 8 + w / 2), window.innerWidth - 8 - w / 2);
+  trackingTip.style.left = `${center - section.left}px`;
+  trackingTip.style.top = `${r.bottom - section.top + 6}px`;
+}
+function hideTrackingTip() {
+  tipOwner = null;
+  trackingTip.classList.add('hidden');
+}
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hideTrackingTip(); });
+document.addEventListener('pointerdown', (e) => { if (tipOwner && e.target !== tipOwner) hideTrackingTip(); });
+
 function renderTracking() {
   if (!tracking) return;
   const rows = $('eval-tracking-rows');
@@ -307,21 +330,36 @@ function renderTracking() {
   // Zeitraum je Variante (A/B/C); die Quellenseite gehört zu keiner Variante: "–".
   const perVariant = (event) => ['a', 'b', 'c'].map((v) =>
     event.startsWith('list_') ? '–' : fmt(tracking.by_variant?.[event]?.[v]?.period ?? 0, 0));
-  const addRow = (label, period, total, per100, variants) => {
+  hideTrackingTip();
+  const addRow = (event, label, period, total, per100, variants) => {
     const tr = document.createElement('tr');
+    if (event.endsWith('_translation_link')) tr.className = 'eval-sub-row';
     [label, fmt(period, 0), ...variants, fmt(total, 0), per100].forEach((text, i) => {
       const td = document.createElement('td');
-      td.textContent = text;
-      if (i) td.className = 'eval-num';
+      if (i) {
+        td.textContent = text;
+        td.className = 'eval-num';
+      } else {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'eval-tip-btn';
+        btn.textContent = text;
+        btn.id = `eval-tip-btn-${event}`;
+        btn.setAttribute('aria-describedby', 'eval-tracking-tip');
+        const tip = () => showTrackingTip(btn, t(`evaluation.tracking.tip.${event}`));
+        for (const type of ['mouseenter', 'focus', 'click']) btn.addEventListener(type, tip);
+        for (const type of ['mouseleave', 'blur']) btn.addEventListener(type, hideTrackingTip);
+        td.appendChild(btn);
+      }
       tr.appendChild(td);
     });
     rows.appendChild(tr);
   };
   for (const [event, c] of Object.entries(tracking.counts)) {
     if (event === 'conversation') continue;
-    addRow(t(`evaluation.tracking.event.${event}`), c.period, c.total, conv.period && !event.startsWith('list_') ? fmt((c.period / conv.period) * 100, 1) : '–', perVariant(event));
+    addRow(event, t(`evaluation.tracking.event.${event}`), c.period, c.total, conv.period && !event.startsWith('list_') ? fmt((c.period / conv.period) * 100, 1) : '–', perVariant(event));
   }
-  addRow(t('evaluation.tracking.conversations'), conv.period, conv.total, '', perVariant('conversation'));
+  addRow('conversation', t('evaluation.tracking.conversations'), conv.period, conv.total, '', perVariant('conversation'));
   $('eval-tracking').hidden = false;
 }
 

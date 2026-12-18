@@ -76,6 +76,43 @@ export function citationLinkLabel(s) {
   return translateHref(s) ? t('common.machineTranslatedLink') : t('common.openOriginalLang', { lang: languageName(s.text_lang) });
 }
 
+// Links einer Quelle für Karte, Liste, Lese-Ansicht, Quellenseite und Kreativmodus (Nutzerwunsch 2026-12-19):
+// fremdsprachig und per Google übersetzbar = zwei Links (Original, Google Translate), sonst einer
+// (Original; DE-UI, englische Quelle, PDF/Audio/Video/LinkedIn), defekter Link = keiner.
+export function sourceLinks(s) {
+  const original = safeHttpUrl(s.url_reachable === false ? null : s.listen_url || s.url);
+  if (!original) return [];
+  if (!isForeignText(s)) return [{ kind: 'original', href: original, label: t('common.openSource') }];
+  const label = t('common.openOriginalLang', { lang: languageName(s.text_lang) });
+  const translated = translateHref(s);
+  return translated
+    ? [{ kind: 'original', href: original, label }, { kind: 'translate', href: translated, label: t('common.translateWithGoogle') }]
+    : [{ kind: 'original', href: original, label }];
+}
+
+// <a>-Elemente zu sourceLinks(s). labeled: bei zwei Links mit sichtbarem Text (Symbol optional),
+// sonst nur Symbol mit Tooltip.
+export function buildSourceLinkEls(s, { iconHtml = '', className = 'external-link', labeled = false } = {}) {
+  const links = sourceLinks(s);
+  return links.map(({ href, label }) => {
+    const a = document.createElement('a');
+    a.href = href;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    a.className = className;
+    a.title = label;
+    if (labeled && links.length > 1) {
+      a.classList.add('source-link-labeled');
+      a.innerHTML = iconHtml;
+      a.append(label);
+    } else {
+      a.setAttribute('aria-label', label);
+      a.innerHTML = iconHtml;
+    }
+    return a;
+  });
+}
+
 // KI-Übersetzung des Ausschnitts ist grundsätzlich möglich (Server prüft zusätzlich):
 // fremdsprachig, Chunk vorhanden, nicht geschützt, kein Web-Treffer.
 export function canTranslateChunk(s) {

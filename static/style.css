@@ -7634,12 +7634,6 @@ details a {
   display: none;
 }
 
-.source-translation-text {
-  margin: 0 0 0.5rem;
-  color: var(--color-text-muted);
-  white-space: pre-line;
-}
-
 /* Statistik (Idee daea2459): Klickart als Knopf mit Tooltip (Maus, Fokus, Antippen). */
 .eval-tip-btn {
   display: inline;
@@ -7671,4 +7665,66 @@ details a {
 
 .citation-card-body {
   display: contents;
+}
+
+/* Nutzerwunsch 2026-12-19: Titel der Quellenkarte klappt die KI-Zusammenfassung auf. */
+.citation-title-toggle {
+  display: inline;
+  padding: 0.25rem 0;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  font-weight: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.citation-title-toggle::after {
+  content: "▾";
+  margin-left: 0.3em;
+  font-size: 0.8em;
+  color: var(--color-text-muted);
+}
+
+.citation-title-toggle[aria-expanded="true"]::after {
+  content: "▴";
+}
+
+.citation-title-toggle:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.citation-title-toggle:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.citation-card-summary {
+  margin: 0 0 0.6rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--color-bg);
+  border-radius: var(--radius);
+  font-size: 0.9rem;
+}
+
+.citation-card-summary p {
+  margin: 0;
+}
+
+/* Zwei beschriftete Quellen-Links (Original, Google Translate): getrennte Touch-Ziele, umbrechen statt überlaufen. */
+.source-link-labeled {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2.75rem;
+  margin-right: 0.9rem;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.source-link-text {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }

@@ -4,6 +4,8 @@ import json
 import re
 from pathlib import Path
 
+from app import source_tracking
+
 STATIC = Path(__file__).resolve().parent.parent / "static"
 
 
@@ -80,10 +82,7 @@ def test_gauss_charts_explain_mean_and_sigma_lines():
 
 
 # Idee ec21da55: Abschnitt "Quellen-Nutzung" (anonyme Zählung), unabhängig vom Varianten-Schalter.
-TRACKING_EVENTS = [
-    "cite_open", "cite_author", "cite_original", "used_summary", "used_original",
-    "used_author", "list_summary", "list_original", "list_author_filter",
-]
+TRACKING_EVENTS = [e for e in source_tracking.COUNTER_EVENTS if e != "conversation"]  # Idee daea2459: jede Zeile braucht Label und Tooltip
 
 
 def test_tracking_section_has_own_fetch_and_sits_outside_variant_content():
@@ -142,3 +141,50 @@ def test_tracking_ignores_outdated_responses_when_range_changes_fast():
     assert re.search(r"const\s+req\s*=\s*\+\+trackingReq", body)
     assert re.search(r"if\s*\(\s*req\s*!==\s*trackingReq\s*\)\s*return", body)
     assert body.index("req !== trackingReq") < body.index("tracking = ")
+
+
+def test_counter_events_are_the_fifteen_rows_with_google_rows_below_original_rows():
+    ev = list(source_tracking.COUNTER_EVENTS)
+    assert len(ev) == 15
+    assert ev[:3] == ["cite_open", "cite_summary", "cite_author"]
+    for area in ("cite", "used", "list"):
+        assert ev.index(f"{area}_translation_link") == ev.index(f"{area}_original") + 1, area
+
+
+def test_every_counter_event_has_label_and_tooltip_in_both_languages():
+    for lang in ("de", "en"):
+        d = _i18n(lang)
+        for e in source_tracking.COUNTER_EVENTS:
+            label = "evaluation.tracking.conversations" if e == "conversation" else f"evaluation.tracking.event.{e}"
+            assert d.get(label), (lang, e, "label")
+            assert len(d.get(f"evaluation.tracking.tip.{e}", "")) > 20, (lang, e, "tip")
+
+
+def test_tracking_tooltip_wording_from_plan():
+    de, en = _i18n("de"), _i18n("en")
+    assert de["evaluation.tracking.event.cite_translate"] == "KI-Übersetzung in [n] angefordert"
+    assert en["evaluation.tracking.event.cite_translate"] == "AI translation requested in [n]"
+    assert de["evaluation.tracking.event.cite_translation_link"] == "Über Google Translate geöffnet ([n])"
+    assert en["evaluation.tracking.event.list_translation_link"] == "Opened via Google Translate (source list)"
+    assert de["evaluation.tracking.tip.cite_open"] == "Klick auf eine Nummer [n] im Antworttext, der die Quellenkarte öffnet. Schließen zählt nicht."
+    assert en["evaluation.tracking.tip.cite_author"] == "Click on an author name in the opened source card."
+    assert en["evaluation.tracking.tip.cite_summary"] == "Click on the title in the opened source card that expands the AI summary. Collapsing does not count."
+    assert de["evaluation.tracking.tip.conversation"].startswith("Kein Klick:")
+    for lang in (de, en):
+        for e in ("cite_original", "used_original"):
+            assert "itel oder" not in lang[f"evaluation.tracking.tip.{e}"] and "title or" not in lang[f"evaluation.tracking.tip.{e}"]
+            assert "own row" in lang[f"evaluation.tracking.tip.{e}"] or "eigenen Zeile" in lang[f"evaluation.tracking.tip.{e}"]
+
+
+def test_tracking_label_is_button_with_tooltip_for_mouse_focus_and_tap():
+    html = (STATIC / "evaluation.html").read_text(encoding="utf-8")
+    js = (STATIC / "evaluation.js").read_text(encoding="utf-8")
+    section = html[html.index('id="eval-tracking"'):]
+    assert re.search(r'id="eval-tracking-tip"[^>]*role="tooltip"', section) or re.search(r'role="tooltip"[^>]*id="eval-tracking-tip"', section)
+    body = js[js.index("function renderTracking"):js.index("let trackingReq")]
+    assert "createElement('button')" in body and "aria-describedby" in body
+    assert "evaluation.tracking.tip." in body
+    for ev in ("mouseenter", "focus", "click", "mouseleave", "blur"):
+        assert f"'{ev}'" in js[js.index("// ---- Quellen-Nutzung"):], ev
+    assert "'Escape'" in js and "pointerdown" in js
+    assert "textContent" in body and "innerHTML" not in body

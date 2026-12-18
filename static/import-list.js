@@ -6,7 +6,7 @@ import { track } from '/source-tracking.js?v=ec21da55';
 import { t, getLang } from '/i18n.js';
 import { renderMarkdown } from '/markdown.js';
 import { currentUserEmail } from '/auth.js';
-import { displayTitle, findableTitle, citationHref, translatedBadge } from '/source-lang.js';
+import { displayTitle, findableTitle, citationHref, translatedBadge, buildSourceLinkEls } from '/source-lang.js';
 import {
   EXTERNAL_LINK_ICON,
   MAGIC_ICON,
@@ -395,19 +395,12 @@ function formatMonthYear(dateStr) {
   return `${monthName} ${year}`;
 }
 
-function appendOpenLink(container, citationUrl) {
-  const link = document.createElement('a');
-  link.href = citationUrl;
-  link.target = '_blank';
-  link.rel = 'noopener noreferrer';
-  link.className = 'source-open-link';
-  const openLabel = t('common.openSource');
-  link.title = openLabel;
-  link.setAttribute('aria-label', openLabel);
-  link.innerHTML = EXTERNAL_LINK_ICON;
+function appendOpenLink(container, s) {
   const target = container.querySelector('p:last-of-type') || container;
-  target.appendChild(document.createTextNode(' '));
-  target.appendChild(link);
+  buildSourceLinkEls(s, { iconHtml: EXTERNAL_LINK_ICON, className: 'source-open-link', labeled: true }).forEach((link) => {
+    target.appendChild(document.createTextNode(' '));
+    target.appendChild(link);
+  });
 }
 
 export function prependAiIcon(container, tooltipKey = 'import.aiSummaryTooltip') {
@@ -422,14 +415,14 @@ export function prependAiIcon(container, tooltipKey = 'import.aiSummaryTooltip')
   icon.after(document.createTextNode(' '));
 }
 
-function buildSourceDetails(s, citationUrl) {
+function buildSourceDetails(s, citationUrl) {  // citationUrl: nur noch Kennzeichen "hat Link"
   const container = document.createElement('div');
   container.className = 'source-summary';
 
   const summaryEl = renderSummaryWithTerms(s.summary, s.key_terms);
   if (s.summary_ai_generated) prependAiIcon(summaryEl);
   container.appendChild(summaryEl);
-  if (citationUrl) appendOpenLink(summaryEl, citationUrl);
+  if (citationUrl) appendOpenLink(summaryEl, s);
 
   return container;
 }
@@ -613,18 +606,7 @@ export function buildSourceEntries(s, rowIndex, options = {}) {
     actions.appendChild(warning);
   }
 
-  if (citationUrl) {
-    const linkBtn = document.createElement('a');
-    linkBtn.href = citationUrl;
-    linkBtn.target = '_blank';
-    linkBtn.rel = 'noopener noreferrer';
-    linkBtn.className = 'icon-button';
-    const openLabel = t('common.openSource');
-    linkBtn.title = openLabel;
-    linkBtn.setAttribute('aria-label', openLabel);
-    linkBtn.innerHTML = EXTERNAL_LINK_ICON;
-    actions.appendChild(linkBtn);
-  }
+  actions.append(...buildSourceLinkEls(s, { iconHtml: EXTERNAL_LINK_ICON, className: 'icon-button' }));
 
   if (hasPflegerRole()) {
     const editBtn = document.createElement('button');
