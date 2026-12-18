@@ -225,3 +225,19 @@ def test_next_broken_stored_source_gives_200_and_an_empty_list(http):
     r = http.post("/api/answer-review/next")
     assert r.status_code == 200
     assert all(a["sources"] == [] for a in r.json()["turns"][0]["answers"])
+
+
+def test_next_sets_restricted_from_the_current_source_entry_not_from_the_log(http, monkeypatch):
+    # Idee daea2459: Der Eintrag im Log trägt kein restricted; geschützt gilt, was jetzt in den Quellen steht.
+    as_reviewer(http)
+    seed(sources={k: [src(1, text="T"), src(2, text="U")] for k in "abc"}, texts=("A [1][2]", "B [1][2]", "C [1][2]"))
+    monkeypatch.setattr(main_module, "_load_sources", lambda: {"s1": {"summary_de": "x"}, "s2": {"restricted": True}})
+    first, second = next_json(http)["turns"][0]["answers"][0]["sources"]
+    assert first["restricted"] is False and second["restricted"] is True
+
+
+def test_next_deleted_source_is_not_restricted_but_marked_deleted(http):
+    as_reviewer(http)
+    seed(sources={k: [src(9, source_id="weg", text="alt")] for k in "abc"}, texts=("A [1]", "B [1]", "C [1]"))
+    (s,) = next_json(http)["turns"][0]["answers"][0]["sources"]
+    assert s["deleted"] is True and s["restricted"] is False

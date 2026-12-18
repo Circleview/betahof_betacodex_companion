@@ -7,8 +7,8 @@ import anthropic
 import httpx
 import pytest
 
+from app import main as main_module  # zuerst: sonst zirkulärer Import
 from app import chunk_translation, jsonstore, ratelimit, summarization, usage, vectorstore
-from app import main as main_module
 from tests.test_api import PFLEGER, anon_client, client, login  # noqa: F401  (Fixtures)
 
 DE_TEXT = "# Selbstorganisation\n\nTeams entscheiden selbst, wie sie arbeiten, und tragen die Verantwortung dafür gemeinsam im Alltag."
@@ -103,7 +103,7 @@ def test_changed_chunk_text_is_translated_again(anon_client, client, fake):
     vectorstore.delete_source_chunks(sid)
     new_text = DE_TEXT + " Neuer Satz, der die Länge nur wenig verändert und trotzdem anders ist."
     vectorstore.add_chunks([f"{sid}::0"], [new_text], [[1.0, 0.0]],
-                           [{"source_id": sid, "position": 0, "title": "Quelle", "authors": [], "date": "", "url": ""}])
+                           [{"source_id": sid, "position": 0, "title": "Quelle", "authors": ["A"], "date": "", "url": ""}])
     r = post(anon_client, f"{sid}::0")
     assert r.json()["source_text"] == new_text and len(fake.calls) == 2
 
@@ -232,7 +232,7 @@ def test_api_error_gives_502_and_stores_nothing(anon_client, client, fake):
     sid = add_source(client)
     fake.error = anthropic.APIConnectionError(request=httpx.Request("POST", "https://api.anthropic.com"))
     r = post(anon_client, f"{sid}::0")
-    assert r.status_code == 502 and "Übersetzung" in r.json()["detail"] or "ranslation" in r.json()["detail"]
+    assert r.status_code == 502 and "bersetzung" in r.json()["detail"]
     assert stored() == {} and [e for e in usage.list_entries() if e["channel"] == "translate"] == []
     fake.error = None
     assert post(anon_client, f"{sid}::0").status_code == 200

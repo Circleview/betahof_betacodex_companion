@@ -425,6 +425,7 @@ _EARLY_ACCESS_EXEMPT_PATHS = {
     "/answer-rating.js",
     "/question-sources.js",
     "/source-tracking.js",
+    "/source-translation.js",
     "/source-edit.js",
     "/source-images-panel.js",
     "/api/ask",
@@ -435,6 +436,7 @@ _EARLY_ACCESS_EXEMPT_PATHS = {
     "/api/answer-feedback",
     "/api/answer-rating",
     "/api/track",
+    "/api/chunk-translation",
     # Fix (2026-08-02): ohne diese Ausnahme griff die Sperre auch hier - der
     # Magic-Link-Token in der URL wurde nie geprüft, stattdessen bekam jede
     # Person ohne Early-Access-Cookie (also praktisch jeder erste Klick auf
@@ -975,12 +977,13 @@ from app.routes_ask import (  # noqa: E402,F401
 )
 
 
-from app import routes_account, routes_admin, routes_ask, routes_pflege, routes_sources, routes_varianten  # noqa: E402
+from app import chunk_translation, routes_account, routes_admin, routes_ask, routes_pflege, routes_sources, routes_varianten  # noqa: E402
 
 app.include_router(routes_sources.router)
 app.include_router(routes_admin.router)
 app.include_router(routes_pflege.router)
 app.include_router(routes_ask.router)
+app.include_router(chunk_translation.router)  # Idee daea2459
 
 # --- MCP-Zugang zum Kreativ-Modus (2026-09-24, app/mcp_server.py) ---
 # Eigene Route statt app.mount: ein Mount auf /mcp würde /mcp (ohne

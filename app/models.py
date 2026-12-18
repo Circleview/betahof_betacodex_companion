@@ -427,6 +427,12 @@ class MessageOut(BaseModel):
     detail: str
 
 
+class ChunkTranslationIn(BaseModel):
+    # Idee daea2459: nur die Chunk-ID, nie freier Text (kein offener Übersetzungs-Proxy).
+    model_config = ConfigDict(extra="forbid")
+    chunk_id: str = Field(min_length=1, max_length=200)
+
+
 class SpeechIn(BaseModel):
     text: str = Field(max_length=1000)
     rate: float = 1.0

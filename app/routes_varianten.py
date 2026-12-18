@@ -226,12 +226,14 @@ def _review_answer(answer: dict, current: dict, lang: str) -> None:
     stored = [dict(s) for s in answer["sources"]]
     for s in stored:
         s["summary"], s["summary_ai_generated"] = None, True
+        s["restricted"] = False  # Idee daea2459: gilt der aktuelle Eintrag, nie der Stand im Log
         if s["is_web_fallback"]:
             continue
         entry = current.get(s["source_id"])
         if entry is None:
             s["text"], s["highlighted_texts"], s["deleted"] = "", [], True
             continue
+        s["restricted"] = bool(entry.get("restricted"))
         s["summary"] = entry.get(f"summary_{lang}") or None
         s["summary_ai_generated"] = entry.get(f"summary_ai_generated_{lang}", True)
         if entry.get("restricted"):
