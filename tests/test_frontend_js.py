@@ -6451,7 +6451,8 @@ def test_answer_rating_i18n_keys_exist_in_de_and_en():
 
 def test_question_js_uses_rating_only_when_answer_event_has_log_id():
     js = (STATIC_DIR / "question.js").read_text()
-    assert "import { buildAnswerRating } from '/answer-rating.js'" in js
+    assert "} from '/answer-rating.js?v=31a81645';" in js
+    assert "buildAnswerRating, openConversationRating, shouldAskForRating" in js
     # Turn-Objekt wird vor dem Stream angelegt und im answer-Handler befüllt.
     assert "const turn = { question, log_id: null, rating: null }" in js
     assert "answer: (event) => onAnswer(event.answer, event.log_id)" in js
@@ -6464,6 +6465,114 @@ def test_question_js_uses_rating_only_when_answer_event_has_log_id():
     # dasselbe Objekt wird in den Verlauf gelegt, Restore reicht den Turn durch
     assert "Object.assign(turn, { answer: finalAnswer" in js
     assert "renderAnswerBubble(assistantBubble, question, answer, sources, turn)" in js
+
+
+def test_answer_rating_posts_with_keepalive_and_conversation_scope_only_in_dialog():
+    out = _run_answer_rating(
+        """
+const opts = [];
+globalThis.fetch = async (url, o) => { opts.push(o); return { ok: true }; };
+const wrap = buildAnswerRating({ turn: { log_id: 'e'.repeat(32), rating: null }, onSent() {} });
+await wrap.all((e) => e.tag === 'button')[2].click();
+return { keepalive: opts[0].keepalive, body: JSON.parse(opts[0].body) };
+"""
+    )
+    assert out["keepalive"] is True
+    assert "scope" not in out["body"]  # Einzelnote: Server-Vorgabe "answer"
+
+
+def test_answer_rating_shows_conversation_note_without_thanks_and_wrap_can_show_it():
+    out = _run_answer_rating(
+        _RATING_STATE_JS
+        + """
+globalThis.fetch = async () => { throw new Error('kein Aufruf erwartet'); };
+// Gespeicherte Konversationsnote: gesperrt, markiert, ohne Dank - auch wenn rating ebenfalls gesetzt ist.
+const stored = state(buildAnswerRating({ turn: { log_id: 'f'.repeat(32), rating: 4, conversation_rating: 4 }, onSent() {} }));
+// Offene Skala bekommt die Note später: dieselbe Wrap, kein doppelter Dank.
+const wrap = buildAnswerRating({ turn: { log_id: 'f'.repeat(32), rating: null }, onSent() {} });
+const before = state(wrap);
+wrap.showRating(2);
+const after = state(wrap);
+return { stored, before, after };
+"""
+    )
+    assert out["stored"]["pressed"] == ["false", "false", "false", "true", "false"]
+    assert out["stored"]["disabled"] == [True] * 5 and out["stored"]["thanks"] == 0
+    assert out["before"]["disabled"] == [False] * 5
+    assert out["after"]["pressed"] == ["false", "true", "false", "false", "false"]
+    assert out["after"]["disabled"] == [True] * 5 and out["after"]["thanks"] == 0
+
+
+def test_answer_rating_in_flight_counts_until_request_ends_and_after_failure():
+    out = _run_answer_rating(
+        """
+let release;
+globalThis.fetch = () => new Promise((resolve) => { release = () => resolve({ ok: false }); });
+const wrap = buildAnswerRating({ turn: { log_id: 'g'.repeat(32), rating: null }, onSent() {} });
+const click = wrap.all((e) => e.tag === 'button')[0].click();
+const during = isRatingInFlight();
+release();
+await click;
+return { during, after: isRatingInFlight() };
+"""
+    )
+    assert out == {"during": True, "after": False}
+
+
+def test_conversation_rating_dialog_source_rules():
+    js = (STATIC_DIR / "answer-rating.js").read_text()
+    # Nutzertext nur per textContent, an t() als Funktion (sonst deutet replaceAll "$&" um)
+    assert "{ question: () => shortenInput(question) }" in js
+    assert "innerHTML = question" not in js and "innerHTML = t(" not in js
+    assert "dialog.showModal()" in js and "keepalive: true" in js
+    assert "postRating(logId, value, 'conversation')" in js
+    # Schließen während des Sendens zählt nicht als Ablehnung
+    assert "if (!done && !busy) onDismiss()" in js
+    assert "role" in js and "'status'" in js
+
+
+def test_question_js_conversation_rating_trigger_rules():
+    js = (STATIC_DIR / "question.js").read_text()
+    # Zähler hinter dem frühen return, Abzug im finally
+    assert js.index("if (!question) return;") < js.index("pendingAsks += 1;")
+    assert "} finally {\n    pendingAsks -= 1;" in js
+    # kein localStorage, nur sessionStorage mit Modul-Rückfall
+    assert "localStorage" not in js[js.index("Note der Konversation (Idee 31a81645)"):]
+    assert "'ratingPromptDismissed'" in js and "'ratingPromptShown'" in js
+    # Embed: keine Auslöser registriert
+    assert "if (!embedExpandButton) {" in js
+    assert "e.clientY <= 0" in js and "(pointer: coarse)" in js
+    # Fokus wird nicht geprüft (das Feld bleibt nach dem Senden fokussiert)
+    assert "document.activeElement" not in js[js.index("function maybeAskForRating"):js.index("function maybeAskForRating") + 1500]
+    # Neue Antwort übernimmt die Note vor dem Rendern und vor dem push
+    assert js.index("const note = conversationNote()") < js.index("speakBtn = renderAnswerText(assistantBubble, question, answer, turn)")
+    assert js.index("const note = conversationNote()") < js.index("conversationHistory.push(turn)")
+
+
+def test_conversation_rating_dialog_css():
+    css = (STATIC_DIR / "style.css").read_text()
+    assert "--color-scrim: rgba(28, 28, 28, 0.5)" in css and "--color-scrim: rgba(0, 0, 0, 0.65)" in css
+    assert "background: var(--color-scrim)" in css
+    assert "env(safe-area-inset-bottom)" in css
+    i = css.index(".rating-dialog {")
+    assert "overflow-y: auto" in css[i:i + 500]
+    assert re.search(r"@media \(prefers-reduced-motion: reduce\) \{\s*\.rating-dialog \{\s*animation: none", css)
+    assert "width: 44px" in css[css.index(".rating-dialog-close {"):][:400]
+
+
+def test_conversation_rating_i18n_keys_in_both_languages():
+    de = json.loads((STATIC_DIR / "i18n" / "de.json").read_text())
+    en = json.loads((STATIC_DIR / "i18n" / "en.json").read_text())
+    assert de["index.ratingDialog.title"] == "Wie nützlich war diese Konversation?"
+    assert de["index.ratingDialog.about"] == "Deine Eingabe: „{question}“"
+    assert de["index.ratingDialog.notNow"] == "Nicht jetzt"
+    assert en["index.ratingDialog.title"] == "How useful was this conversation?"
+    assert en["index.ratingDialog.about"] == "Your input: “{question}”"
+    assert en["index.ratingDialog.notNow"] == "Not now"
+    assert de["index.ratingDialog.error"] and en["index.ratingDialog.error"]
+    assert de["questionLog.conversationRatingLabel"] == "Note der Konversation"
+    assert en["questionLog.conversationRatingLabel"] == "Conversation rating"
+    assert de["questionLog.conversationRatingTitle"] and en["questionLog.conversationRatingTitle"]
 
 
 def test_rating_scale_css_matches_approved_design():
@@ -6494,13 +6603,14 @@ def test_question_log_shows_rating_mark_via_text_content_and_hidden_filter():
     js = (STATIC_DIR / "question-log.js").read_text()
     html = (STATIC_DIR / "question-log.html").read_text()
     assert "rating: 'questionLog.filter.rating'" not in js  # kein zweites Badge für den event_type
-    assert "${entry.rating}/5" in js
+    assert " ${value}/5${variant}" in js
     assert "entry.variant && !hasDetails(entry)" in js  # Variante nur ohne "Ausgespielt"-Chip
-    assert "t('questionLog.ratingLabel')" in js and "aria-hidden" in js
-    assert "className = `" not in js[js.index("function buildRatingMark"):js.index("function buildRatingMark") + 600]
+    assert "t(`${prefix}Label`)" in js and "'questionLog.rating'" in js and "aria-hidden" in js
+    assert "'questionLog.conversationRating'" in js
+    assert "className = `" not in js[js.index("function buildRatingMark"):js.index("function buildRatingMark") + 900]
     m = re.search(r'<button[^>]*data-event-type="rating"[^>]*>', html)
     assert m and "hidden" in m.group(0)
-    assert "allEntries.some((e) => e.rating" in js
+    assert "allEntries.some((e) => e.rating || e.conversation_rating)" in js
 
 
 def test_question_log_shows_served_variant_with_textcontent_and_cache_bust():
