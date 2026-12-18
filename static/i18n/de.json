@@ -676,6 +676,8 @@
   "questionLog.filter.rating": "Bewertung",
   "questionLog.ratingLabel": "Nutzernote",
   "questionLog.ratingTitle": "Bewertung der Antwort (1 bis 5) und Antwortvariante",
+  "questionLog.conversationRatingLabel": "Note der Konversation",
+  "questionLog.conversationRatingTitle": "Bewertung der ganzen Konversation (1 bis 5)",
   "questionLog.served": "Ausgespielt: {letter}",
   "questionLog.servedTitle": "Antwortvariante, die der Nutzer im Chat gesehen hat",
   "questionLog.variantStatus.ok": "ok",
