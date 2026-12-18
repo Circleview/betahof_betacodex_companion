@@ -131,6 +131,11 @@ questionInput.addEventListener('keydown', (e) => {
 // pendingViaVoice unten) - eine getippte Frage bleibt stumm, bekommt aber
 // pro Antwort ein Lautsprecher-Icon zum manuellen Vorlesen.
 let pendingViaVoice = false;
+// Zuletzt live ins Feld geschriebener Sprachtext: erkennt beim Absenden
+// während der Aufnahme, ob das Feld noch dieser Text ist (dann gesprochen)
+// oder anders befüllt wurde (z.B. Begriff-Klick: dann getippt/angeklickt).
+let lastLiveTranscript = '';
+let isListening = false;
 // Zeigt an, welcher Lautsprecher-Button gerade "spricht" (manuell oder
 // automatisch) - wird von speechController per onSpeakingChange aktuell
 // gehalten, damit genau ein Icon gleichzeitig den "spricht"-Zustand zeigt
@@ -148,10 +153,15 @@ const speechController = createSpeechController({
   // WÄHREND des Sprechens ins Eingabefeld, statt erst nach Aufnahmeende
   // (onTranscript oben).
   onInterimTranscript: (liveText) => {
+    lastLiveTranscript = liveText;
     questionInput.value = liveText;
     autosizeQuestionInput();
   },
   onListeningChange: (listening) => {
+    // Auch bei Abbruch (Senden während der Aufnahme) oder Fehler zurücksetzen,
+    // sonst stoppt der nächste Mikrofon-Klick statt zu starten.
+    isListening = listening;
+    if (listening) lastLiveTranscript = '';
     micButton.classList.toggle('recording', listening);
     // Während der Aufnahme read-only: verhindert, dass eine manuelle
     // Tastatureingabe vom nächsten live eintreffenden Spracherkennungs-
@@ -167,14 +177,12 @@ const speechController = createSpeechController({
 });
 
 micButton.classList.toggle('hidden', !speechController.supported);
-let isListening = false;
 micButton.addEventListener('click', () => {
   if (isListening) {
     speechController.stopListening();
   } else {
     speechController.startListening();
   }
-  isListening = !isListening;
 });
 
 const SPEAKER_ICON =
@@ -704,8 +712,15 @@ questionForm.addEventListener('submit', async (e) => {
   // während dieser Anfrage per Mikrofon gestartete Frage soll das Flag für
   // IHRE EIGENE spätere Auswertung neu setzen können, ohne von diesem noch
   // laufenden Request überschrieben zu werden.
-  const viaVoice = pendingViaVoice;
+  // Senden während der Aufnahme: gesprochen, solange das Feld noch dem
+  // Live-Transkript entspricht (Vergleich vor jeder Änderung am Feld, mit
+  // trim wie bei question oben). Danach Aufnahme abbrechen, sonst schickt
+  // onend denselben Text ein zweites Mal ab.
+  const recording = questionInput.readOnly;
+  const viaVoice =
+    pendingViaVoice || (recording && lastLiveTranscript !== '' && questionInput.value.trim() === lastLiveTranscript.trim());
   pendingViaVoice = false;
+  if (recording) speechController.cancelListening();
 
   // Schaltet vom zentrierten Startzustand (nur Eingabefeld) auf die volle
   // Ansicht (Sidebar + Nachrichtenverlauf) um, sobald die erste Frage
@@ -759,6 +774,7 @@ questionForm.addEventListener('submit', async (e) => {
       headers: { 'Content-Type': 'application/json', 'X-Lang': getLang() },
       body: JSON.stringify({
         question,
+        input_mode: viaVoice ? 'voice' : 'text',
         top_k: 5,
         turnstile_token: turnstileToken,
         is_first_message: isFirstMessage,
@@ -895,6 +911,7 @@ questionForm.addEventListener('submit', async (e) => {
       assistantMessage.remove();
       questionSentInConversation = conversationHistory.length > 0;
       questionInput.value = question;
+      pendingViaVoice = viaVoice;
       questionForm.requestSubmit();
     });
   }
