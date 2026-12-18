@@ -20,6 +20,8 @@ from urllib.parse import parse_qs, quote, urlsplit
 import networkx as nx
 from dotenv import load_dotenv
 from fastapi import BackgroundTasks, Depends, FastAPI, File, Header, HTTPException, Query, Request, UploadFile
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.routing import Route
@@ -202,6 +204,14 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="BetaCodex Wissensassistent", lifespan=lifespan)
+
+
+# Die Standard-422-Antwort wiederholt die Eingabe ("input"). Ein einzelnes Surrogat im JSON-Text liess dann die
+# Kodierung scheitern (500). Ohne "input" und "ctx" bleibt die Antwort kodierbar; loc, msg und type reichen.
+@app.exception_handler(RequestValidationError)
+async def _validation_error_without_input(request: Request, exc: RequestValidationError):
+    errors = [{k: v for k, v in e.items() if k not in ("input", "ctx")} for e in exc.errors()]
+    return JSONResponse({"detail": jsonable_encoder(errors)}, status_code=422)
 
 
 # Backlog #58: einzige externe Host, die die App tatsächlich als Ressource

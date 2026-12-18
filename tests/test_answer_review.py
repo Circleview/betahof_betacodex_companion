@@ -622,8 +622,8 @@ def test_conversation_waits_30_minutes_after_the_last_question(monkeypatch):
 # --- Idee f92ffd8c: Feedback je Variante ---
 
 
-def fb(entry_id, email, slot, text, now=T0):
-    return question_log.save_feedback(entry_id, email, slot, text, now=now)
+def fb(entry_id, email, slot, text):
+    return question_log.save_feedback(entry_id, email, slot, text)
 
 
 def fb_put(http, entry_id, slot, text):
@@ -680,7 +680,7 @@ def test_feedback_does_not_touch_updated_counts_or_completeness():
     entry_id = seed()
     nxt("a@x")
     before = raw(entry_id)["reviews"]["a@x"]["updated_at"]
-    fb(entry_id, "a@x", 1, "x", now=T0 + 5 * DAY)
+    fb(entry_id, "a@x", 1, "x")
     review = raw(entry_id)["reviews"]["a@x"]
     assert review["updated_at"] == before
     assert not question_log._complete(review)
@@ -777,6 +777,15 @@ def test_feedback_http_limits(http):
     assert http.put(url, json={"slot": 1, "text": "x", "extra": 1}).status_code == 422
     assert http.put(url, json={"slot": 1}).status_code == 422
     assert fb_put(http, entry_id, 1, "").status_code == 200
+
+
+def test_feedback_lone_surrogate_is_422_not_500(http):
+    # Ein einzelnes Surrogat im JSON liess die 422-Antwort an der Kodierung scheitern (500).
+    reviewer(http)
+    entry_id = seed()
+    http.post("/api/answer-review/next")
+    r = http.put(f"/api/answer-review/{entry_id}/feedback", content=b'{"slot": 1, "text": "\\ud83d"}', headers={"Content-Type": "application/json"})
+    assert r.status_code == 422
 
 
 def test_feedback_http_access_switch_and_errors(http, monkeypatch):

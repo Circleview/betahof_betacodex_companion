@@ -599,7 +599,7 @@ def skip_review(entry_id: str, email: str, now: datetime | None = None) -> str:
         return "ok" if _try_save(entries) else "unavailable"
 
 
-def save_feedback(entry_id: str, email: str, slot: int, text: str, now: datetime | None = None) -> str:
+def save_feedback(entry_id: str, email: str, slot: int, text: str) -> str:
     """Setzt das Feedback zu einem Slot (getrimmt; leer löscht). Nur mit eigener Reservierung.
     "ok" | "not_found" | "unavailable". Rührt Ränge und updated_at nicht an, kein Schreibvorgang bei gleichem Text."""
     email = users._normalize_email(email)
