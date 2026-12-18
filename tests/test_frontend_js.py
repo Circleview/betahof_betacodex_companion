@@ -3617,13 +3617,18 @@ def _run_detect_lang(*, search: str, stored_lang: str | None, nav_language: str,
     match = re.search(r"function detectLang\(\).*?\n\}", js_source, re.S)
     assert match, "detectLang wurde in i18n.js nicht gefunden."
     func_source = match.group(0)
-    store = {"lang": stored_lang} if stored_lang is not None else {}
+    store = {"langChoice": stored_lang} if stored_lang is not None else {}
     script = f"""
 const store = {json.dumps(store)};
-global.localStorage = {{
-  getItem: (k) => (k in store ? store[k] : null),
-  setItem: (k, v) => {{ store[k] = v; }},
-}};
+const tab = {{}};
+const storage = (data) => ({{
+  getItem: (k) => (k in data ? data[k] : null),
+  setItem: (k, v) => {{ data[k] = v; }},
+  removeItem: (k) => {{ delete data[k]; }},
+}});
+global.localStorage = storage(store);
+global.sessionStorage = storage(tab);
+const storeTabLang = (lang) => sessionStorage.setItem('lang', lang);
 let currentPath = {json.dumps(pathname + search)};
 global.window = {{ location: {{ search: {json.dumps(search)}, pathname: {json.dumps(pathname)} }} }};
 global.history = {{
@@ -3635,7 +3640,7 @@ const DEFAULT_LANG = 'en';
 
 {func_source}
 
-console.log(JSON.stringify({{ lang: detectLang(), storedLang: store.lang, path: currentPath }}));
+console.log(JSON.stringify({{ lang: detectLang(), storedLang: store.langChoice, tabLang: tab.lang, path: currentPath }}));
 """
     return _run_node(script)
 
@@ -3645,9 +3650,10 @@ def test_detect_lang_prefers_url_param_over_stored_and_navigator_language():
     assert result["lang"] == "en"
 
 
-def test_detect_lang_persists_url_param_to_local_storage():
+def test_detect_lang_keeps_url_param_in_tab_only():
     result = _run_detect_lang(search="?lang=en", stored_lang="de", nav_language="de-DE")
-    assert result["storedLang"] == "en"
+    assert result["tabLang"] == "en"
+    assert result["storedLang"] == "de"  # eigene Wahl bleibt unberührt
 
 
 def test_detect_lang_removes_lang_param_but_keeps_other_params():

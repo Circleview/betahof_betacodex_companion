@@ -8,20 +8,36 @@ const DEFAULT_LANG = 'en';
 // Storage-Partitionierung sogar komplett getrennter localStorage/eigene
 // navigator.language-basierte Erkennung) erneut selbst rät. Ein ?lang=-
 // Parameter hat deshalb Vorrang vor dem gespeicherten/erratenen Stand -
-// wird dabei übernommen (persistiert + Query-Parameter entfernt, Muster wie
+// wird dabei übernommen (für diesen Tab + Query-Parameter entfernt, Muster wie
 // conversation-handoff.js:consumeConversationHandoffToken - andere,
 // gleichzeitig vorhandene Parameter wie ?handoff= bleiben unangetastet).
+//
+// Datenschutz (2026-12-18, § 25 TDDDG): dauerhaft (localStorage, langChoice)
+// nur nach eigenem Klick auf den Umschalter; ?lang= und die automatische
+// Umstellung gelten nur im Tab (sessionStorage). Steht so in beiden
+// Datenschutzerklärungen, Abschnitt 4.
+function storeTabLang(lang) {
+  try {
+    sessionStorage.setItem('lang', lang);
+  } catch (err) {
+    // z.B. voll durch einen langen Chatverlauf - gilt dann bis zum Neuladen.
+  }
+}
+
 function detectLang() {
+  // Früher lag hier auch die automatisch gesetzte Sprache, nicht von einer
+  // eigenen Wahl zu unterscheiden - deshalb einmal löschen.
+  localStorage.removeItem('lang');
   const params = new URLSearchParams(window.location.search);
   const fromUrl = params.get('lang');
   if (fromUrl && SUPPORTED_LANGS.includes(fromUrl)) {
-    localStorage.setItem('lang', fromUrl);
+    storeTabLang(fromUrl);
     params.delete('lang');
     const query = params.toString();
     history.replaceState(null, '', window.location.pathname + (query ? `?${query}` : ''));
     return fromUrl;
   }
-  const stored = localStorage.getItem('lang');
+  const stored = sessionStorage.getItem('lang') || localStorage.getItem('langChoice');
   if (stored && SUPPORTED_LANGS.includes(stored)) {
     return stored;
   }
@@ -76,9 +92,16 @@ function applyStaticTranslations() {
 // detectTextLanguage weiter unten, genutzt von question.js/creative.js) -
 // beide sollen exakt denselben Zustand aktualisieren (Storage, Wörterbuch,
 // sichtbare Übersetzungen, Umschalter-Hervorhebung, i18n:changed-Event).
-export async function setLang(lang) {
-  if (!SUPPORTED_LANGS.includes(lang) || lang === currentLang) return;
-  localStorage.setItem('lang', lang);
+// remember nur beim eigenen Klick (siehe storeTabLang) - auch dann, wenn die
+// Sprache durch die automatische Umstellung schon aktiv ist.
+export async function setLang(lang, { remember = false } = {}) {
+  if (!SUPPORTED_LANGS.includes(lang)) return;
+  if (remember) {
+    localStorage.setItem('langChoice', lang);
+    sessionStorage.removeItem('lang');
+  }
+  if (lang === currentLang) return;
+  if (!remember) storeTabLang(lang);
   currentLang = lang;
   dict = await loadDict(currentLang);
   applyStaticTranslations();
@@ -96,7 +119,7 @@ function renderLangSwitcher() {
     btn.type = 'button';
     btn.className = 'lang-button' + (lang === currentLang ? ' active' : '');
     btn.textContent = lang.toUpperCase();
-    btn.addEventListener('click', () => setLang(lang));
+    btn.addEventListener('click', () => setLang(lang, { remember: true }));
     el.appendChild(btn);
   });
 }
@@ -166,6 +189,20 @@ export function detectTextLanguage(text) {
   return deScore > enScore ? 'de' : 'en';
 }
 
+// Die Tab-Sprache (storeTabLang) wandert nicht von selbst in einen neuen Tab.
+// Interne Seiten-Links mit target="_blank" bekommen sie deshalb beim Drücken
+// als ?lang= mit (detectLang entfernt es wieder). Erst dann statt beim Rendern,
+// weil die Sprache danach noch wechseln kann.
+function passTabLang(e) {
+  const a = e.target.closest?.('a[target="_blank"]');
+  if (!a?.href) return;
+  const url = new URL(a.href, window.location.origin);
+  if (url.origin !== window.location.origin || !/(\/|\.html)$/.test(url.pathname)) return;
+  if (!sessionStorage.getItem('lang')) return;
+  url.searchParams.set('lang', currentLang);
+  a.href = url.toString();
+}
+
 let initPromise = null;
 
 // Mehrere unabhängige <script type="module">-Tags (z.B. question.js/import.js
@@ -174,6 +211,9 @@ let initPromise = null;
 // Memoisierung würde das Wörterbuch mehrfach unnötig neu geladen.
 export function initI18n() {
   if (!initPromise) {
+    // pointerdown: auch Mittelklick und Kontextmenü; click: Tastatur.
+    document.addEventListener('pointerdown', passTabLang, true);
+    document.addEventListener('click', passTabLang, true);
     initPromise = (async () => {
       dict = await loadDict(currentLang);
       applyStaticTranslations();
