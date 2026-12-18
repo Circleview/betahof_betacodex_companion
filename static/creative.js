@@ -280,6 +280,7 @@ if (prefilledInstruction) {
 // sind hier nicht sinnvoll - ein generiertes Dokument ist kein kurzer,
 // vorlesbarer Chat-Antwortsatz.
 const creativeMicButton = document.getElementById('creative-mic-button');
+let creativeIsListening = false;
 const creativeSpeechController = createSpeechController({
   onTranscript: (transcript) => {
     instructionField.value = transcript;
@@ -291,20 +292,22 @@ const creativeSpeechController = createSpeechController({
     autoGrowTextarea(instructionField);
   },
   onListeningChange: (listening) => {
+    // Zustand aus dem Controller ableiten: auch Abbruch und Erkennungsfehler
+    // (z.B. Mikrofon verweigert) setzen ihn zurück, sonst stoppt der
+    // nächste Klick statt zu starten.
+    creativeIsListening = listening;
     creativeMicButton.classList.toggle('recording', listening);
     instructionField.readOnly = listening;
     instructionField.classList.toggle('dictating', listening);
   },
 });
 creativeMicButton.classList.toggle('hidden', !creativeSpeechController.supported);
-let creativeIsListening = false;
 creativeMicButton.addEventListener('click', () => {
   if (creativeIsListening) {
     creativeSpeechController.stopListening();
   } else {
     creativeSpeechController.startListening();
   }
-  creativeIsListening = !creativeIsListening;
 });
 
 // Reine, per Node testbare Funktion (siehe tests/test_frontend_js.py) - wendet
@@ -453,26 +456,21 @@ const SECTION_SEND_ICON =
 // 2026-08-30) - EIN Controller statt eines pro Abschnitt, da wegen der
 // Akkordeon-Exklusivität ohnehin nie mehr als ein Panel gleichzeitig offen
 // ist. activeSectionTextarea/activeSectionMicBtn zeigen auf das zuletzt per
-// Klick aktivierte Panel; onListeningChange löscht sie bewusst NICHT (siehe
-// creativeIsListening oben für dasselbe Muster: eine reine Klick-getriggerte
-// Zustandsvariable statt einer aus onListeningChange abgeleiteten) - die
+// Klick aktivierte Panel; onListeningChange löscht sie bewusst NICHT: die
 // Referenzen werden beim nächsten Mikrofon-Klick ohnehin neu gesetzt, ein
-// verzögertes Zurücksetzen hier würde sonst onTranscript (feuert NACH
-// onListeningChange(false), siehe speech.js) ins Leere laufen lassen.
-// Bug (2026-08-30): sectionListeningIndex wurde bislang im Klick-Handler
-// SOFORT/synchron auf null gesetzt, sobald auf ein aktives Mikrofon erneut
-// geklickt wurde ("Aufnahme beenden") - onTranscript feuert aber erst
-// asynchron NACH recognition.stop() (siehe speech.js: onend ruft zuerst
-// onListeningChange(false), danach onTranscript auf). Der dortige Schutz
-// `sectionListeningIndex === null` griff dadurch fälschlich IMMER, das
-// automatische Absenden nach Diktat-Ende blieb aus - Text stand zwar im
-// Feld, "Überarbeiten" musste manuell nachgeklickt werden. Fix: eigene,
-// rein klick-getriggerte sectionIsListening-Variable (exakt das Muster von
-// creativeIsListening oben für das Hauptfeld) statt den Ziel-Zeiger
-// activeSectionIndex für diesen Zweck zu missbrauchen - activeSectionIndex/
-// activeSectionTextarea werden dadurch nie vorzeitig zurückgesetzt und
-// stehen onTranscript zuverlässig noch zur Verfügung.
+// Zurücksetzen dort ließe onTranscript (feuert NACH onListeningChange(false),
+// siehe speech.js) ins Leere laufen.
+// sectionIsListening folgt dem Controller (onListeningChange), nicht dem
+// Klick: Bug (2026-08-30) war, es im Klick-Handler beim Beenden SOFORT auf
+// false zu setzen - der Schutz in onTranscript griff dann immer, das
+// automatische Absenden nach Diktat-Ende blieb aus. Durch die Ableitung aus
+// onListeningChange(false) (kommt VOR onTranscript, aber ohne den Ziel-Zeiger
+// anzufassen) bleibt das gelöst, und Abbruch oder Erkennungsfehler (z.B.
+// Mikrofon verweigert) setzen den Zustand ebenfalls zurück.
 let sectionIsListening = false;
+// Anzahl Aufnahme-Enden, die zu einer beim Abschnittswechsel gestoppten
+// Aufnahme gehören und onListeningChange(false) noch auslösen werden.
+let staleSectionEnds = 0;
 let activeSectionIndex = null;
 let activeSectionTextarea = null;
 let activeSectionMicBtn = null;
@@ -490,6 +488,13 @@ const sectionSpeechController = createSpeechController({
     autoGrowTextarea(activeSectionTextarea);
   },
   onListeningChange: (listening) => {
+    // Spätes Ende der alten Aufnahme nach einem Abschnittswechsel (siehe
+    // onSectionMicClick): weder Zustand noch Ziel der neuen Aufnahme anfassen.
+    if (!listening && staleSectionEnds > 0) {
+      staleSectionEnds -= 1;
+      return;
+    }
+    sectionIsListening = listening;
     activeSectionMicBtn?.classList.toggle('recording', listening);
     if (activeSectionTextarea) {
       activeSectionTextarea.readOnly = listening;
@@ -501,14 +506,21 @@ const sectionSpeechController = createSpeechController({
 function onSectionMicClick(index, textarea, micBtn) {
   if (sectionIsListening && activeSectionIndex === index) {
     sectionSpeechController.stopListening();
-    sectionIsListening = false;
     return;
   }
-  if (sectionIsListening) sectionSpeechController.stopListening();
+  if (sectionIsListening) {
+    // Alten Abschnitt sofort freigeben; sein verspätetes onend wird ignoriert.
+    sectionSpeechController.stopListening();
+    staleSectionEnds += 1;
+    activeSectionMicBtn?.classList.remove('recording');
+    if (activeSectionTextarea) {
+      activeSectionTextarea.readOnly = false;
+      activeSectionTextarea.classList.remove('dictating');
+    }
+  }
   activeSectionIndex = index;
   activeSectionTextarea = textarea;
   activeSectionMicBtn = micBtn;
-  sectionIsListening = true;
   sectionSpeechController.startListening();
 }
 
@@ -616,7 +628,6 @@ function flashEditAffordances() {
 function renderPreviewSections() {
   if (sectionIsListening) {
     sectionSpeechController.stopListening();
-    sectionIsListening = false;
   }
   currentSections = parseCreativeSections(documentField.value);
   previewEl.replaceChildren();
@@ -639,7 +650,6 @@ function renderPreviewSections() {
 function toggleSectionPanel(index) {
   if (sectionIsListening) {
     sectionSpeechController.stopListening();
-    sectionIsListening = false;
   }
   openSectionIndex = openSectionIndex === index ? null : index;
   currentSectionEls.forEach((els, i) => {
@@ -673,6 +683,9 @@ async function submitSectionRevision(index) {
   const section = currentSections[index];
   const instruction = els.textarea.value.trim();
   if (!instruction || cooldownActive()) return;
+  // Senden während der Aufnahme dieses Abschnitts: abbrechen, sonst schickt
+  // onend den Text ein zweites Mal ab.
+  if (sectionIsListening && activeSectionIndex === index) sectionSpeechController.cancelListening();
 
   errorEl.classList.add('hidden');
   setBusy(true, { forceEditMode: false });
@@ -1073,6 +1086,9 @@ form.addEventListener('submit', async (event) => {
   event.preventDefault();
   const instruction = instructionField.value.trim();
   if (!instruction || cooldownActive()) return;
+  // Senden während der Aufnahme: abbrechen, sonst schickt onend den Text
+  // ein zweites Mal ab.
+  if (creativeIsListening) creativeSpeechController.cancelListening();
 
   errorEl.classList.add('hidden');
   setBusy(true);
