@@ -903,7 +903,6 @@
   "common.translateShowOriginalTitle": "Show original with highlighted passage",
   "common.translateNote": "AI translation of the original ({lang}). It can contain errors; the original is authoritative.",
   "common.translateError": "The translation is not available right now. Please try again.",
-  "common.translateChanged": "This source has changed since your answer. Please ask again.",
   "common.sourceInLang": "Source is in {lang}",
   "common.openOriginalLang": "Original source ({lang})",
   "mcp.channel.translate": "Source translation (Anthropic)",

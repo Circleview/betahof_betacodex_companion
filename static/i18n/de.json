@@ -903,7 +903,6 @@
   "common.translateShowOriginalTitle": "Original mit markierter Textstelle anzeigen",
   "common.translateNote": "KI-Übersetzung aus dem Original ({lang}). Sie kann Fehler enthalten, maßgeblich ist das Original.",
   "common.translateError": "Die Übersetzung ist gerade nicht möglich. Bitte versuche es erneut.",
-  "common.translateChanged": "Diese Quelle hat sich seit deiner Antwort geändert. Bitte stelle die Frage erneut.",
   "common.sourceInLang": "Quelle ist auf {lang}",
   "common.openOriginalLang": "Originalquelle ({lang})",
   "mcp.channel.translate": "Quellen-Übersetzung (Anthropic)",

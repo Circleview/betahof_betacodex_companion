@@ -4,28 +4,29 @@ import { canTranslateChunk, languageName } from '/source-lang.js';
 
 // Idee daea2459: KI-Übersetzung eines fremdsprachigen Quellen-Ausschnitts per Klick (nur EN-UI).
 // Die Übersetzung lebt nur hier (Map je chunk_id), nie am Quellenobjekt: Speicher und Handoff bleiben frei davon.
-const cache = new Map(); // chunk_id -> { translation, sourceText }
-const pending = new Map(); // chunk_id -> Promise (Doppelklick = ein Aufruf)
+const cache = new Map(); // chunk_id + Text -> Übersetzung (anderer Text = neue Anfrage)
+const pending = new Map(); // gleicher Schlüssel -> Promise (Doppelklick = ein Aufruf)
 
-function fetchTranslation(chunkId) {
-  if (cache.has(chunkId)) return Promise.resolve(cache.get(chunkId));
-  if (!pending.has(chunkId)) {
-    pending.set(chunkId, (async () => {
+function fetchTranslation(chunkId, text) {
+  const key = `${chunkId}\n${text}`;
+  if (cache.has(key)) return Promise.resolve(cache.get(key));
+  if (!pending.has(key)) {
+    // Der Server vergleicht den Text mit dem gespeicherten Chunk (409 bei Abweichung) und übersetzt nur diesen.
+    pending.set(key, (async () => {
       const res = await fetch('/api/chunk-translation', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Lang': getLang() },
-        body: JSON.stringify({ chunk_id: chunkId }),
+        body: JSON.stringify({ chunk_id: chunkId, text }),
       }).catch(() => {
         throw new Error(''); // Netzwerkfehler: Standardtext statt Browsermeldung
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(typeof body.detail === 'string' ? body.detail : '');
-      const entry = { translation: body.translation, sourceText: body.source_text };
-      cache.set(chunkId, entry);
-      return entry;
-    })().finally(() => pending.delete(chunkId)));
+      cache.set(key, body.translation);
+      return body.translation;
+    })().finally(() => pending.delete(key)));
   }
-  return pending.get(chunkId);
+  return pending.get(key);
 }
 
 // showText(text) zeigt die Übersetzung, showText(null) das Original samt Markierung.
@@ -76,13 +77,9 @@ export function buildSourceTranslation(s, { showText, aiIcon }) {
     busy = true;
     render();
     try {
-      const { translation, sourceText } = await fetchTranslation(s.chunk_id);
-      if (sourceText !== s.text) {
-        status.textContent = t('common.translateChanged');
-      } else {
-        shown = true;
-        showText(translation);
-      }
+      const translation = await fetchTranslation(s.chunk_id, s.text);
+      shown = true;
+      showText(translation);
     } catch (err) {
       status.textContent = err.message || t('common.translateError');
     } finally {
