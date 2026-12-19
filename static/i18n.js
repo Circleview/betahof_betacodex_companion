@@ -54,6 +54,7 @@ let dict = {};
 
 async function loadDict(lang) {
   const res = await fetch(`/i18n/${lang}.json`);
+  if (!res.ok) throw new Error(`i18n ${lang}: ${res.status}`);
   return res.json();
 }
 
@@ -94,16 +95,28 @@ function applyStaticTranslations() {
 // sichtbare Übersetzungen, Umschalter-Hervorhebung, i18n:changed-Event).
 // remember nur beim eigenen Klick (siehe storeTabLang) - auch dann, wenn die
 // Sprache durch die automatische Umstellung schon aktiv ist.
+// Die Sprache gilt erst, wenn ihr Wörterbuch da ist: vorher gesetzt, blieb der
+// Umschalter nach einem gescheiterten Abruf tot (nächster Klick = "schon aktiv").
+let langRequest = 0;
 export async function setLang(lang, { remember = false } = {}) {
   if (!SUPPORTED_LANGS.includes(lang)) return;
   if (remember) {
     localStorage.setItem('langChoice', lang);
     sessionStorage.removeItem('lang');
   }
+  const request = ++langRequest;
   if (lang === currentLang) return;
+  let nextDict;
+  try {
+    nextDict = await loadDict(lang);
+  } catch (err) {
+    console.error('Sprachwechsel fehlgeschlagen', err);
+    return;
+  }
+  if (request !== langRequest) return; // inzwischen anders geklickt
   if (!remember) storeTabLang(lang);
   currentLang = lang;
-  dict = await loadDict(currentLang);
+  dict = nextDict;
   applyStaticTranslations();
   renderLangSwitcher();
   document.dispatchEvent(new CustomEvent('i18n:changed'));

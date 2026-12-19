@@ -220,7 +220,7 @@ async function maybeAutoSwitchLang(text) {
   const detectedLang = detectTextLanguage(text);
   if (detectedLang && detectedLang !== getLang()) {
     await setLang(detectedLang);
-    showLangSwitchNotice();
+    if (getLang() === detectedLang) showLangSwitchNotice();
   }
 }
 
