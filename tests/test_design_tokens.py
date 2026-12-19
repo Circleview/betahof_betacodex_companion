@@ -229,7 +229,7 @@ def test_fields_have_ink_border_and_one_focus_indicator(sel):
         if re.search(r":focus(?!-within)", s) and not s.startswith(".skip-link"):
             # Einzige Ausnahme: innerer Fokusring der Eingabeleiste (Tinte, kein Tint),
             # siehe test_question_bar_focus_is_single_ring_on_the_bar_frame.
-            if s != "#question-form:has(textarea:focus)":
+            if s not in ("#question-form:has(textarea:focus)", "body.chat-started #question-form:has(textarea:focus)"):
                 assert "box-shadow" not in b, s
             assert not re.search(r"border(-color)?:[^;]*var\(--color-accent", b), s
 
@@ -642,3 +642,10 @@ def test_embed_reports_height_via_external_script():
     assert '<script src="/embed-resize.js"></script>' in html
     js = (STATIC / "embed-resize.js").read_text(encoding="utf-8")
     assert "betacodex-chat-embed-resize" in js and "ResizeObserver" in js
+
+
+def test_continue_field_stands_out_on_mobile_and_main_has_no_focus_frame():
+    # Nutzerwunsch 2026-12-19: Feld "Konversation fortsetzen" wurde übersehen - gefüllt wie eigene Nachrichten.
+    bars = [b for s, b in _rules() if s == "body.chat-started #question-form"]
+    assert any("background: var(--color-text)" in b for b in bars)
+    assert "outline: none" in _field_rule('main[tabindex="-1"]:focus-visible')

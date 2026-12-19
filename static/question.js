@@ -878,6 +878,9 @@ questionForm.addEventListener('submit', async (e) => {
         if (earlySources) {
           attachAnswerSources(assistantBubble, earlySources);
           renderSidebarSources();
+          // Automatischer Sprachwechsel: beim i18n:changed-Ereignis waren die Quellen dieser Antwort
+          // noch nicht eingesammelt, ihre Kurztexte blieben in der alten Sprache (2026-12-19).
+          if (langSwitched) refreshCitedSourceSummaries(earlySources).catch(() => {});
         }
         // Backlog #49: nur bei per Mikrofon gestellten Fragen automatisch
         // vorlesen - getippte Fragen bleiben stumm (mit dem Icon manuell
@@ -919,9 +922,7 @@ questionForm.addEventListener('submit', async (e) => {
     // Ziel-Tab. Erneutes Rendern mit jetzt korrekt gefüllter
     // conversationHistory behebt das.
     renderSidebarSources();
-    // Automatischer Sprachwechsel: beim i18n:changed-Ereignis waren die Quellen dieser Antwort
-    // noch nicht eingesammelt, ihre Kurztexte blieben in der alten Sprache (2026-12-19).
-    if (langSwitched) refreshCitedSourceSummaries().catch(() => {});
+    if (langSwitched && !earlySources) refreshCitedSourceSummaries().catch(() => {});
   } catch (err) {
     renderAskError(assistantBubble, err, () => {
       userMessage.remove();
@@ -1036,7 +1037,8 @@ if (askParam) {
   questionForm.requestSubmit();
 }
 
-async function refreshCitedSourceSummaries() {
+// pending: Quellen einer Antwort, die noch nicht im Verlauf steht.
+async function refreshCitedSourceSummaries(pending = []) {
   if (conversationCitedSources.size === 0) return;
   const lang = getLang();
   const res = await fetch('/api/sources?include_text=false', { headers: { 'X-Lang': lang } });
@@ -1050,6 +1052,7 @@ async function refreshCitedSourceSummaries() {
     }
   };
   conversationCitedSources.forEach(update);
+  pending.forEach(update);
   // Jeder Ausschnitt ist ein eigenes Objekt: auch die Quellenkarten [n] brauchen den neuen Text.
   conversationHistory.forEach((turn) => (turn.sources || []).forEach(update));
   saveConversationHistory();

@@ -152,6 +152,12 @@ h1, .page-title, .brand-name {
   outline-offset: 2px;
 }
 
+/* <main tabindex="-1"> ist nur Sprungziel des Skip-Links. Am iPhone bekam es beim Tippen in den
+   Chat den Fokusrahmen: die ganze Seite sah aus wie ein Eingabefeld (2026-12-19). */
+main[tabindex="-1"]:focus-visible {
+  outline: none;
+}
+
 /* Felder haben einen 2px-Tintenrand: der Fokusring (3px, Abstand 0) liegt
    bündig daran - eine durchgehende 5px-Linie, keine Lücke, keine Doppellinie. */
 input:focus-visible,
@@ -2120,10 +2126,42 @@ button.send-button {
     overflow-y: visible;
   }
 
+  /* Nutzerwunsch 2026-12-19: das Feld zum Fortsetzen hebt sich von Antwort und Quellen ab -
+     gefüllt wie die eigenen Nachrichten (Tinte/Grund getauscht) statt nur einer weiteren Linie. Den Platz für den Home-Indicator
+     hält schon "bottom" frei, ein zweites Mal im Innenabstand machte die Leiste unten leer. */
   body.chat-started #question-form {
     position: sticky;
     bottom: max(1rem, env(safe-area-inset-bottom));
     z-index: 1;
+    padding-top: 0.75rem;
+    padding-bottom: 0.75rem;
+    background: var(--color-text);
+    box-shadow: 0 6px 24px var(--color-scrim);
+  }
+
+  body.chat-started #question-form textarea {
+    background: transparent;
+    color: var(--color-bg);
+  }
+
+  body.chat-started #question-form textarea::placeholder {
+    color: var(--color-bg);
+    opacity: 0.75;
+  }
+
+  body.chat-started #question-form .mic-button:not(.recording) {
+    border-color: var(--color-bg);
+    background: transparent;
+    color: var(--color-bg);
+  }
+
+  /* Fokusring in der Gegenfarbe, auf der gefüllten Fläche sichtbar. */
+  body.chat-started #question-form:has(textarea:focus) {
+    box-shadow: inset 0 0 0 3px var(--color-bg), 0 6px 24px var(--color-scrim);
+  }
+
+  body.chat-started #question-form button:focus-visible {
+    outline-color: var(--color-bg);
   }
 
   #chat-messages {

@@ -6866,7 +6866,9 @@ def test_input_mode_labels_exist_in_both_languages():
 def test_summaries_follow_automatic_language_switch_for_all_chunks():
     """2026-12-19: nach automatischem Sprachwechsel standen Kurztexte in der alten Sprache."""
     js = (STATIC_DIR / "question.js").read_text()
-    assert js.index("conversationHistory.push(turn);") < js.index("if (langSwitched) refreshCitedSourceSummaries()")
+    # sofort nach dem Einsammeln, auch für Ausschnitte einer Antwort, die noch nicht im Verlauf steht
+    assert js.index("attachAnswerSources(assistantBubble, earlySources);") < js.index("if (langSwitched) refreshCitedSourceSummaries(earlySources)")
+    assert "pending.forEach(update);" in js
     body = _function_body(js, "refreshCitedSourceSummaries")
     assert "conversationHistory.forEach((turn) => (turn.sources || []).forEach(update));" in body
     assert "if (getLang() !== lang) return;" in body
