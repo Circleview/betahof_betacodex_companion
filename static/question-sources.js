@@ -569,19 +569,59 @@ function prepareExcerpt(text, highlight) {
   return { heading, body, highlight: highlight ? splitLeadingHeading(highlight).body : highlight };
 }
 
-function appendTextWithHighlight(container, text, highlight) {
+// Idee 2bbcdbba: Quellenkarte zeigt rund 300 Tokens um das Zitat statt des ganzen Chunks (bis 900).
+// Nur Anzeige - Suche, Antwort und Übersetzungs-Abruf nutzen weiter den ganzen Chunk.
+// ponytail: Zeichen statt Tokens (gemessen 4,15 Zeichen je Token), ein Tokenizer im Browser lohnt nicht.
+export const EXCERPT_MAX_CHARS = 1250;
+// Satzende vor Großbuchstabe/Ziffer/Anführung; mindestens zwei Zeichen vor dem Punkt ("z. B." trennt nicht).
+const SENTENCE_GAP = /(?<=[\p{L}\d)\]%]{2}[.!?…]["“”»)]*)\s+(?=["„“«(]?[\p{Lu}\d])|\n+/gu;
+
+// [von, bis] des gezeigten Ausschnitts. Das Zitat [start, end] steht mittig und wird nie gekürzt; am
+// Textrand bekommt die andere Seite den freien Platz. Schnitt am Satzende, sonst am Wortende.
+export function excerptWindow(text, [start, end], max = EXCERPT_MAX_CHARS) {
+  if (text.length <= max) return [0, text.length];
+  const side = Math.max(0, max - (end - start)) / 2;
+  let from = start - side;
+  let to = end + side;
+  if (from < 0) to -= from;
+  if (to > text.length) from -= to - text.length;
+  from = Math.max(0, Math.round(from));
+  to = Math.min(text.length, Math.round(to));
+  const sentences = [...text.matchAll(SENTENCE_GAP)];
+  const words = [...text.matchAll(/\s+/g)];
+  // Satzgrenze nur in der äußeren Hälfte des Umfelds, sonst ginge zu viel Kontext verloren.
+  if (from > 0) {
+    const cut = sentences.find((m) => m.index >= from && m.index + m[0].length <= (from + start) / 2)
+      || words.find((m) => m.index >= from && m.index + m[0].length <= start);
+    from = cut ? cut.index + cut[0].length : start;
+  }
+  if (to < text.length) {
+    const cut = sentences.findLast((m) => m.index <= to && m.index >= (to + end) / 2)
+      || words.findLast((m) => m.index <= to && m.index >= end);
+    to = cut ? cut.index : end;
+  }
+  return [from, to];
+}
+
+// position (0-1): geschätzte Stelle des Zitats, wenn es im Text nicht vorkommt (KI-Übersetzung).
+function appendTextWithHighlight(container, text, highlight, position = 0) {
   const range = highlight ? findHighlightRange(text, highlight) : null;
+  const middle = Math.round(text.length * position);
+  const [start, end] = range || [middle, middle];
+  const [from, to] = excerptWindow(text, [start, end]);
+  const add = (part) => { if (part) container.appendChild(document.createTextNode(part)); };
+  const before = (from > 0 ? '… ' : '');
+  const after = (to < text.length ? ' …' : '');
   if (!range) {
-    container.appendChild(document.createTextNode(text));
+    add(before + text.slice(from, to) + after);
     return;
   }
-  const [start, end] = range;
-  if (start > 0) container.appendChild(document.createTextNode(text.slice(0, start)));
+  add(before + text.slice(from, start));
   const mark = document.createElement('mark');
   mark.className = 'citation-highlight';
   mark.textContent = text.slice(start, end);
   container.appendChild(mark);
-  if (end < text.length) container.appendChild(document.createTextNode(text.slice(end)));
+  add(text.slice(end, to) + after);
 }
 
 let summaryPanelCounter = 0;
@@ -658,8 +698,8 @@ export function buildSourceInfo(s, highlight) {
 
   const excerpt = document.createElement('p');
   excerpt.className = 'citation-card-text';
-  // Voller Chunk-Text statt Kappung bei 100 Wörtern - das ist der Teil, der
-  // beim Beantworten tatsächlich als Quelle herangezogen wurde (Backlog #59).
+  // Rund 300 Tokens des Chunks, der beim Beantworten tatsächlich als Quelle
+  // herangezogen wurde (Backlog #59), mit dem Zitat in der Mitte (excerptWindow).
   // Der beleg-relevante Satz (KI-Zitat oder lokales Fallback-Highlighting,
   // siehe app/main.py) wird darin zusätzlich optisch hervorgehoben - je
   // nachdem, WELCHES Vorkommen dieser Quelle im Antworttext aufgeklappt
@@ -668,7 +708,7 @@ export function buildSourceInfo(s, highlight) {
   // Idee daea2459: Textteil in eigenem Träger, damit die KI-Übersetzung ihn ersetzen kann.
   const host = document.createElement('span');
   host.className = 'citation-card-body';
-  function fillExcerpt(text, hl) {
+  function fillExcerpt(text, hl, position) {
     const { heading: chapter, body, highlight: bodyHighlight } = prepareExcerpt(text, hl);
     host.replaceChildren();
     if (chapter) {
@@ -677,7 +717,7 @@ export function buildSourceInfo(s, highlight) {
       chapterEl.textContent = chapter;
       host.appendChild(chapterEl);
     }
-    appendTextWithHighlight(host, body, bodyHighlight);
+    appendTextWithHighlight(host, body, bodyHighlight, position);
   }
   fillExcerpt(s.text, highlight);
   if (isForeignText(s)) host.lang = s.text_lang;
@@ -686,7 +726,14 @@ export function buildSourceInfo(s, highlight) {
   const translation = buildSourceTranslation(s, {
     aiIcon: () => aiIcon('common.translateAiTooltip'),
     showText: (text) => {
-      fillExcerpt(text ?? s.text, text == null ? highlight : null);
+      if (text == null) {
+        fillExcerpt(s.text, highlight);
+      } else {
+        // In der Übersetzung ist das Zitat nicht auffindbar: gleiche relative Stelle zeigen.
+        const original = prepareExcerpt(s.text, highlight);
+        const range = original.highlight && findHighlightRange(original.body, original.highlight);
+        fillExcerpt(text, null, range ? (range[0] + range[1]) / 2 / original.body.length : 0);
+      }
       host.lang = text == null ? s.text_lang : 'en';
     },
   });
