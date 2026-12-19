@@ -13,7 +13,7 @@ globalThis.__stubs = {
   'markdown.js': { renderMarkdown: (s) => s },
   'conversation-handoff.js': { createConversationHandoffToken: async () => null },
 };
-const { buildSourceInfo, buildSourcesList, insertCitationCard } = await importStatic('question-sources.js');
+const { buildSourceInfo, buildSourcesList, insertCitationCard, excerptWindow, EXCERPT_MAX_CHARS } = await importStatic('question-sources.js');
 
 const SRC = (extra = {}) => ({
   source_id: 's1', chunk_id: 'ct1', title: 'Titel', text_lang: 'de', url: 'https://beispiel.org/a', authors: [], date: null,
@@ -200,4 +200,49 @@ test('Quellenkarte öffnet direkt unter der angetippten Zeile, nicht am Ende der
   insertCitationCard({ ...btn, closest: () => null }, card, el('DIV'));
   assert.deepEqual(placed, ['BR1', 'P', 'DIV']);
   assert.equal(scrolled, 3);
+});
+
+// ---- Idee 2bbcdbba: rund 300 Tokens um das Zitat ----
+const LONG = Array.from({ length: 80 }, (_, i) => `Das ist Satz Nummer ${i} mit etwas Text.`).join(' ');
+const bodyOf = (card) => find(card, (e) => e.className === 'citation-card-body');
+
+test('Ausschnitt: Zitat steht mittig und ungekürzt, Schnitte an Satzgrenzen', () => {
+  const quote = 'Das ist Satz Nummer 40 mit etwas Text.';
+  const start = LONG.indexOf(quote);
+  const [from, to] = excerptWindow(LONG, [start, start + quote.length]);
+  assert.ok(to - from <= EXCERPT_MAX_CHARS && to - from > EXCERPT_MAX_CHARS * 0.8);
+  assert.ok(Math.abs((start - from) - (to - start - quote.length)) < 100);
+  assert.match(LONG.slice(from, to), /^Das ist Satz .* Text\.$/);
+});
+
+test('Ausschnitt: Zitat am Anfang, am Ende, überlang, ohne Leerzeichen und kurzer Text', () => {
+  const [f1, t1] = excerptWindow(LONG, [0, 30]);
+  assert.ok(f1 === 0 && t1 > EXCERPT_MAX_CHARS * 0.8);
+  const [f2, t2] = excerptWindow(LONG, [LONG.length - 30, LONG.length]);
+  assert.ok(t2 === LONG.length && t2 - f2 > EXCERPT_MAX_CHARS * 0.8);
+  const [f3, t3] = excerptWindow(LONG, [100, 1900]);
+  assert.ok(f3 <= 100 && t3 >= 1900);
+  const solid = 'x'.repeat(3000);
+  assert.deepEqual(excerptWindow(solid, [1000, 1010]), [1000, 1010]);
+  assert.deepEqual(excerptWindow('Kurzer Text.', [0, 6]), [0, 12]);
+});
+
+test('Ausschnitt: Abkürzungen wie z. B. gelten nicht als Satzende', () => {
+  const text = 'Wir nutzen z. B. Teams und viele andere Formen '.repeat(60);
+  const [from, to] = excerptWindow(text, [1400, 1410]);
+  assert.ok(to - from > EXCERPT_MAX_CHARS * 0.95); // nur Wortgrenzen, kein Sprung zu einem falschen Satzende
+});
+
+test('Quellenkarte kürzt nur die Anzeige: Markierung, Kapitel und Auslassungszeichen stehen, s.text bleibt ganz', () => {
+  globalThis.__lang = 'de';
+  const quote = 'Das ist Satz Nummer 40 mit etwas Text.';
+  const src = SRC({ text: `# Kapitel\n${LONG}` });
+  const host = bodyOf(buildSourceInfo(src, quote));
+  const shown = texts(host);
+  assert.equal(find(host, (e) => e.className === 'citation-highlight').textContent, quote);
+  assert.ok(shown.includes('Kapitel') && shown.includes('… Das ist') && shown.includes('Text. …'));
+  assert.ok(shown.length < EXCERPT_MAX_CHARS + 50);
+  assert.ok(src.text.length > 3000);
+  const ohne = texts(bodyOf(buildSourceInfo(src, null)));
+  assert.ok(ohne.includes('Satz Nummer 0 ') && !ohne.includes('Satz Nummer 40 ') && ohne.length < EXCERPT_MAX_CHARS + 50);
 });

@@ -193,6 +193,17 @@ test('Karte: Übersetzung ersetzt Kapitel und Text, HTML erscheint als Text, Rü
   assert.ok(texts(excerpt).includes('Originaltext'));
 });
 
+test('Karte: lange Übersetzung wird an der Stelle des Zitats gekürzt, übersetzt wird der ganze Chunk', async () => {
+  const many = (word) => Array.from({ length: 80 }, (_, i) => `${word} ${i} bringt etwas Text mit.`).join(' ');
+  respond = () => json({ translation: many('Sentence') });
+  const src = { ...SRC(), chunk_id: 'clang', text: many('Satz') };
+  const card = buildSourceInfo(src, 'Satz 60 bringt etwas Text mit.');
+  const host = find(card, (e) => e.className === 'citation-card-body');
+  await button(find(card, (e) => e.className === 'source-translation')).dispatch('click');
+  const shown = texts(host);
+  assert.ok(shown.includes('Sentence 60 ') && !shown.includes('Sentence 10 ') && shown.length < 1300);
+});
+
 test('Karte: DE-Oberfläche und englische Quelle bekommen keinen Knopf', () => {
   globalThis.__lang = 'de';
   assert.equal(find(buildSourceInfo(SRC(), null), (e) => e.className === 'source-translation'), undefined);
