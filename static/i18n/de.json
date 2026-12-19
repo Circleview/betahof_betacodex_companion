@@ -11,6 +11,7 @@
   "common.aiKeyTermsTooltip": "KI-generierte Schlagworte",
   "common.readerFullText": "Volltext",
   "common.readerRestrictedNote": "Der Volltext dieser Quelle ist urheberrechtlich geschützt und wird deshalb nicht angezeigt.",
+  "common.readerLoginNote": "Den Volltext sehen nur angemeldete Nutzer:innen.",
   "common.readerNoText": "Für diese Quelle ist kein Volltext hinterlegt.",
   "common.sourceQuoteTooltip": "Wörtlicher Text aus der Quelle",
   "common.viewSource": "Quelle ansehen",

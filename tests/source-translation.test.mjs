@@ -10,7 +10,7 @@ globalThis.__tracked = [];
 globalThis.__stubs = {
   'i18n.js': { getLang: () => globalThis.__lang, t: (k, p) => (p ? `${k}|${JSON.stringify(p)}` : k) },
   'source-tracking.js': { track: (...a) => globalThis.__tracked.push(a), logIdOf: () => 'L1', areaOf: () => null },
-  'auth.js': { hasRole: () => false },
+  'auth.js': { hasRole: () => false, currentUserEmail: () => null },
   'markdown.js': { renderMarkdown: (s) => s },
   'conversation-handoff.js': { createConversationHandoffToken: async () => null },
 };

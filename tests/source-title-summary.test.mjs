@@ -9,11 +9,11 @@ globalThis.__tracked = [];
 globalThis.__stubs = {
   'i18n.js': { getLang: () => globalThis.__lang, t: (k, p) => (p ? `${k}|${JSON.stringify(p)}` : k) },
   'source-tracking.js': { track: (...a) => globalThis.__tracked.push(a), logIdOf: () => 'L1', areaOf: () => null },
-  'auth.js': { hasRole: () => globalThis.__pfleger === true },
+  'auth.js': { hasRole: () => globalThis.__pfleger === true, currentUserEmail: () => globalThis.__email ?? null },
   'markdown.js': { renderMarkdown: (s) => s },
   'conversation-handoff.js': { createConversationHandoffToken: async () => null },
 };
-const { buildSourceInfo, buildSourcesList, insertCitationCard, excerptWindow, EXCERPT_MAX_CHARS } = await importStatic('question-sources.js');
+const { buildSourceInfo, buildSourcesList, buildSourceReader, insertCitationCard, excerptWindow, EXCERPT_MAX_CHARS } = await importStatic('question-sources.js');
 
 const SRC = (extra = {}) => ({
   source_id: 's1', chunk_id: 'ct1', title: 'Titel', text_lang: 'de', url: 'https://beispiel.org/a', authors: [], date: null,
@@ -281,4 +281,17 @@ test('Wörtlicher Quellentext trägt das Anführungszeichen-Symbol, mit und ohne
   assert.equal(icons(), 1);
   assert.equal(icons({ text: '# Kapitel\nText.' }), 1);
   assert.equal(icons({ text: '' }), 0);
+});
+
+test('Leseansicht ohne Text: Gäste lesen den Anmelde-Hinweis, Angemeldete „kein Volltext“, geschützt bleibt geschützt', () => {
+  globalThis.__lang = 'de';
+  const note = (extra) => find(buildSourceReader(SRC({ url: null, text: '', ...extra })), (e) => e.className === 'source-reader-text').textContent;
+  try {
+    assert.equal(note(), 'common.readerLoginNote');
+    assert.equal(note({ restricted: true }), 'common.readerRestrictedNote');
+    globalThis.__email = 'x';
+    assert.equal(note(), 'common.readerNoText');
+  } finally {
+    globalThis.__email = null;
+  }
 });

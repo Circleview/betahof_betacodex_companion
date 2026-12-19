@@ -1,7 +1,7 @@
 import { areaOf, logIdOf, track } from '/source-tracking.js?v=ec21da55';
 import { t, getLang } from '/i18n.js';
 import { renderMarkdown } from '/markdown.js';
-import { hasRole } from '/auth.js';
+import { currentUserEmail, hasRole } from '/auth.js';
 import { displayTitle, isHiddenForLang, translatedBadge, isForeignText, languageName, sourceLinks, buildSourceLinkEls } from '/source-lang.js';
 import { buildSourceTranslation } from '/source-translation.js';
 import { createConversationHandoffToken } from '/conversation-handoff.js';
@@ -201,7 +201,7 @@ function aiIcon(tooltipKey, svg = MAGIC_ICON) {
   return icon;
 }
 
-function buildSourceReader(s) {
+export function buildSourceReader(s) {
   const article = document.createElement('article');
   article.className = 'source-reader';
 
@@ -248,7 +248,9 @@ function buildSourceReader(s) {
     // renderMarkdown escaped HTML (markdown.js), der Quelltext ist Nutzer-Inhalt.
     text.innerHTML = renderMarkdown(s.text);
   } else {
-    text.textContent = t(s.restricted ? 'common.readerRestrictedNote' : 'common.readerNoText');
+    // Gäste bekommen vom Server nie Volltext (Crawler-Schutz) - das ist nicht "kein Volltext hinterlegt".
+    const guestOrNone = currentUserEmail() ? 'common.readerNoText' : 'common.readerLoginNote';
+    text.textContent = t(s.restricted ? 'common.readerRestrictedNote' : guestOrNone);
   }
   article.appendChild(sectionHeading('common.readerFullText'));
   article.appendChild(text);
