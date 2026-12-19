@@ -936,12 +936,12 @@ def test_regression_edit_panel_form_is_appended():
 def test_regression_view_and_edit_source_links_are_mutually_exclusive():
     """Gezielter Regressionstest für Backlog #75: appendSourceLink() muss pro
     Quelle genau EINEN der beiden Links einhängen (Bearbeiten für Pfleger:innen,
-    Ansehen für alle anderen) - nie direkt appendEditSourceLink(), sonst sähen
+    Ansehen für alle anderen, seit v0.126.4 nur ohne Webadresse) - nie direkt appendEditSourceLink(), sonst sähen
     anonyme Besucher:innen (und das Embed-Widget) gar keinen Quellenlink mehr."""
     js_source = _question_js_source()
 
-    assert "appendSourceLink(excerpt, s.source_id)" in js_source
-    assert "appendSourceLink(p, s.source_id)" in js_source
+    assert "appendSourceLink(excerpt, s)" in js_source
+    assert "appendSourceLink(p, s)" in js_source
     assert "appendEditSourceLink(excerpt, s.source_id)" not in js_source
     assert "appendEditSourceLink(p, s.source_id)" not in js_source
 

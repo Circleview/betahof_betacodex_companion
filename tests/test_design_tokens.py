@@ -649,3 +649,8 @@ def test_continue_field_stands_out_on_mobile_and_main_has_no_focus_frame():
     bars = [b for s, b in _rules() if s == "body.chat-started #question-form"]
     assert any("background: var(--color-text)" in b for b in bars)
     assert "outline: none" in _field_rule('main[tabindex="-1"]:focus-visible')
+
+
+def test_excerpt_links_hidden_while_summary_is_open():
+    sel = ".citation-card-summary:not([hidden]) ~ .citation-card-text .citation-excerpt-link"
+    assert "display: none" in _field_rule(sel)

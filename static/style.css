@@ -7767,6 +7767,11 @@ html:has(.source-edit-dialog[open]) {
   margin: 0;
 }
 
+/* Offene Zusammenfassung bringt dieselben Links schon mit - nicht doppelt zeigen. */
+.citation-card-summary:not([hidden]) ~ .citation-card-text .citation-excerpt-link {
+  display: none;
+}
+
 .citation-summary-links {
   margin: 0;
   display: flex;
