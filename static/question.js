@@ -861,9 +861,11 @@ questionForm.addEventListener('submit', async (e) => {
         const detectedLang = detectTextLanguage(answer);
         if (detectedLang && detectedLang !== getLang()) {
           await setLang(detectedLang);
-          const { message: noticeMessage, bubble: noticeBubble } = buildChatMessage('system');
-          noticeBubble.textContent = t('index.autoLangSwitchNotice');
-          chatMessages.insertBefore(noticeMessage, assistantMessage);
+          if (getLang() === detectedLang) {
+            const { message: noticeMessage, bubble: noticeBubble } = buildChatMessage('system');
+            noticeBubble.textContent = t('index.autoLangSwitchNotice');
+            chatMessages.insertBefore(noticeMessage, assistantMessage);
+          }
         }
         // Hat die Konversation schon eine Note, übernimmt die neue Antwort sie (Skala gesperrt, ohne Dank).
         const note = conversationNote();

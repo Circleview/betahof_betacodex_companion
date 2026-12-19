@@ -25,7 +25,7 @@ async function loadPage({ local = storage(), tab = storage(), search = '' } = {}
   globalThis.sessionStorage = tab;
   globalThis.window = { location: { search, pathname: '/', origin: 'https://chat.test' } };
   globalThis.history = { replaceState() {} };
-  globalThis.fetch = async () => ({ json: async () => ({}) });
+  globalThis.fetch = async () => ({ ok: true, json: async () => ({}) });
   globalThis.CustomEvent = class { constructor(type) { this.type = type; } };
   globalThis.document = {
     documentElement: {},
@@ -124,4 +124,31 @@ test('fremde Links, Dateien und Links ohne Tab-Sprache bleiben unverändert', as
   }
   await page.click('en');
   assert.equal(page.press(own), own, 'eigene Wahl gilt ohnehin überall');
+});
+
+test('gescheiterter Abruf: Sprache bleibt, nächster Klick schaltet um', async () => {
+  const page = await loadPage();
+  const ok = globalThis.fetch;
+  const { error } = console;
+  console.error = () => {};
+  for (const fail of [async () => { throw new TypeError('offline'); }, async () => ({ ok: false, status: 502 })]) {
+    globalThis.fetch = fail;
+    await page.click('de');
+    assert.equal(page.getLang(), 'en');
+  }
+  console.error = error;
+  globalThis.fetch = ok;
+  await page.click('de');
+  assert.equal(page.getLang(), 'de');
+});
+
+test('schnelles Hin und Her: der letzte Klick gewinnt', async () => {
+  const page = await loadPage();
+  let finish;
+  globalThis.fetch = () => new Promise((resolve) => { finish = () => resolve({ ok: true, json: async () => ({}) }); });
+  const slow = page.click('de');
+  await page.click('en');
+  finish();
+  await slow;
+  assert.equal(page.getLang(), 'en');
 });
