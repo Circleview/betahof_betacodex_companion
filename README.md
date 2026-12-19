@@ -451,7 +451,7 @@ Andere MCP-Clients brauchen die Adresse `https://companion.betahof.com/mcp`
 - Quellen-Tracking (Idee ec21da55): zählt anonym, welche Quellen-Aktionen
   Gäste im Chat und Embed nutzen (Quellenangabe, Kurzbeschreibung, Original,
   Autor:in, angeforderte KI-Übersetzung, davon über Google Translate
-  geöffnete Links – sie zählen auch als Original –, je Chat/Verwendete Quellen/Quellenliste) und wie viele neue
+  geöffnete Links und Klicks auf den Textlink unter der KI-Zusammenfassung – beide zählen auch als Original –, je Chat/Verwendete Quellen/Quellenliste) und wie viele neue
   Gast-Konversationen beginnen. Nur Tageszähler je Klickart in
   `data/source_tracking.json` (730 Tage), keine IP, Quelle oder Konto;
   Angemeldete zählen nie; `POST /api/track` (60/Min je IP, nicht im

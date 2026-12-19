@@ -333,7 +333,7 @@ function renderTracking() {
   hideTrackingTip();
   const addRow = (event, label, period, total, per100, variants) => {
     const tr = document.createElement('tr');
-    if (event.endsWith('_translation_link')) tr.className = 'eval-sub-row'; // Teilmenge der Zeile darüber
+    if (event.endsWith('_translation_link') || event === 'cite_summary_original') tr.className = 'eval-sub-row'; // Teilmenge der Zeile darüber
     [label, fmt(period, 0), ...variants, fmt(total, 0), per100].forEach((text, i) => {
       const td = document.createElement('td');
       if (i) {

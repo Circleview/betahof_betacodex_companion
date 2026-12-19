@@ -925,5 +925,7 @@
   "common.translateAiTooltip": "AI translation",
   "common.translateWithGoogle": "Translate source with Google",
   "evaluation.tracking.event.cite_summary": "AI summary in [n] expanded",
-  "evaluation.tracking.tip.cite_summary": "Click on the title in the opened source card that expands the AI summary. Collapsing does not count."
+  "evaluation.tracking.tip.cite_summary": "Click on the title in the opened source card that expands the AI summary. Collapsing does not count.",
+  "evaluation.tracking.event.cite_summary_original": "of which via the link below the AI summary ([n])",
+  "evaluation.tracking.tip.cite_summary_original": "Click on “Open source”, “Original source” or “Translate source with Google” at the end of the expanded AI summary. Also counts as a click on the original source."
 }

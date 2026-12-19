@@ -138,3 +138,16 @@ test('nach Bearbeiten ohne Zusammenfassung: kein Knopf, Bereich zu', async () =>
   assert.equal(toggle(card), undefined);
   assert.equal(panel(card).hidden, true);
 });
+
+test('Textlinks am Ende der Zusammenfassung: DE einer, EN bei deutscher Quelle zwei, defekter Link keiner', () => {
+  const links = (extra) => all(panel(buildSourceInfo(SRC(extra), null)), (e) => e.tagName === 'A');
+  assert.deepEqual(links().map((a) => a.textContent), ['common.openOriginalLang|{"lang":"German"}', 'common.translateWithGoogle']);
+  assert.equal(links({ text_lang: 'en' }).length, 1);
+  assert.equal(links({ url_reachable: false }).length, 0);
+  globalThis.__lang = 'de';
+  const [a, ...rest] = links();
+  assert.equal(rest.length, 0);
+  assert.equal(a.textContent, 'common.openSource');
+  assert.equal(a.href, 'https://beispiel.org/a');
+  assert.equal(a.target, '_blank');
+});

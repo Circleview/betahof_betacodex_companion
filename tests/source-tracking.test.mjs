@@ -163,3 +163,9 @@ test('Titelknopf: cite_summary nur beim Aufklappen (aria-expanded war false), Zu
   assert.deepEqual(go('false'), [['cite_summary', 'id9']]);
   assert.deepEqual(go('true'), []);
 });
+
+test('Textlink unter der Zusammenfassung zählt als Original und zusätzlich als cite_summary_original', () => {
+  const link = (href) => run(fake({ matches: ['a'], within: { '.citation-card': {} }, classes: ['citation-summary-link'], href }));
+  assert.deepEqual(link(EXT), ['cite_original', 'cite_summary_original']);
+  assert.deepEqual(link(GOOGLE), ['cite_original', 'cite_translation_link', 'cite_summary_original']);
+});

@@ -485,6 +485,11 @@ def test_citation_card_has_no_extra_inline_indent():
     assert re.search(r"margin:\s*0\.6rem 0 1rem", body)
 
 
+def test_citation_summary_is_no_nested_box_on_mobile():
+    mobile = [b for s, b in _rules() if s == ".citation-card-summary"][1]
+    assert "background: none" in mobile and re.search(r"padding:\s*0;", mobile)
+
+
 def test_term_followup_is_ink_bold_thin_underline_hover_accent_hover():
     body = _field_rule(".term-followup")
     assert "color: var(--color-text)" in body and "font-weight: 700" in body

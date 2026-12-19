@@ -80,6 +80,8 @@ export function handleClick(ev, env = { track, document, origin: location.origin
     // Übersetzt oder nicht: Klick auf die Quelle. Google zählt zusätzlich als „davon“ (Idee daea2459).
     if (event.endsWith('_translation_link')) env.track(`${area}_original`, logId);
     env.track(event, logId);
+    // Textlink unter der KI-Zusammenfassung: ebenfalls „davon“.
+    if (el.classList.contains('citation-summary-link')) env.track('cite_summary_original', logId);
   }
 }
 

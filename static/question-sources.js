@@ -587,6 +587,25 @@ function buildSummaryText(src) {
   return sp;
 }
 
+// Nutzerwunsch 2026-12-19: kleine Textlinks am Ende der Zusammenfassung laden zum Lesen der Quelle ein
+// (EN-UI bei fremdsprachiger Quelle zwei: Original und Google). Defekter Link: keine.
+function buildSummaryLinks(src) {
+  const links = sourceLinks(src);
+  if (!links.length) return [];
+  const row = document.createElement('p');
+  row.className = 'citation-summary-links';
+  links.forEach(({ href, label }) => {
+    const a = document.createElement('a');
+    a.href = href;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    a.classList.add('citation-summary-link');
+    a.textContent = label;
+    row.appendChild(a);
+  });
+  return [row];
+}
+
 export function buildSourceInfo(s, highlight) {
   const wrapper = document.createElement('div');
   wrapper.className = 'citation-card-content';
@@ -611,7 +630,7 @@ export function buildSourceInfo(s, highlight) {
     summaryPanel.className = 'citation-card-summary';
     summaryPanel.id = `citation-summary-${++summaryPanelCounter}`;
     summaryPanel.hidden = true;
-    summaryPanel.appendChild(buildSummaryText(s));
+    summaryPanel.append(buildSummaryText(s), ...buildSummaryLinks(s));
     toggle = { id: summaryPanel.id, panel: summaryPanel };
   }
   const webBadge = heading.firstChild;
@@ -622,7 +641,7 @@ export function buildSourceInfo(s, highlight) {
     const usable = summaryPanel && src.summary && !src.deleted;
     if (summaryPanel) {
       summaryPanel.replaceChildren();
-      if (usable) summaryPanel.appendChild(buildSummaryText(src));
+      if (usable) summaryPanel.append(buildSummaryText(src), ...buildSummaryLinks(src));
       else summaryPanel.hidden = true;
     }
     appendCitationHeading(heading, src, usable ? toggle : undefined);

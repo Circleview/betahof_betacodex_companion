@@ -7710,6 +7710,47 @@ details a {
   margin: 0;
 }
 
+.citation-summary-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  column-gap: 1.25rem;
+}
+
+#chat-messages .citation-summary-link,
+.review-card-body .citation-summary-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+#chat-messages .citation-summary-link:hover,
+.review-card-body .citation-summary-link:hover {
+  color: var(--color-accent-hover);
+}
+
+/* Nutzerwunsch 2026-12-19: mobil kein Kasten im Kasten - Zusammenfassung ohne eigene
+   Fläche auf voller Kartenbreite. Nur die Titelzeile hält Platz fürs Schließen-Kreuz. */
+@media (max-width: 640px) {
+  .citation-card {
+    padding-right: 1rem;
+  }
+
+  .citation-card-heading {
+    padding-right: 1.5rem;
+  }
+
+  .citation-card-summary {
+    margin-bottom: 1rem;
+    padding: 0;
+    background: none;
+  }
+}
+
 /* Zwei beschriftete Quellen-Links (Original, Google Translate): getrennte Touch-Ziele, umbrechen statt überlaufen. */
 .source-link-labeled {
   display: inline-flex;
