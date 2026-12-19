@@ -3,13 +3,13 @@ import { t } from '/i18n.js';
 // Antwort-Bewertung 1-5 (Idee 918e687b, nur bei ANSWER_VARIANTS_ENABLED): ersetzt
 // im Konversationsmodus die Daumen, wenn das answer-Event eine log_id trug
 // (siehe question.js). Liest/schreibt turn.log_id und turn.rating - dieselben
-// Namen wie ConversationTurnIn im Backend. Nach erfolgreichem Absenden bleibt
-// die Skala gesperrt; schlägt der Request fehl, sind die Knöpfe wieder frei
+// Namen wie ConversationTurnIn im Backend. Nach erfolgreichem Absenden ersetzt
+// der Dank Frage und Skala (ändern geht nicht, Nutzerwunsch 2026-12-19); schlägt der Request fehl, sind die Knöpfe wieder frei
 // (wie answer-feedback.js).
 //
 // Idee 31a81645: Konversationsnote. openConversationRating() fragt beim
 // Verlassen der Seite nach einer Note für die ganze Konversation
-// (question.js: maybeAskForRating); showRating() zeigt sie auf jeder Skala.
+// (question.js: maybeAskForRating); showRating() blendet danach jede Einzelskala aus.
 
 const CHECK_ICON =
   '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" ' +
@@ -107,32 +107,41 @@ export function buildAnswerRating({ turn, onSent = () => {} }) {
   const row = el('div', 'answer-rating-row');
   wrap.appendChild(row);
 
-  function addThanks() {
+  // Ersetzt Frage und Zahlen: eine sichtbare Skala lüde zum Ändern ein, das geht nicht.
+  function showThanks() {
     const thanks = el('span', 'answer-rating-thanks');
     thanks.setAttribute('role', 'status');
     thanks.innerHTML = CHECK_ICON;
     thanks.appendChild(el('span', 'answer-rating-thanks-text', t('index.rating.thanks')));
+    thanks.tabIndex = -1;
+    prompt.hidden = true;
+    scale.hidden = true;
     row.appendChild(thanks);
+    return thanks;
   }
 
   const { scale, press } = buildScale(async (value) => {
     if (!(await postRating(turn.log_id, value))) return false;
     turn.rating = value;
-    addThanks();
+    // Der geklickte Knopf verschwindet: Fokus nicht an den Seitenanfang verlieren.
+    showThanks().focus({ preventScroll: true });
     onSent(value);
     return true;
   });
   row.appendChild(scale);
 
-  // Note der Konversation (auch aus Reload/Handoff): sperrt und markiert diese Skala,
-  // ohne Dank und ohne den Knoten zu ersetzen (question.js hält ihn in controlsByBubble).
-  wrap.showRating = press;
+  // Note der Konversation (auch aus Reload/Handoff): gedankt hat schon das Fenster, hier
+  // verschwindet die Frage ganz. Der Knoten bleibt (question.js hält ihn in controlsByBubble).
+  wrap.showRating = (note) => {
+    press(note);
+    wrap.hidden = true;
+  };
 
   // Gespeicherte Bewertung (Reload/Handoff); ungültige Werte zählen als "keine".
-  if (isNote(turn.conversation_rating)) press(turn.conversation_rating);
+  if (isNote(turn.conversation_rating)) wrap.showRating(turn.conversation_rating);
   else if (isNote(turn.rating)) {
     press(turn.rating);
-    addThanks();
+    showThanks();
   }
   return wrap;
 }

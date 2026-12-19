@@ -6434,6 +6434,7 @@ class FakeEl {
   setAttribute(k, v) { this.attrs[k] = String(v); }
   getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }
   addEventListener(ev, fn) { this.handlers[ev] = fn; }
+  focus() { globalThis.__focused = this; }
   async click() { if (!this.disabled && this.handlers.click) await this.handlers.click({}); }
   all(pred, out = []) { if (pred(this)) out.push(this); this.children.forEach((c) => c.all(pred, out)); return out; }
   byClass(cls) { return this.all((e) => e.classList.contains(cls)); }
@@ -6465,11 +6466,14 @@ const state = (wrap) => ({
   pressed: wrap.all((e) => e.tag === 'button').map((b) => b.getAttribute('aria-pressed')),
   disabled: wrap.all((e) => e.tag === 'button').map((b) => b.disabled),
   thanks: wrap.byClass('answer-rating-thanks').length,
+  scaleHidden: Boolean(wrap.hidden || wrap.byClass('answer-rating-scale')[0].hidden),
+  promptHidden: Boolean(wrap.hidden || wrap.byClass('answer-rating-prompt')[0].hidden),
+  wrapHidden: Boolean(wrap.hidden),
 });
 """
 
 
-def test_answer_rating_click_posts_rating_and_locks_scale():
+def test_answer_rating_click_posts_rating_and_thanks_replace_scale():
     out = _run_answer_rating(
         _RATING_STATE_JS
         + """
@@ -6478,7 +6482,7 @@ globalThis.fetch = async (url, opts) => { calls.push({ url, body: JSON.parse(opt
 const turn = { question: 'q', log_id: 'a'.repeat(32), rating: null };
 const wrap = buildAnswerRating({ turn, onSent: (v) => sent.push(v) });
 await wrap.all((e) => e.tag === 'button')[3].click();
-return { calls, sent, rating: turn.rating, ...state(wrap) };
+return { calls, sent, rating: turn.rating, focused: globalThis.__focused?.className, ...state(wrap) };
 """
     )
     assert out["calls"] == [{"url": "/api/answer-rating", "method": "POST", "body": {"log_id": "a" * 32, "rating": 4}}]
@@ -6487,6 +6491,8 @@ return { calls, sent, rating: turn.rating, ...state(wrap) };
     assert out["pressed"] == ["false", "false", "false", "true", "false"]
     assert out["disabled"] == [True] * 5
     assert out["thanks"] == 1
+    assert out["scaleHidden"] and out["promptHidden"] and not out["wrapHidden"]
+    assert out["focused"] == "answer-rating-thanks"
 
 
 @pytest.mark.parametrize("failure", ["return { ok: false };", "throw new Error('offline');"])
@@ -6506,6 +6512,7 @@ return { sent, rating: turn.rating, ...state(wrap) };
     assert out["pressed"] == ["false"] * 5
     assert out["disabled"] == [False] * 5
     assert out["thanks"] == 0
+    assert not out["scaleHidden"] and not out["promptHidden"]
 
 
 def test_answer_rating_restores_stored_rating_and_ignores_invalid_values():
@@ -6522,6 +6529,7 @@ return res;
     )
     assert out["ok"]["pressed"] == ["false", "false", "true", "false", "false"]
     assert out["ok"]["disabled"] == [True] * 5 and out["ok"]["thanks"] == 1
+    assert out["ok"]["scaleHidden"] and out["ok"]["promptHidden"]
     for name in ("zero", "six", "str", "bool", "frac"):
         assert out[name]["pressed"] == ["false"] * 5, name
         assert out[name]["disabled"] == [False] * 5, name
@@ -6602,12 +6610,12 @@ return { keepalive: opts[0].keepalive, body: JSON.parse(opts[0].body) };
     assert "scope" not in out["body"]  # Einzelnote: Server-Vorgabe "answer"
 
 
-def test_answer_rating_shows_conversation_note_without_thanks_and_wrap_can_show_it():
+def test_answer_rating_disappears_after_conversation_note():
     out = _run_answer_rating(
         _RATING_STATE_JS
         + """
 globalThis.fetch = async () => { throw new Error('kein Aufruf erwartet'); };
-// Gespeicherte Konversationsnote: gesperrt, markiert, ohne Dank - auch wenn rating ebenfalls gesetzt ist.
+// Gespeicherte Konversationsnote: Frage ausgeblendet, ohne Dank - auch wenn rating ebenfalls gesetzt ist.
 const stored = state(buildAnswerRating({ turn: { log_id: 'f'.repeat(32), rating: 4, conversation_rating: 4 }, onSent() {} }));
 // Offene Skala bekommt die Note später: dieselbe Wrap, kein doppelter Dank.
 const wrap = buildAnswerRating({ turn: { log_id: 'f'.repeat(32), rating: null }, onSent() {} });
@@ -6619,6 +6627,7 @@ return { stored, before, after };
     )
     assert out["stored"]["pressed"] == ["false", "false", "false", "true", "false"]
     assert out["stored"]["disabled"] == [True] * 5 and out["stored"]["thanks"] == 0
+    assert out["stored"]["wrapHidden"] and out["after"]["wrapHidden"] and not out["before"]["wrapHidden"]
     assert out["before"]["disabled"] == [False] * 5
     assert out["after"]["pressed"] == ["false", "true", "false", "false", "false"]
     assert out["after"]["disabled"] == [True] * 5 and out["after"]["thanks"] == 0

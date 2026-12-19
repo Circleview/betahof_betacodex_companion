@@ -19,6 +19,7 @@ const RECOGNITION_LANG_BY_LANG = { de: 'de-DE', en: 'en-US' };
 // gleichermaßen, nicht nur für die gerade abgespielte.
 export const SPEECH_RATES = [1, 1.25, 1.5, 1.75, 2];
 const SPEECH_RATE_STORAGE_KEY = 'speechRate';
+const RATE_CHANGE_DELAY_MS = 250;
 
 function getStoredPlaybackRate() {
   const stored = parseFloat(localStorage.getItem(SPEECH_RATE_STORAGE_KEY));
@@ -100,11 +101,10 @@ export function createSpeechController({
   }
 
   // Schaltet zur nächsten Stufe in SPEECH_RATES weiter (mit Wraparound).
-  // Greift erst ab der nächsten Vorlesung (bzw. dem nächsten, noch nicht
-  // angefragten Satz einer laufenden Vorlesung): die Rate wird serverseitig
-  // von Google TTS selbst synthetisiert (siehe fetchSpeechBlob/playCloud
-  // unten), ein bereits angefragter/abgespielter Satz kann seine Rate daher
-  // nicht mehr nachträglich ändern, ohne ihn neu anzufragen. Zwei
+  // Läuft gerade eine Vorlesung, wechselt sie kurz nach dem Klick an derselben
+  // Stelle ins neue Tempo (applyRate, Nutzerwunsch 2026-12-19): die Rate wird
+  // serverseitig von Google TTS selbst synthetisiert, der laufende Satz wird
+  // dafür neu angefragt und spielt bis dahin im alten Tempo weiter. Zwei
   // Alternativen wurden verworfen (siehe Git-Historie 2026-07-31): (1)
   // client-seitiges Resampling per AudioBufferSourceNode.playbackRate -
   // verzerrt ohne Tonhöhenkorrektur die Stimme bei höherem Tempo; (2) ein
@@ -117,6 +117,9 @@ export function createSpeechController({
     const currentIndex = SPEECH_RATES.indexOf(playbackRate);
     playbackRate = SPEECH_RATES[(currentIndex + 1) % SPEECH_RATES.length];
     localStorage.setItem(SPEECH_RATE_STORAGE_KEY, String(playbackRate));
+    // Kurz warten: wer mehrere Stufen durchklickt, löst nur eine Anfrage aus.
+    clearTimeout(rateTimer);
+    if (sequenceToken) rateTimer = setTimeout(() => applyRate?.(), RATE_CHANGE_DELAY_MS);
     return playbackRate;
   }
 
@@ -199,6 +202,9 @@ export function createSpeechController({
   // überholt erkennen, statt eine veraltete Wiedergabe fortzusetzen.
   let sequenceToken = null;
   let currentSource = null;
+  // Stellt die laufende Vorlesung auf das aktuelle playbackRate um (Cloud oder Browser-Stimme).
+  let applyRate = null;
+  let rateTimer = null;
 
   // Bug (2026-07-31, live auf Produktion nachgestellt): ein klassisches
   // <audio>.play() schlug dort öfter mit "NotAllowedError: play() failed
@@ -274,20 +280,39 @@ export function createSpeechController({
 
     const token = {};
     sequenceToken = token;
+    applyRate = null;
     const lang = RECOGNITION_LANG_BY_LANG[getLang()] || RECOGNITION_LANG_BY_LANG.de;
 
     function playLocal(spokenText) {
       const utterance = new SpeechSynthesisUtterance(spokenText);
+      const usedRate = playbackRate;
+      let startedAt = 0;
+      let position = 0;
+      let replaced = false;
+      utterance.onboundary = (event) => {
+        position = event.charIndex;
+      };
+      // Die Browser-Stimme kann ihr Tempo nicht im Lauf ändern: ab dem aktuellen Wort neu starten.
+      applyRate = () => {
+        if (sequenceToken !== token || playbackRate === usedRate) return;
+        // ponytail: ohne onboundary (manche Stimmen) Position aus ca. 14 Zeichen/s geschätzt.
+        const guess = startedAt ? ((Date.now() - startedAt) / 1000) * 14 * usedRate : 0;
+        const at = position || Math.min(Math.floor(guess), spokenText.length - 1);
+        replaced = true;
+        window.speechSynthesis.cancel();
+        playLocal(spokenText.slice(spokenText.lastIndexOf(' ', at) + 1));
+      };
       utterance.lang = lang;
       utterance.rate = playbackRate;
       const bestVoice = pickBestVoice(voices, lang);
       if (bestVoice) utterance.voice = bestVoice;
       utterance.onstart = () => {
-        if (sequenceToken !== token) return;
+        if (sequenceToken !== token || replaced) return;
+        startedAt = Date.now();
         onSpeakingChange?.(true);
       };
       const finish = () => {
-        if (sequenceToken !== token) return;
+        if (sequenceToken !== token || replaced) return;
         sequenceToken = null;
         onSpeakingChange?.(false);
       };
@@ -297,7 +322,7 @@ export function createSpeechController({
       // kann stillschweigend verworfen werden - minimaler Timeout entkoppelt
       // beide Aufrufe.
       setTimeout(() => {
-        if (sequenceToken !== token) return;
+        if (sequenceToken !== token || replaced) return;
         window.speechSynthesis.speak(utterance);
       }, 50);
     }
@@ -327,11 +352,11 @@ export function createSpeechController({
     // Hint sorgt dafür, dass er bei tatsächlicher Konkurrenz um eine
     // begrenzte Ressource (Browser-Verbindungslimit, Bandbreite) nicht von
     // den gleichzeitig abgeschickten späteren Sätzen eingeholt werden kann.
-    function fetchSpeechBlob(sentenceText, priority) {
+    function fetchSpeechBlob(sentenceText, priority, rate) {
       return fetch('/api/speech', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Lang': getLang() },
-        body: JSON.stringify({ text: sentenceText, rate: playbackRate }),
+        body: JSON.stringify({ text: sentenceText, rate }),
         priority,
       }).then((res) => {
         if (!res.ok) throw new Error('speech request failed');
@@ -350,21 +375,25 @@ export function createSpeechController({
 
       const sentences = splitSentences(text);
       if (sentences.length === 0) return;
-      const blobPromises = sentences.map((sentence, i) =>
-        fetchSpeechBlob(sentence, i === 0 ? 'high' : 'low')
-      );
+      // Je Satz und Tempo höchstens eine Anfrage (Google rechnet je Zeichen ab).
+      const blobs = new Map();
+      const blobFor = (i, rate, priority) => {
+        const key = `${rate}:${i}`;
+        if (!blobs.has(key)) {
+          const request = fetchSpeechBlob(sentences[i], priority, rate);
+          request.catch(() => {}); // ausgewertet wird erst beim Abspielen
+          blobs.set(key, request);
+        }
+        return blobs.get(key);
+      };
+      const decode = async (blob) => audioContext.decodeAudioData(await blob.arrayBuffer());
+      sentences.forEach((_, i) => blobFor(i, playbackRate, i === 0 ? 'high' : 'low'));
 
       for (let i = 0; i < sentences.length; i++) {
-        if (sequenceToken !== token) return;
-        let blob;
-        try {
-          blob = await blobPromises[i];
-        } catch {
-          if (sequenceToken === token) playLocal(sentences.slice(i).join(' '));
-          return;
-        }
-        if (sequenceToken !== token) return;
-
+        // Nach einem Tempowechsel nur die nächsten zwei Sätze vorausladen, nicht den ganzen Rest.
+        const prefetch = () => {
+          for (let j = i + 1; j <= i + 2 && j < sentences.length; j++) blobFor(j, playbackRate, 'low');
+        };
         // Decodieren statt eines <audio src=blob:...>-Elements - siehe
         // Kommentar bei audioContext oben: das eigentliche Abspielen läuft
         // über den bereits per Nutzer-Geste entsperrten AudioContext und
@@ -374,14 +403,19 @@ export function createSpeechController({
         // Satzgrenzen) - <audio>-Elemente können das nicht zuverlässig
         // ("gapless MP3 playback" ist eine bekannte Browser-Einschränkung).
         let audioBuffer;
+        let rate;
         try {
-          const arrayBuffer = await blob.arrayBuffer();
-          audioBuffer = await audioContext.decodeAudioData(arrayBuffer);
+          do {
+            rate = playbackRate;
+            const request = blobFor(i, rate, 'high');
+            prefetch();
+            audioBuffer = await decode(await request);
+            if (sequenceToken !== token) return;
+          } while (rate !== playbackRate); // Tempo während des Ladens geändert
         } catch {
           if (sequenceToken === token) playLocal(sentences.slice(i).join(' '));
           return;
         }
-        if (sequenceToken !== token) return;
 
         // KEIN source.playbackRate hier setzen (Bug, 2026-07-31): Google TTS
         // liefert das Audio oben bereits fertig in der gewünschten Rate
@@ -390,14 +424,42 @@ export function createSpeechController({
         // dagegen resamplet nachträglich OHNE Tonhöhenkorrektur - das
         // frühere Setzen hier war die Ursache für die "Micky-Maus-Stimme"
         // bei höherem Tempo.
-        const source = audioContext.createBufferSource();
-        source.buffer = audioBuffer;
-        source.connect(audioContext.destination);
-        currentSource = source;
-
+        let finished;
         const ended = new Promise((resolve) => {
-          source.onended = resolve;
+          finished = resolve;
         });
+        let startedAt = 0;
+        const play = (buffer, offset) => {
+          const source = audioContext.createBufferSource();
+          source.buffer = buffer;
+          source.connect(audioContext.destination);
+          source.onended = finished;
+          currentSource = source;
+          audioBuffer = buffer;
+          startedAt = audioContext.currentTime - offset;
+          source.start(0, offset);
+        };
+        applyRate = async () => {
+          const playing = currentSource;
+          const wanted = playbackRate;
+          if (sequenceToken !== token || wanted === rate) return;
+          let next;
+          try {
+            const request = blobFor(i, wanted, 'high');
+            prefetch();
+            next = await decode(await request);
+          } catch {
+            return; // Satz läuft im alten Tempo zu Ende
+          }
+          // Inzwischen gestoppt, nächster Satz oder nochmal umgestellt: nichts tun.
+          if (sequenceToken !== token || currentSource !== playing || playbackRate !== wanted) return;
+          // Gleiche Stelle im Satz, minimal zurück, damit kein Wort verloren geht.
+          const progress = Math.min(1, (audioContext.currentTime - startedAt) / audioBuffer.duration);
+          playing.onended = null;
+          playing.stop();
+          rate = wanted;
+          play(next, Math.max(0, progress * next.duration - 0.15));
+        };
         // Bug (2026-08-01, auf Produktion bei längeren, mehrsätzigen
         // Antworten nachgestellt): der AudioContext wurde bisher nur EINMAL
         // zu Beginn von speak() entsperrt. Zwischen zwei Sätzen liegt aber
@@ -408,15 +470,16 @@ export function createSpeechController({
         // "suspended" versetzen (Energiespar-/Hintergrund-Heuristiken) - ohne
         // erneutes resume() bliebe der nächste Satz dann stumm hängen, weil
         // seine Zeitachse (und damit auch "onended") nie zu laufen beginnt.
-        // Deshalb hier, direkt vor JEDEM einzelnen source.start(), erneut
+        // Deshalb hier, direkt vor JEDEM einzelnen Satz, erneut
         // geprüft - nicht nur einmalig zu Beginn.
         if (audioContext.state === 'suspended') {
           audioContext.resume();
         }
-        source.start();
+        play(audioBuffer, 0);
         onSpeakingChange?.(true);
         await ended;
         if (sequenceToken !== token) return;
+        applyRate = null;
       }
 
       if (sequenceToken === token) {

@@ -221,7 +221,9 @@ function attachSpeedButton() {
   btn.title = t('index.speedButtonTitle');
   btn.setAttribute('aria-label', t('index.speedButtonTitle'));
   btn.addEventListener('click', () => {
-    btn.textContent = formatSpeechRate(speechController.cyclePlaybackRate());
+    const label = formatSpeechRate(speechController.cyclePlaybackRate());
+    // Das Tempo gilt für alle Antworten: jeder Tempo-Knopf im Verlauf zeigt denselben Wert.
+    document.querySelectorAll('.speed-answer-btn').forEach((b) => { b.textContent = label; });
   });
   return btn;
 }
@@ -867,7 +869,7 @@ questionForm.addEventListener('submit', async (e) => {
             chatMessages.insertBefore(noticeMessage, assistantMessage);
           }
         }
-        // Hat die Konversation schon eine Note, übernimmt die neue Antwort sie (Skala gesperrt, ohne Dank).
+        // Hat die Konversation schon eine Note, übernimmt die neue Antwort sie (Skala ausgeblendet).
         const note = conversationNote();
         if (note) Object.assign(turn, { rating: note, conversation_rating: note });
         speakBtn = renderAnswerText(assistantBubble, question, answer, turn);

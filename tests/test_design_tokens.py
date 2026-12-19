@@ -252,6 +252,7 @@ ACCENT_ALLOWED = {
     ".review-next", ".review-card-body a",
     # Idee 01a4f0bd: Quellenkarten der Antwortbewertung wie im Chat (Rot nur beim Hover).
     ".review-card-body .citation-card .citation-author-link:hover, .review-card-body .citation-card .external-link:hover",
+    "#chat-messages .citation-summary-link:hover, .review-card-body .citation-summary-link:hover",
     # Idee f92ffd8c: laufende Aufnahme beim Varianten-Feedback, so im Klickdummy abgenommen.
     ".review-feedback-mic.recording", ".review-feedback-live",
 }

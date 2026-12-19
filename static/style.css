@@ -1550,6 +1550,15 @@ button.send-button {
   border-top: 1px solid var(--color-border);
 }
 
+.answer-rating[hidden],
+.answer-rating-scale[hidden] {
+  display: none;
+}
+
+.answer-rating-thanks:focus {
+  outline: none;
+}
+
 .answer-rating-prompt {
   margin-bottom: 0.5rem;
   font-size: 0.82rem;
