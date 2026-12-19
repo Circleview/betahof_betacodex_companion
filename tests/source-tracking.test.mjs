@@ -133,10 +133,10 @@ test('Klick schickt die Kennung mit, die Quellenseite nie', () => {
   assert.deepEqual(go(fake({ matches: ['a'], within: { '#source-list': {} }, href: EXT })), [['list_original', undefined]]);
 });
 
-// ---- Idee daea2459: Google-Translate-Link zählt getrennt vom Original ----
+// ---- Idee daea2459: Google-Translate-Link zählt als Klick auf die Quelle und zusätzlich als „davon“ ----
 const GOOGLE = 'https://translate.google.com/translate?sl=de&tl=en&u=https%3A%2F%2Fquelle.example.com%2Ftext';
 
-test('Google-Link zählt nur *_translation_link, Original-Link nur *_original', () => {
+test('linkEvent erkennt Google-Links an der Adresse, alles andere ist Original', () => {
   assert.equal(linkEvent('cite', false, GOOGLE, ORIGIN), 'cite_translation_link');
   assert.equal(linkEvent('used', false, GOOGLE, ORIGIN), 'used_translation_link');
   assert.equal(linkEvent('list', false, GOOGLE, ORIGIN), 'list_translation_link');
@@ -145,9 +145,9 @@ test('Google-Link zählt nur *_translation_link, Original-Link nur *_original', 
   assert.equal(linkEvent('cite', false, GOOGLE, ORIGIN, 'auxclick', 1), 'cite_translation_link');
 });
 
-test('Klick auf Google-Link im Chat sendet genau ein Ereignis', () => {
-  assert.deepEqual(run(fake({ matches: ['a'], within: SIDEBAR, href: GOOGLE })), ['used_translation_link']);
-  assert.deepEqual(run(fake({ matches: ['a'], within: { '#source-list': {} }, href: GOOGLE })), ['list_translation_link']);
+test('Google-Klick zählt *_original und *_translation_link, Original-Klick nur *_original', () => {
+  assert.deepEqual(run(fake({ matches: ['a'], within: SIDEBAR, href: GOOGLE })), ['used_original', 'used_translation_link']);
+  assert.deepEqual(run(fake({ matches: ['a'], within: { '#source-list': {} }, href: GOOGLE })), ['list_original', 'list_translation_link']);
   assert.deepEqual(run(fake({ matches: ['a'], within: { '.citation-card': {} }, href: EXT })), ['cite_original']);
 });
 

@@ -31,7 +31,6 @@ export function linkEvent(area, isAuthor, href, origin, type = 'click', button =
   } catch {
     return null;
   }
-  // Link über Google Translate zählt nur in der eigenen Zeile (Idee daea2459), nie zusätzlich als Original.
   return isTranslateUrl(href, origin) ? `${area}_translation_link` : `${area}_original`;
 }
 
@@ -76,7 +75,11 @@ export function handleClick(ev, env = { track, document, origin: location.origin
   } else {
     const area = areaOf(el);
     const event = area && linkEvent(area, el.classList.contains('citation-author-link'), el.getAttribute('href') || '', env.origin, ev.type, ev.button);
-    if (event) env.track(event, area === 'list' ? undefined : logIdOf(env.document));
+    if (!event) return;
+    const logId = area === 'list' ? undefined : logIdOf(env.document);
+    // Übersetzt oder nicht: Klick auf die Quelle. Google zählt zusätzlich als „davon“ (Idee daea2459).
+    if (event.endsWith('_translation_link')) env.track(`${area}_original`, logId);
+    env.track(event, logId);
   }
 }
 

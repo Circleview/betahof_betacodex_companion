@@ -7650,6 +7650,11 @@ details a {
   outline-offset: 2px;
 }
 
+.eval-table .eval-sub-row td:first-child {
+  padding-left: 1.5rem;
+  color: var(--color-text-muted);
+}
+
 .eval-tracking-tip {
   max-width: min(18rem, calc(100vw - 16px));
 }

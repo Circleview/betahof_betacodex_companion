@@ -164,16 +164,16 @@ def test_tracking_tooltip_wording_from_plan():
     de, en = _i18n("de"), _i18n("en")
     assert de["evaluation.tracking.event.cite_translate"] == "KI-Übersetzung in [n] angefordert"
     assert en["evaluation.tracking.event.cite_translate"] == "AI translation requested in [n]"
-    assert de["evaluation.tracking.event.cite_translation_link"] == "Über Google Translate geöffnet ([n])"
-    assert en["evaluation.tracking.event.list_translation_link"] == "Opened via Google Translate (source list)"
+    assert de["evaluation.tracking.event.cite_translation_link"] == "davon über Google Translate ([n])"
+    assert en["evaluation.tracking.event.list_translation_link"] == "of which via Google Translate (source list)"
     assert de["evaluation.tracking.tip.cite_open"] == "Klick auf eine Nummer [n] im Antworttext, der die Quellenkarte öffnet. Schließen zählt nicht."
     assert en["evaluation.tracking.tip.cite_author"] == "Click on an author name in the opened source card."
     assert en["evaluation.tracking.tip.cite_summary"] == "Click on the title in the opened source card that expands the AI summary. Collapsing does not count."
     assert de["evaluation.tracking.tip.conversation"].startswith("Kein Klick:")
     for lang in (de, en):
-        for e in ("cite_original", "used_original"):
+        for e in ("cite_original", "used_original", "list_original"):
             assert "itel oder" not in lang[f"evaluation.tracking.tip.{e}"] and "title or" not in lang[f"evaluation.tracking.tip.{e}"]
-            assert "own row" in lang[f"evaluation.tracking.tip.{e}"] or "eigenen Zeile" in lang[f"evaluation.tracking.tip.{e}"]
+            assert "links are included" in lang[f"evaluation.tracking.tip.{e}"] or "Links zählen mit" in lang[f"evaluation.tracking.tip.{e}"]
 
 
 def test_tracking_label_is_button_with_tooltip_for_mouse_focus_and_tap():
