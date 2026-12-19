@@ -13,7 +13,7 @@ globalThis.__stubs = {
   'markdown.js': { renderMarkdown: (s) => s },
   'conversation-handoff.js': { createConversationHandoffToken: async () => null },
 };
-const { buildSourceInfo, buildSourcesList } = await importStatic('question-sources.js');
+const { buildSourceInfo, buildSourcesList, insertCitationCard } = await importStatic('question-sources.js');
 
 const SRC = (extra = {}) => ({
   source_id: 's1', chunk_id: 'ct1', title: 'Titel', text_lang: 'de', url: 'https://beispiel.org/a', authors: [], date: null,
@@ -169,4 +169,25 @@ test('Verwendete Quellen und Quellenkarte zeigen denselben Kurztext mit denselbe
     assert.equal(block(list).length, lang === 'de' ? 1 : 2);
     assert.ok(texts(list).includes('Die Zusammenfassung.'));
   }
+});
+
+test('Quellenkarte öffnet direkt unter der angetippten Zeile, nicht am Ende der Aufzählung', () => {
+  // <p> Text <strong><span><btn/></span></strong> Rest <br1> nächster Punkt <br2> letzter Punkt </p>
+  const placed = [];
+  const el = (nodeName) => ({ nodeName, after: () => placed.push(nodeName) });
+  const p = el('P');
+  const strong = { ...el('STRONG'), parentNode: p };
+  const btn = { ...el('BUTTON'), parentNode: { ...el('SPAN'), parentNode: strong }, closest: () => p };
+  const br2 = { nodeName: 'BR', nextSibling: null, after: () => placed.push('BR2') };
+  const br1 = { nodeName: 'BR', nextSibling: br2, after: () => placed.push('BR1') };
+  strong.nextSibling = { nodeName: '#text', nextSibling: br1 };
+  let scrolled = 0;
+  const card = { scrollIntoView: () => { scrolled += 1; } };
+
+  insertCitationCard(btn, card, el('DIV'));
+  br1.nodeName = '#text'; br2.nodeName = '#text'; // Absatz ohne Zeilenumbruch: wie bisher darunter
+  insertCitationCard(btn, card, el('DIV'));
+  insertCitationCard({ ...btn, closest: () => null }, card, el('DIV'));
+  assert.deepEqual(placed, ['BR1', 'P', 'DIV']);
+  assert.equal(scrolled, 3);
 });
