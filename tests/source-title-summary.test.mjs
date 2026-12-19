@@ -160,6 +160,16 @@ test('Verwendete Quellen: Auge nur bei Quellen ohne Webadresse (sonst gleiche Zu
   assert.equal(eyes({ url: null }).length, 1);
 });
 
+test('Quellenkarte: Auge nur ohne Webadresse, Links unter dem Ausschnitt weichen der offenen Zusammenfassung', () => {
+  globalThis.__lang = 'de';
+  const eyes = (extra) => all(buildSourceInfo(SRC(extra), null), (e) => e.tagName === 'A' && String(e.href).startsWith('/import.html?source='));
+  assert.equal(eyes().length, 0);
+  assert.equal(eyes({ url: null }).length, 1);
+  const card = buildSourceInfo(SRC(), null);
+  const excerpt = find(card, (e) => e.className === 'citation-card-text');
+  assert.equal(all(excerpt, (e) => e.tagName === 'A' && e.className.includes('citation-excerpt-link')).length, 1);
+});
+
 test('Verwendete Quellen und Quellenkarte zeigen denselben Kurztext mit denselben Textlinks', () => {
   for (const lang of ['de', 'en']) {
     globalThis.__lang = lang;

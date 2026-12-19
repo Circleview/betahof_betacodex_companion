@@ -385,12 +385,15 @@ function appendViewSourceLink(container, sourceId) {
   attachConversationHandoff(a);
 }
 
-function appendSourceLink(container, sourceId) {
+function appendSourceLink(container, source) {
+  const sourceId = source.source_id;
   // Aus dem Bearbeiten-Dialog gelöscht (updateCitedSource) - Link liefe ins Leere.
   if (conversationCitedSources.get(sourceId)?.deleted) return;
   if (hasPflegerRole()) {
     appendEditSourceLink(container, sourceId);
-  } else {
+  } else if (!(source.url || source.listen_url)) {
+    // Nutzerwunsch 2026-12-19: kein Auge bei Quellen mit Webadresse - die Leseansicht zeigte dort
+    // nur dieselbe Zusammenfassung. Ohne Webadresse ist sie der einzige Weg zum Volltext.
     appendViewSourceLink(container, sourceId);
   }
 }
@@ -692,7 +695,8 @@ export function buildSourceInfo(s, highlight) {
   // Nutzerwunsch (2026-09-23): eine Quelle mit erkanntem defektem Link soll
   // nirgendwo mehr verlinkt werden, auch nicht hier am Ende des Chunk-
   // Ausschnitts.
-  excerpt.append(...buildSourceLinkEls(s, { iconHtml: EXTERNAL_LINK_ICON, labeled: true }));
+  // citation-excerpt-link: bei offener Zusammenfassung ausgeblendet, dort stehen dieselben Links (style.css).
+  excerpt.append(...buildSourceLinkEls(s, { iconHtml: EXTERNAL_LINK_ICON, className: 'external-link citation-excerpt-link', labeled: true }));
   // Web-Fallback-Chunks stehen NICHT im Quellenverzeichnis (kein
   // sources.json-Eintrag) - appendSourceLink würde auf einen 404 verlinken.
   // Der direkte Link zur Original-URL oben deckt "Quelle im Internet
@@ -702,7 +706,7 @@ export function buildSourceInfo(s, highlight) {
   if (s.is_web_fallback) {
     appendExcludeWebPageButton(excerpt, s);
   } else {
-    appendSourceLink(excerpt, s.source_id);
+    appendSourceLink(excerpt, s);
   }
 
   return wrapper;
@@ -733,10 +737,8 @@ export function buildSourcesList(sources) {
     // buildSourceInfo oben).
     if (s.is_web_fallback) {
       appendExcludeWebPageButton(p, s);
-    } else if (hasPflegerRole() || !(s.url || s.listen_url)) {
-      // Nutzerwunsch 2026-12-19: kein Auge bei Quellen mit Webadresse - die Leseansicht zeigte dort
-      // nur dieselbe Zusammenfassung. Ohne Webadresse ist sie der einzige Weg zum Volltext.
-      appendSourceLink(p, s.source_id);
+    } else {
+      appendSourceLink(p, s);
     }
     details.append(p, ...buildSummaryLinks(s));
     li.appendChild(details);

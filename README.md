@@ -124,8 +124,8 @@ Assistent das offen, statt zu spekulieren.
   Dev-Betrieb `/dev/vergleich` (ohne Stimme, mit Stimme, optional Sonnet;
   Kosten im Kanal `vergleich`).
 - Eine "Verwendete Quellen"-Sidebar baut sich über die gesamte
-  Konversation auf, nicht nur pro Antwort. Das Auge-Icon öffnet eine
-  Quelle als Lese-Dialog direkt in der Konversation.
+  Konversation auf, nicht nur pro Antwort. Quellen ohne Webadresse
+  öffnet das Auge-Icon als Lese-Dialog direkt in der Konversation.
 - Finden die Quellen gar nichts zur Frage, erklärt der Chat freundlich,
   warum, und gibt Tipps zum Umformulieren bzw. Erkunden der Quellen.
 - Fett hervorgehobene Fachbegriffe in einer Antwort sind anklickbar – ein
@@ -854,6 +854,7 @@ Commit-/Tag-Nachrichten in Git.
 
 | Version | Wesentliche Änderungen |
 |---|---|
+| v0.126.4 | **Fix: Quellenkarte aufgeräumt**: Ist die Zusammenfassung offen, stehen die Links zur Quelle nur noch einmal in der Karte (unter der Zusammenfassung). Das Auge erscheint wie bei „Verwendete Quellen“ nur noch bei Quellen ohne Webadresse; der Bearbeiten-Stift für Quellen-Pfleger:innen bleibt. **Warum:** Doppelte Links und ein Auge, das dieselbe Zusammenfassung zeigte. |
 | v0.126.3 | **Fix: Quellenkarte öffnet direkt unter der angetippten Zeile**: In Aufzählungen erschien die Karte zu [n] erst am Ende der ganzen Liste. Liegt sie teilweise außerhalb des Bildschirms, rückt sie ins Bild. Ist derselbe Ausschnitt schon an anderer Stelle offen, wandert die Karte zur angetippten Nummer. **Warum:** Am Handy wirkte der Klick wie tot. |
 | v0.126.2 | **Fix: Feinschliff im Chat, vor allem mobil**: Die KI-Zusammenfassung in der Quellenkarte steht mobil ohne eigenen Kasten auf voller Breite; darunter laden kleine Textlinks zur Quelle ein (DE „Quelle öffnen“, EN bei deutscher Quelle zusätzlich Google Translate). „Verwendete Quellen“ nutzen denselben Baustein; das Auge steht dort nur noch bei Quellen ohne Webadresse. Das Vorlesetempo wechselt kurz nach dem Klick an derselben Stelle im Satz. Nach einer Bewertung ersetzt der Dank die Skala. Das Feld „Konversation fortsetzen“ ist mobil gefüllt wie die eigenen Nachrichten, der Fokusrahmen um die ganze Seite entfällt. Das Schließen-Kreuz der Leseansicht bleibt am iPhone erreichbar. Kurztexte folgen dem automatischen Sprachwechsel. Die Klick-Statistik zählt neu das Auge und den Textlink unter der Zusammenfassung („davon“). Datenschutzerklärung DE/EN ergänzt. **Warum:** Rückmeldungen vom Handy. |
 | v0.126.1 | **Fix: Sprachumschalter bleibt bedienbar**: Die Sprache wechselt erst, wenn ihr Wörterbuch geladen ist; bei schnellem Hin und Her gilt der letzte Klick. Der Hinweis auf die automatische Umstellung erscheint nur, wenn sie geklappt hat. **Warum:** Scheiterte der Abruf einmal (z. B. Netzaussetzer), galt die neue Sprache intern schon als aktiv, und weitere Klicks blieben ohne Wirkung. |
