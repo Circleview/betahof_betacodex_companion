@@ -143,10 +143,10 @@ def test_tracking_ignores_outdated_responses_when_range_changes_fast():
     assert body.index("req !== trackingReq") < body.index("tracking = ")
 
 
-def test_counter_events_are_the_sixteen_rows_with_google_rows_below_original_rows():
+def test_counter_events_are_the_eighteen_rows_with_google_rows_below_original_rows():
     ev = list(source_tracking.COUNTER_EVENTS)
-    assert len(ev) == 16
-    assert ev[:3] == ["cite_open", "cite_summary", "cite_author"]
+    assert len(ev) == 18
+    assert ev[:4] == ["cite_open", "cite_summary", "cite_reader", "cite_author"]
     for area in ("cite", "used", "list"):
         assert ev.index(f"{area}_translation_link") == ev.index(f"{area}_original") + 1, area
     assert ev.index("cite_summary_original") == ev.index("cite_translation_link") + 1

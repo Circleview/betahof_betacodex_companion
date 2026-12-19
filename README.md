@@ -449,7 +449,7 @@ Andere MCP-Clients brauchen die Adresse `https://companion.betahof.com/mcp`
   `GET /api/evaluation` (403 ohne Rolle), Aggregation in `app/evaluation.py`.
   Das Mehr-Menü der Navigation greift, sobald die Leiste nicht in eine Zeile passt.
 - Quellen-Tracking (Idee ec21da55): zählt anonym, welche Quellen-Aktionen
-  Gäste im Chat und Embed nutzen (Quellenangabe, Kurzbeschreibung, Original,
+  Gäste im Chat und Embed nutzen (Quellenangabe, Kurzbeschreibung, Leseansicht (Auge), Original,
   Autor:in, angeforderte KI-Übersetzung, davon über Google Translate
   geöffnete Links und Klicks auf den Textlink unter der KI-Zusammenfassung – beide zählen auch als Original –, je Chat/Verwendete Quellen/Quellenliste) und wie viele neue
   Gast-Konversationen beginnen. Nur Tageszähler je Klickart in

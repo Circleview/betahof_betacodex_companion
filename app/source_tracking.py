@@ -10,9 +10,9 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 FILE = BASE_DIR / "data" / "source_tracking.json"
 RETENTION_DAYS = 730
 EVENTS = (
-    "cite_open", "cite_summary", "cite_author", "cite_original", "cite_translation_link", "cite_summary_original",
+    "cite_open", "cite_summary", "cite_reader", "cite_author", "cite_original", "cite_translation_link", "cite_summary_original",
     "cite_translate",
-    "used_summary", "used_original", "used_translation_link", "used_author",
+    "used_summary", "used_reader", "used_original", "used_translation_link", "used_author",
     "list_summary", "list_original", "list_translation_link", "list_author_filter",
 )
 COUNTER_EVENTS = EVENTS + ("conversation",)

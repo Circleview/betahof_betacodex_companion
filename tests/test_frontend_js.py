@@ -4562,6 +4562,9 @@ def test_reader_shows_ai_icons_and_sticky_close_button():
     css = (STATIC_DIR / "style.css").read_text()
     block = re.search(r"\.source-edit-dialog \.jobs-bar-close \{[^}]*\}", css).group(0)
     assert "position: sticky" in block and "background: var(--color-bg)" in block
+    # 100vh ist am iPhone höher als der sichtbare Bereich: "x" rutschte oben hinaus (2026-12-19).
+    dialog = re.search(r"\n\.source-edit-dialog \{.*?\n\}", css, re.S).group(0)
+    assert "max-height: min(100% - 2rem, 100dvh - 2rem)" in dialog
 
 
 def test_user_management_moved_from_popover_to_own_page():
@@ -6828,7 +6831,9 @@ def test_tracking_reader_dialog_carries_area():
     text = (STATIC_DIR / "question-sources.js").read_text()
     assert "dataset.trackArea" in text
     # Auge in der Sidebar (#sidebar-sources-list) gehört zu "used", nicht zu "cite".
-    assert "openSourceViewDialog(sourceId, areaOf(a))" in text
+    assert "const area = areaOf(a);" in text and "openSourceViewDialog(sourceId, area);" in text
+    # Nutzerwunsch 2026-12-19: das Auge selbst zählt ebenfalls.
+    assert "track(`${area}_reader`, logIdOf(document))" in text
     assert "#sidebar-sources-list" in (STATIC_DIR / "source-tracking.js").read_text()
 
 

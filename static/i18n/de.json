@@ -927,5 +927,9 @@
   "evaluation.tracking.event.cite_summary": "KI-Zusammenfassung in [n] aufgeklappt",
   "evaluation.tracking.tip.cite_summary": "Klick auf den Titel in der geöffneten Quellenkarte, der die KI-Zusammenfassung aufklappt. Zuklappen zählt nicht.",
   "evaluation.tracking.event.cite_summary_original": "davon über den Link unter der KI-Zusammenfassung ([n])",
-  "evaluation.tracking.tip.cite_summary_original": "Klick auf „Quelle öffnen“ am Ende der aufgeklappten KI-Zusammenfassung, in der englischen Oberfläche auch auf „Original source“ oder „Translate source with Google“. Zählt auch als Klick auf die Originalquelle."
+  "evaluation.tracking.tip.cite_summary_original": "Klick auf „Quelle öffnen“ am Ende der aufgeklappten KI-Zusammenfassung, in der englischen Oberfläche auch auf „Original source“ oder „Translate source with Google“. Zählt auch als Klick auf die Originalquelle.",
+  "evaluation.tracking.event.cite_reader": "Leseansicht (Auge) in [n] geöffnet",
+  "evaluation.tracking.tip.cite_reader": "Klick auf das Auge in der Quellenkarte, der die Leseansicht mit der KI-Zusammenfassung öffnet.",
+  "evaluation.tracking.event.used_reader": "Leseansicht (Auge) bei verwendeter Quelle geöffnet",
+  "evaluation.tracking.tip.used_reader": "Klick auf das Auge in der Liste der verwendeten Quellen neben oder unter dem Chat, der die Leseansicht mit der KI-Zusammenfassung öffnet."
 }

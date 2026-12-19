@@ -11381,7 +11381,7 @@ def test_track_counts_guest_event_per_day(anon_client):
     assert len(_tracking_days()) == 1
 
 
-@pytest.mark.parametrize("event", ["cite_summary", "cite_summary_original", "cite_translate", "cite_translation_link", "used_translation_link", "list_translation_link"])
+@pytest.mark.parametrize("event", ["cite_summary", "cite_reader", "used_reader", "cite_summary_original", "cite_translate", "cite_translation_link", "used_translation_link", "list_translation_link"])
 def test_track_counts_new_translation_and_summary_events_for_guests(anon_client, event):
     # Idee daea2459: neue Klickarten; Gäste zählen, gespeichert wird nur Datum + Art + Anzahl.
     assert anon_client.post("/api/track", json={"event": event}).status_code == 204
@@ -11404,6 +11404,7 @@ def test_every_event_sent_by_the_frontend_is_a_known_event():
     for name in ("source-tracking.js", "source-translation.js", "import-list.js", "import-authors.js", "question-sources.js"):
         sent |= set(re.findall(r"track\('([a-z_]+)'", (static / name).read_text(encoding="utf-8")))
     sent |= {f"{a}_{k}" for a in ("cite", "used", "list") for k in ("original", "translation_link")}
+    sent |= {"cite_reader", "used_reader"}  # `${area}_reader` in question-sources.js
     assert {"cite_open", "cite_summary", "cite_summary_original", "cite_translate", "used_summary", "list_summary", "list_author_filter"} <= sent
     assert sent <= set(source_tracking.EVENTS), sent - set(source_tracking.EVENTS)
 

@@ -1,4 +1,4 @@
-import { areaOf } from '/source-tracking.js?v=ec21da55';
+import { areaOf, logIdOf, track } from '/source-tracking.js?v=ec21da55';
 import { t, getLang } from '/i18n.js';
 import { renderMarkdown } from '/markdown.js';
 import { hasRole } from '/auth.js';
@@ -376,7 +376,10 @@ function appendViewSourceLink(container, sourceId) {
   a.addEventListener('click', (e) => {
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
-    openSourceViewDialog(sourceId, areaOf(a));
+    const area = areaOf(a);
+    // Auge = Leseansicht mit Zusammenfassung: eigene Klickart je Bereich (cite_reader, used_reader).
+    if (area) track(`${area}_reader`, logIdOf(document));
+    openSourceViewDialog(sourceId, area);
   });
   container.appendChild(a);
   attachConversationHandoff(a);
