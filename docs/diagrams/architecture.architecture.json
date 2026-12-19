@@ -322,6 +322,16 @@
     },
     {
       "dot": "violet",
+      "title": "KI-Übersetzung von Quellen-Ausschnitten (Idee daea2459, englische Oberfläche)",
+      "items": [
+        "Browser (source-translation.js, Klick auf \"Show AI translation\") -> POST /api/chunk-translation (chunk_id und gezeigter Text, muss dem Chunk entsprechen, sonst 409; Gäste und Embed erlaubt, kein Captcha; 404 bei unbekanntem, gelöschtem, geschütztem, englischem oder unklassifiziertem Chunk) -> app/chunk_translation.py",
+        "Cache data/chunk_translations.json (Schlüssel chunk_id|en, Wert source_id, SHA-256 des Chunk-Textes, Prompt-Version, Text); Treffer kostet nichts. Bei Fehltreffer ein Haiku-4.5-Aufruf (Claude API), Kosten im Verbrauchsprotokoll, Kanal translate",
+        "Grenzen: 60 Aufrufe/Min je IP; bei Fehltreffer 30/Std je IP und 300/Tag gesamt (gezählt aus dem Verbrauchsprotokoll); 502 bei API-Fehler, Abbruch, leerer oder unplausibel langer Übersetzung (nichts gespeichert)",
+        "Löschen einer Quelle (DELETE /api/sources/{id}) entfernt ihre Übersetzungen; jedes Speichern wirft Einträge fehlender oder geschützter Quellen weg"
+      ]
+    },
+    {
+      "dot": "violet",
       "title": "Varianten-Rollout im Hintergrund (ANSWER_VARIANTS_ENABLED)",
       "items": [
         "Nach der gespeicherten Chat-Antwort reiht varianten_rollout.start B und C ein (nie Dev oder System-Admin); Schlange höchstens 20, 2 Worker, Runden einer Konversation nacheinander; jede Variante mit ihrem eigenen Verlauf aus dem Fragen-Log (variants, variant_meta, variant_sources: zitierte Quellen je Variante, nur Antwortbewertung)",

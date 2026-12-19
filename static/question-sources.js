@@ -2,7 +2,8 @@ import { areaOf } from '/source-tracking.js?v=ec21da55';
 import { t, getLang } from '/i18n.js';
 import { renderMarkdown } from '/markdown.js';
 import { hasRole } from '/auth.js';
-import { displayTitle, citationHref, citationLinkLabel, isHiddenForLang, translatedBadge } from '/source-lang.js';
+import { displayTitle, isHiddenForLang, translatedBadge, isForeignText, languageName, sourceLinks, buildSourceLinkEls } from '/source-lang.js';
+import { buildSourceTranslation } from '/source-translation.js';
 import { createConversationHandoffToken } from '/conversation-handoff.js';
 
 // Idee 9f755652: kein Import von /question.js mehr (er verdrahtet beim Laden die ganze Chat-Seite und
@@ -184,6 +185,18 @@ async function openSourceViewDialog(sourceId, trackArea) {
   }
 }
 
+// Nutzerwunsch (2026-09-26): KI-Icon, solange Zusammenfassung bzw.
+// Schlagworte von der KI stammen und nicht von Hand überarbeitet sind (Idee daea2459: auch bei der Übersetzung).
+function aiIcon(tooltipKey) {
+  const icon = document.createElement('span');
+  icon.className = 'source-summary-icon';
+  icon.innerHTML = MAGIC_ICON;
+  const tooltip = t(tooltipKey);
+  icon.title = tooltip;
+  icon.setAttribute('aria-label', tooltip);
+  return icon;
+}
+
 function buildSourceReader(s) {
   const article = document.createElement('article');
   article.className = 'source-reader';
@@ -198,37 +211,13 @@ function buildSourceReader(s) {
   meta.className = 'source-reader-meta';
   const year = s.date ? s.date.split('-')[0] : null;
   meta.textContent = [(s.authors || []).join(', '), year].filter(Boolean).join(' · ');
-  const url = citationHref(s);
-  if (url) {
-    const a = document.createElement('a');
-    a.href = url;
-    a.target = '_blank';
-    a.rel = 'noopener noreferrer';
-    a.className = 'external-link';
-    const label = citationLinkLabel(s);
-    a.title = label;
-    a.setAttribute('aria-label', label);
-    a.innerHTML = EXTERNAL_LINK_ICON;
-    meta.appendChild(a);
-  }
+  meta.append(...buildSourceLinkEls(s, { iconHtml: EXTERNAL_LINK_ICON, labeled: true }));
   article.appendChild(meta);
 
   function sectionHeading(labelKey) {
     const h3 = document.createElement('h3');
     h3.textContent = t(labelKey);
     return h3;
-  }
-
-  // Nutzerwunsch (2026-09-26): KI-Icon, solange Zusammenfassung bzw.
-  // Schlagworte von der KI stammen und nicht von Hand überarbeitet sind.
-  function aiIcon(tooltipKey) {
-    const icon = document.createElement('span');
-    icon.className = 'source-summary-icon';
-    icon.innerHTML = MAGIC_ICON;
-    const tooltip = t(tooltipKey);
-    icon.title = tooltip;
-    icon.setAttribute('aria-label', tooltip);
-    return icon;
   }
 
   if (s.summary) {
@@ -363,9 +352,7 @@ function updateCitedSource(sourceId, changes) {
   document
     .querySelectorAll(`.citation-card-content[data-source-id="${CSS.escape(sourceId)}"]`)
     .forEach((wrapper) => {
-      const heading = wrapper.querySelector('.citation-card-heading');
-      heading.replaceChildren();
-      appendCitationHeading(heading, cited || { source_id: sourceId, ...changes });
+      wrapper.refreshHeading(cited || { source_id: sourceId, ...changes });
       if (changes.deleted) wrapper.querySelector('.citation-card-text .external-link:last-child')?.remove();
     });
 }
@@ -457,7 +444,7 @@ function appendExcludeWebPageButton(container, s) {
 // Autor:innen-Profil. Gilt einheitlich für kuratierte UND Web-Fallback-
 // Quellen, sofern eine URL vorhanden ist (listen_url hat Vorrang, siehe
 // citationUrl-Definitionen weiter unten).
-function appendTitleText(container, s) {
+function appendTitleText(container, s, toggle) {
   // Nutzerwunsch (2026-09-23): eine Quelle mit erkanntem defektem Link
   // (url_reachable === false, siehe Quellenverwaltung) soll auch hier
   // nicht mehr verlinkt werden - fällt auf denselben Pfad wie eine Quelle
@@ -469,41 +456,30 @@ function appendTitleText(container, s) {
     container.appendChild(span);
     return;
   }
-  const citationUrl = citationHref(s);
   const badge = translatedBadge(s);
-  if (!citationUrl) {
+  // Nutzerwunsch 2026-12-19: der Titel öffnet nie eine Seite. In der Karte klappt er (mit Zusammenfassung)
+  // einen Bereich auf, in der Liste ist er einfacher Text im <summary>.
+  if (toggle) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'citation-title-toggle';
+    btn.textContent = displayTitle(s);
+    btn.setAttribute('aria-expanded', String(!toggle.panel.hidden)); // nach refreshHeading: Zustand des Bereichs
+    btn.setAttribute('aria-controls', toggle.id);
+    btn.addEventListener('click', () => {
+      const open = toggle.panel.hidden;
+      toggle.panel.hidden = !open;
+      btn.setAttribute('aria-expanded', String(open));
+    });
+    container.appendChild(btn);
+  } else {
     container.appendChild(document.createTextNode(displayTitle(s)));
-    if (badge) container.append(' ', badge);
-    return;
   }
-  const a = document.createElement('a');
-  a.href = citationUrl;
-  a.target = '_blank';
-  a.rel = 'noopener noreferrer';
-  a.className = 'citation-title-link';
-  const label = citationLinkLabel(s);
-  a.title = label;
-  a.textContent = displayTitle(s);
-  // Verhindert, dass ein Klick auf den Titel innerhalb eines <summary>
-  // (siehe buildSourcesList) zusätzlich das umgebende <details>-Element
-  // auf-/zuklappt - analog appendAuthorLinks.
-  a.addEventListener('click', (e) => e.stopPropagation());
-  container.appendChild(a);
-
-  // Nutzerwunsch (2026-09-23): der Titel verlinkt bereits nach außen, das
-  // war bisher rein optisch (nur Unterstreichung) nicht als externer Link
-  // erkennbar - dasselbe Icon/dieselbe Klasse wie überall sonst im Code für
-  // "öffnet extern" (z.B. am Ende des Chunk-Ausschnitts in buildSourceInfo).
-  const icon = document.createElement('a');
-  icon.href = citationUrl;
-  icon.target = '_blank';
-  icon.rel = 'noopener noreferrer';
-  icon.className = 'external-link';
-  icon.title = label;
-  icon.setAttribute('aria-label', label);
-  icon.innerHTML = EXTERNAL_LINK_ICON;
-  icon.addEventListener('click', (e) => e.stopPropagation());
-  container.appendChild(icon);
+  // Link-Symbol neben dem Titel: Weg zum Original nur bei nicht fremdsprachigen Quellen;
+  // fremdsprachige zeigen zwei beschriftete Links im Textbereich.
+  if (!isForeignText(s)) {
+    container.append(...buildSourceLinkEls(s, { iconHtml: EXTERNAL_LINK_ICON }));
+  }
   if (badge) container.append(' ', badge);
 }
 
@@ -542,8 +518,8 @@ function appendAuthorLinks(container, authorNames) {
 // weggelassen statt eines Platzhaltertexts (anders als in der
 // Quellenverwaltung, static/import.js, wo Quellen-Pfleger:innen genau das
 // Fehlen erkennen müssen, um es zu beheben).
-function appendCitationHeading(container, s) {
-  appendTitleText(container, s);
+function appendCitationHeading(container, s, toggle) {
+  appendTitleText(container, s, toggle);
   if (s.authors && s.authors.length) {
     container.appendChild(document.createTextNode(' – '));
     appendAuthorLinks(container, s.authors);
@@ -602,7 +578,16 @@ function appendTextWithHighlight(container, text, highlight) {
   if (end < text.length) container.appendChild(document.createTextNode(text.slice(end)));
 }
 
-function buildSourceInfo(s, highlight) {
+let summaryPanelCounter = 0;
+
+function buildSummaryText(src) {
+  const sp = document.createElement('p');
+  if (src.summary_ai_generated !== false) sp.append(aiIcon('import.aiSummaryTooltip'), ' ');
+  sp.append(src.summary);
+  return sp;
+}
+
+export function buildSourceInfo(s, highlight) {
   const wrapper = document.createElement('div');
   wrapper.className = 'citation-card-content';
   wrapper.dataset.sourceId = s.source_id;
@@ -618,8 +603,33 @@ function buildSourceInfo(s, highlight) {
     badge.setAttribute('aria-label', label);
     heading.appendChild(badge);
   }
-  appendCitationHeading(heading, s);
+  // Zusammenfassung (Oberflächensprache, KI-Icon wie in der Liste) direkt unter der Titelzeile, zugeklappt.
+  let toggle;
+  let summaryPanel = null;
+  if (s.summary && !s.deleted) {
+    summaryPanel = document.createElement('div');
+    summaryPanel.className = 'citation-card-summary';
+    summaryPanel.id = `citation-summary-${++summaryPanelCounter}`;
+    summaryPanel.hidden = true;
+    summaryPanel.appendChild(buildSummaryText(s));
+    toggle = { id: summaryPanel.id, panel: summaryPanel };
+  }
+  const webBadge = heading.firstChild;
+  wrapper.refreshHeading = (src) => {
+    heading.replaceChildren();
+    if (webBadge && s.is_web_fallback) heading.appendChild(webBadge);
+    // Nach Bearbeiten: neue Zusammenfassung zeigen; ohne Zusammenfassung oder gelöscht: kein Knopf, Bereich zu.
+    const usable = summaryPanel && src.summary && !src.deleted;
+    if (summaryPanel) {
+      summaryPanel.replaceChildren();
+      if (usable) summaryPanel.appendChild(buildSummaryText(src));
+      else summaryPanel.hidden = true;
+    }
+    appendCitationHeading(heading, src, usable ? toggle : undefined);
+  };
+  wrapper.refreshHeading(s);
   wrapper.appendChild(heading);
+  if (summaryPanel) wrapper.appendChild(summaryPanel);
 
   const excerpt = document.createElement('p');
   excerpt.className = 'citation-card-text';
@@ -630,32 +640,37 @@ function buildSourceInfo(s, highlight) {
   // nachdem, WELCHES Vorkommen dieser Quelle im Antworttext aufgeklappt
   // wurde (`highlight`-Parameter), nicht pauschal dasselbe für die ganze
   // Quelle, da derselbe Chunk mehrere unterschiedliche Aussagen belegen kann.
-  const { heading: chapter, body, highlight: bodyHighlight } = prepareExcerpt(s.text, highlight);
-  if (chapter) {
-    const chapterEl = document.createElement('strong');
-    chapterEl.className = 'citation-card-chapter';
-    chapterEl.textContent = chapter;
-    excerpt.appendChild(chapterEl);
+  // Idee daea2459: Textteil in eigenem Träger, damit die KI-Übersetzung ihn ersetzen kann.
+  const host = document.createElement('span');
+  host.className = 'citation-card-body';
+  function fillExcerpt(text, hl) {
+    const { heading: chapter, body, highlight: bodyHighlight } = prepareExcerpt(text, hl);
+    host.replaceChildren();
+    if (chapter) {
+      const chapterEl = document.createElement('strong');
+      chapterEl.className = 'citation-card-chapter';
+      chapterEl.textContent = chapter;
+      host.appendChild(chapterEl);
+    }
+    appendTextWithHighlight(host, body, bodyHighlight);
   }
-  appendTextWithHighlight(excerpt, body, bodyHighlight);
+  fillExcerpt(s.text, highlight);
+  if (isForeignText(s)) host.lang = s.text_lang;
+  excerpt.appendChild(host);
   wrapper.appendChild(excerpt);
+  const translation = buildSourceTranslation(s, {
+    aiIcon: () => aiIcon('common.translateAiTooltip'),
+    showText: (text) => {
+      fillExcerpt(text ?? s.text, text == null ? highlight : null);
+      host.lang = text == null ? s.text_lang : 'en';
+    },
+  });
+  if (translation) wrapper.appendChild(translation);
 
   // Nutzerwunsch (2026-09-23): eine Quelle mit erkanntem defektem Link soll
   // nirgendwo mehr verlinkt werden, auch nicht hier am Ende des Chunk-
   // Ausschnitts.
-  const citationUrl = citationHref(s);
-  if (citationUrl) {
-    const a = document.createElement('a');
-    a.href = citationUrl;
-    a.target = '_blank';
-    a.rel = 'noopener noreferrer';
-    a.className = 'external-link';
-    const label = citationLinkLabel(s);
-    a.title = label;
-    a.setAttribute('aria-label', label);
-    a.innerHTML = EXTERNAL_LINK_ICON;
-    excerpt.appendChild(a);
-  }
+  excerpt.append(...buildSourceLinkEls(s, { iconHtml: EXTERNAL_LINK_ICON, labeled: true }));
   // Web-Fallback-Chunks stehen NICHT im Quellenverzeichnis (kein
   // sources.json-Eintrag) - appendSourceLink würde auf einen 404 verlinken.
   // Der direkte Link zur Original-URL oben deckt "Quelle im Internet
@@ -696,25 +711,16 @@ export function buildSourcesList(sources) {
       p.appendChild(document.createTextNode(' ' + s.summary));
     } else if (s.summary) {
       p.textContent = s.summary;
+    } else if (isForeignText(s)) {
+      // Idee daea2459: nicht 100 Wörter Fremdsprache zeigen.
+      p.textContent = t('common.sourceInLang', { lang: languageName(s.text_lang) });
     } else {
       p.textContent = truncateWords(s.text, 100);
     }
     // Nutzerwunsch (2026-09-23): eine Quelle mit erkanntem defektem Link
     // soll nirgendwo mehr verlinkt werden, auch nicht hier in der
     // Sidebar-Quellenliste.
-    const citationUrl = citationHref(s);
-    if (citationUrl) {
-      const a = document.createElement('a');
-      a.href = citationUrl;
-      a.target = '_blank';
-      a.rel = 'noopener noreferrer';
-      a.className = 'external-link';
-      const label = citationLinkLabel(s);
-      a.title = label;
-      a.setAttribute('aria-label', label);
-      a.innerHTML = EXTERNAL_LINK_ICON;
-      p.appendChild(a);
-    }
+    p.append(...buildSourceLinkEls(s, { iconHtml: EXTERNAL_LINK_ICON, labeled: true }));
     // Bugfix: appendSourceLink() wurde hier bisher unbedingt aufgerufen -
     // bei Web-Fallback-Quellen (kein sources.json-Eintrag) verlinkte das auf
     // einen 404 (siehe analoge, bereits vorhandene Fallunterscheidung in
@@ -1053,7 +1059,7 @@ function buildImageFigure({ src, alt, page }, source, { inline = false, onError,
   caption.textContent =
     page === null ? displayTitle(source) : `${displayTitle(source)} · ${t('index.sourceImagePage', { n: page })}`;
 
-  let href = citationHref(source);
+  let href = sourceLinks(source)[0]?.href; // immer das Original, nie Google Translate
   if (href && page !== null && /\.pdf$/i.test(new URL(href).pathname) && !new URL(href).hash) {
     href += `#page=${page}`;
   }

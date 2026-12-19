@@ -132,3 +132,34 @@ test('Klick schickt die Kennung mit, die Quellenseite nie', () => {
   assert.deepEqual(go(fake({ matches: ['summary'], within: SIDEBAR, parentOpen: false })), [['used_summary', 'id9']]);
   assert.deepEqual(go(fake({ matches: ['a'], within: { '#source-list': {} }, href: EXT })), [['list_original', undefined]]);
 });
+
+// ---- Idee daea2459: Google-Translate-Link zählt als Klick auf die Quelle und zusätzlich als „davon“ ----
+const GOOGLE = 'https://translate.google.com/translate?sl=de&tl=en&u=https%3A%2F%2Fquelle.example.com%2Ftext';
+
+test('linkEvent erkennt Google-Links an der Adresse, alles andere ist Original', () => {
+  assert.equal(linkEvent('cite', false, GOOGLE, ORIGIN), 'cite_translation_link');
+  assert.equal(linkEvent('used', false, GOOGLE, ORIGIN), 'used_translation_link');
+  assert.equal(linkEvent('list', false, GOOGLE, ORIGIN), 'list_translation_link');
+  assert.equal(linkEvent('cite', false, EXT, ORIGIN), 'cite_original');
+  assert.equal(linkEvent('cite', false, 'https://translate.google.com.evil.example/x', ORIGIN), 'cite_original');
+  assert.equal(linkEvent('cite', false, GOOGLE, ORIGIN, 'auxclick', 1), 'cite_translation_link');
+});
+
+test('Google-Klick zählt *_original und *_translation_link, Original-Klick nur *_original', () => {
+  assert.deepEqual(run(fake({ matches: ['a'], within: SIDEBAR, href: GOOGLE })), ['used_original', 'used_translation_link']);
+  assert.deepEqual(run(fake({ matches: ['a'], within: { '#source-list': {} }, href: GOOGLE })), ['list_original', 'list_translation_link']);
+  assert.deepEqual(run(fake({ matches: ['a'], within: { '.citation-card': {} }, href: EXT })), ['cite_original']);
+});
+
+// ---- Nachtrag 2: Titelknopf der Quellenkarte zählt cite_summary nur beim Aufklappen ----
+test('Titelknopf: cite_summary nur beim Aufklappen (aria-expanded war false), Zuklappen zählt nicht', () => {
+  const go = (expanded) => {
+    const seen = [];
+    const target = fake({ matches: ['.citation-title-toggle'], within: { '.citation-card': {} } });
+    target.getAttribute = (n) => (n === 'aria-expanded' ? expanded : null);
+    handleClick(click(target), { track: (...a) => seen.push(a), document: { querySelectorAll: () => [{ dataset: { answerLogId: 'id9' } }] }, origin: ORIGIN, defer: () => {} });
+    return seen;
+  };
+  assert.deepEqual(go('false'), [['cite_summary', 'id9']]);
+  assert.deepEqual(go('true'), []);
+});

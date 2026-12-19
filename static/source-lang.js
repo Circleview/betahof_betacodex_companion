@@ -24,7 +24,7 @@ const LANG_CODE = /^[a-z]{2,3}$/;
 const UNTRANSLATABLE_PATH = /\.(pdf|mp3|m4a|wav|ogg|oga|opus|aac|flac|mp4|m4v|mov|webm|avi|mkv)$/i;
 const UNTRANSLATABLE_HOSTS = ['youtube.com', 'youtu.be', 'linkedin.com'];
 
-function isForeignText(s) {
+export function isForeignText(s) {
   return getLang() === 'en' && LANG_CODE.test(s.text_lang || '') && s.text_lang !== 'en';
 }
 
@@ -61,14 +61,62 @@ export function citationHref(s) {
   return safeHttpUrl(s.url_reachable === false ? null : s.listen_url || s.url);
 }
 
-export function citationLinkLabel(s) {
-  return isForeignText(s) && translateHref(s) ? t('common.machineTranslatedLink') : t('common.openSource');
+// Sprachname in der UI-Sprache (z. B. "German"); unbekannter Code: der Code selbst.
+export function languageName(code) {
+  try {
+    return new Intl.DisplayNames([getLang()], { type: 'language' }).of(code) || code;
+  } catch {
+    return code;
+  }
 }
 
-// EN-UI + fremdsprachig + nicht übersetzbar: Quelle wird nicht angezeigt
-// (nur Anzeige, das Backend nutzt sie weiter für die Antwort).
+// Links einer Quelle für Karte, Liste, Lese-Ansicht, Quellenseite und Kreativmodus (Nutzerwunsch 2026-12-19):
+// fremdsprachig und per Google übersetzbar = zwei Links (Original, Google Translate), sonst einer
+// (immer zuerst das Original; DE-UI, englische Quelle, PDF/Audio/Video/LinkedIn), defekter Link = keiner.
+export function sourceLinks(s) {
+  const original = safeHttpUrl(s.url_reachable === false ? null : s.listen_url || s.url);
+  if (!original) return [];
+  if (!isForeignText(s)) return [{ href: original, label: t('common.openSource') }];
+  const label = t('common.openOriginalLang', { lang: languageName(s.text_lang) });
+  const translated = translateHref(s);
+  return translated
+    ? [{ href: original, label }, { href: translated, label: t('common.translateWithGoogle') }]
+    : [{ href: original, label }];
+}
+
+// <a>-Elemente zu sourceLinks(s). labeled: bei zwei Links mit sichtbarem Text (Symbol optional),
+// sonst nur Symbol mit Tooltip.
+export function buildSourceLinkEls(s, { iconHtml = '', className = 'external-link', labeled = false } = {}) {
+  const links = sourceLinks(s);
+  return links.map(({ href, label }) => {
+    const a = document.createElement('a');
+    a.href = href;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    a.className = className;
+    a.title = label;
+    if (labeled && links.length > 1) {
+      a.classList.add('source-link-labeled');
+      a.innerHTML = iconHtml;
+      a.append(label);
+    } else {
+      a.setAttribute('aria-label', label);
+      a.innerHTML = iconHtml;
+    }
+    return a;
+  });
+}
+
+// KI-Übersetzung des Ausschnitts ist grundsätzlich möglich (Server prüft zusätzlich):
+// fremdsprachig, Chunk vorhanden, nicht geschützt, kein Web-Treffer.
+export function canTranslateChunk(s) {
+  return isForeignText(s) && Boolean(s.chunk_id) && !s.restricted && !s.is_web_fallback;
+}
+
+// EN-UI + fremdsprachig + weder Google-Link noch KI-Übersetzung möglich: Quelle wird
+// nicht angezeigt (nur Anzeige, das Backend nutzt sie weiter für die Antwort).
 export function isHiddenForLang(s) {
-  return isForeignText(s) && !translateHref(s);
+  return isForeignText(s) && !translateHref(s) && !canTranslateChunk(s);
 }
 
 // Kleines Label "translated" neben übersetzten Titeln (nur EN-UI).
@@ -77,7 +125,6 @@ export function translatedBadge(s) {
   const badge = document.createElement('span');
   badge.className = 'source-translated-badge';
   badge.textContent = t('common.translatedBadge');
-  // Link-Hinweis nur, wenn der Link wirklich zur Übersetzung führt.
-  badge.title = t(translateHref(s) ? 'common.translatedBadgeTooltip' : 'common.translatedTitleTooltip');
+  badge.title = t('common.translatedTitleTooltip');
   return badge;
 }

@@ -50,14 +50,28 @@ Assistent das offen, statt zu spekulieren.
 - Chat-Oberfläche, Antworten erscheinen als Stream Wort für Wort statt
   nach langem Warten auf einmal.
 - Englische Oberfläche: Fremdsprachige Quellen zeigen den englischen Titel,
-  das Label „translated“ und einen Link über Google Translate. Quellen, die
-  sich so nicht übersetzen lassen (PDF, Audio, Video, YouTube, LinkedIn,
-  eingeschränkt), blendet die englische Oberfläche aus; die Antwort nutzt sie
-  weiter, ihr Marker `[n]` entfällt.
+  das Label „translated“ und zwei Links: „Original source (German)“ und
+  „Translate source with Google“. Quellen, die Google nicht übersetzen kann
+  (PDF, Audio, Video, YouTube, LinkedIn), bleiben im Chat sichtbar und
+  zeigen nur den Original-Link, ein defekter Link entfällt ganz. Geschützte
+  (eingeschränkte) Quellen blendet die englische Oberfläche aus, der
+  Kreativmodus zusätzlich alle nicht per Google übersetzbaren.
+- KI-Übersetzung des Textausschnitts in der Quellenkarte per Klick („Show AI
+  translation“, Idee daea2459): `POST /api/chunk-translation`, Zielsprache
+  fest Englisch, Haiku 4.5, Kanal `translate`. Gäste und Embed dürfen. Der
+  Body trägt `chunk_id` und den gezeigten Text; der Server übersetzt nur,
+  wenn der Text genau dem gespeicherten Ausschnitt entspricht (sonst 409).
+  So lassen sich Volltexte nicht über geratene Kennungen auslesen. Cache in
+  `data/chunk_translations.json` (je Chunk-Hash und Prompt-Version; Löschen
+  einer Quelle entfernt ihre Einträge). Grenzen: 60/Min je IP, bei neuer
+  Übersetzung 30/Std je IP und 300/Tag gesamt (aus dem Verbrauchsprotokoll).
+  Code: `app/chunk_translation.py`, `static/source-translation.js`.
 - Jede Aussage trägt einen klickbaren Verweis (`[1]`, `[2]` …) auf die
   tatsächlich verwendete Textstelle – ein Klick springt zur passierten
   Original-Quelle und hebt die exakte Textpassage hervor, bei
   Video/Audio-Quellen inklusive Zeitstempel.
+- Ein Klick auf den Titel einer Quelle (Karte oder Liste) klappt ihre
+  KI-Zusammenfassung auf; nach außen führen nur die Links (Idee daea2459).
 - Bewertung 1–5 je Antwort (Idee 918e687b), hinter dem Schalter
   `ANSWER_VARIANTS_ENABLED` (seit v0.106.1 der eine Experiment-Schalter, Standard
   aus; aus = Daumen wie bisher). Die
@@ -436,7 +450,8 @@ Andere MCP-Clients brauchen die Adresse `https://companion.betahof.com/mcp`
   Das Mehr-Menü der Navigation greift, sobald die Leiste nicht in eine Zeile passt.
 - Quellen-Tracking (Idee ec21da55): zählt anonym, welche Quellen-Aktionen
   Gäste im Chat und Embed nutzen (Quellenangabe, Kurzbeschreibung, Original,
-  Autor:in, je Chat/Verwendete Quellen/Quellenliste) und wie viele neue
+  Autor:in, angeforderte KI-Übersetzung, davon über Google Translate
+  geöffnete Links – sie zählen auch als Original –, je Chat/Verwendete Quellen/Quellenliste) und wie viele neue
   Gast-Konversationen beginnen. Nur Tageszähler je Klickart in
   `data/source_tracking.json` (730 Tage), keine IP, Quelle oder Konto;
   Angemeldete zählen nie; `POST /api/track` (60/Min je IP, nicht im
@@ -839,6 +854,7 @@ Commit-/Tag-Nachrichten in Git.
 
 | Version | Wesentliche Änderungen |
 |---|---|
+| v0.126.0 | **Deutsche Quellen für englische Leser** (Idee daea2459): In der englischen Oberfläche übersetzt ein Klick auf „Show AI translation“ den Textausschnitt der Quellenkarte (Haiku 4.5, gespeichert je Ausschnitt, 30 neue je Stunde und IP, 300 je Tag), mit KI-Zeichen, Hinweis auf das deutsche Original und Rückschalter. PDF-, Audio- und Videoquellen sind dort im Chat wieder sichtbar, geschützte bleiben verborgen. Fremdsprachige Quellen zeigen zwei Links: Original und Google Translate. Ein Klick auf den Titel klappt in beiden Sprachen die KI-Zusammenfassung auf. Die Klick-Statistik zählt Übersetzung, Zusammenfassung und den Google-Anteil („davon“) mit und erklärt jede Klickart per Tooltip. Datenschutzerklärung DE/EN ergänzt. **Warum:** Wer auf Englisch fragt, konnte mit einem deutschen Quellentext nichts anfangen. 3262 pytest, 188 Node-Tests. |
 | v0.125.6 | **Fix: Hintergrund-Varianten starten auch beim frühen Verlassen der Seite, Markierungen schneller** (Idee f3899f2d): Die Chat-Antwort schließt ihren Generator immer selbst, auch wenn der Browser weg ist. Der Satzvergleich für die Markierungen rechnet in 4er- statt 32er-Stapeln (lokal gemessen 3,6 statt 7,5 s, gleiche Ergebnisse). **Warum:** Seit v0.125.5 starteten die beiden anderen Varianten erst nach den Markierungen; wer vorher ging, hinterließ im Fragen-Log nur eine Antwort. Ein langer Satz blähte zudem den ganzen Stapel auf. 3194 pytest, 161 Node-Tests. |
 | v0.125.5 | **Fix: Karten geschützter Quellen nicht mehr leer, Markierungen früher** (Idee f3899f2d): Der Chat übernimmt beim Abschluss der Antwort auch den Text der Belegstelle, nicht nur die Markierung. Die beiden Hintergrund-Varianten starten erst, wenn die Antwort samt Markierungen fertig ist. **Warum:** Geschützte Quellen kommen zuerst ohne Text; ihre aufgeklappte Karte blieb leer. Markierungen kamen auf Produktion 11 bis 22 Sekunden nach der Antwort, während die Hintergrund-Varianten schon rechneten. 3191 pytest, 161 Node-Tests. |
 | v0.125.4 | **Fix: Web-Quellen von Variante C sichtbar, Textstelle in den Web-Karten** (Idee f3899f2d): C bekommt wie B ein [n] hinter jeder Aussage, zu der die Websuche einen Beleg liefert; die Karten klappen im Chat, auf /varianten und in der Antwortbewertung auf. Web-Karten von B und C zeigen jetzt die zitierte Stelle der Webseite. Im Verlauf an C fehlen die Nummern, damit C unverfälscht bleibt. Das Fragen-Log nennt auch bei der ausgespielten Variante Modell und Kosten. **Warum:** C liefert Belege nur über die API, nicht als Link im Text; die Quellen standen nur im Log, und C war in der blinden Bewertung erkennbar. 3187 pytest, 161 Node-Tests. |

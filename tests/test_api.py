@@ -11381,6 +11381,33 @@ def test_track_counts_guest_event_per_day(anon_client):
     assert len(_tracking_days()) == 1
 
 
+@pytest.mark.parametrize("event", ["cite_summary", "cite_translate", "cite_translation_link", "used_translation_link", "list_translation_link"])
+def test_track_counts_new_translation_and_summary_events_for_guests(anon_client, event):
+    # Idee daea2459: neue Klickarten; Gäste zählen, gespeichert wird nur Datum + Art + Anzahl.
+    assert anon_client.post("/api/track", json={"event": event}).status_code == 204
+    assert _tracking_total(event) == 1
+    assert {k for day in _tracking_days().values() for k in day} == {event}
+
+
+@pytest.mark.parametrize("event", ["cite_summary", "cite_translate", "cite_translation_link"])
+def test_track_ignores_logged_in_users_for_new_events(anon_client, event):
+    login(anon_client, "angemeldet@test.local", users.QUELLEN_PFLEGER)
+    assert anon_client.post("/api/track", json={"event": event}).status_code == 204
+    assert _tracking_days() == {}
+
+
+def test_every_event_sent_by_the_frontend_is_a_known_event():
+    # Idee daea2459 Nachtrag 4: ein Tippfehler im Frontend würde sonst mit 422 still verloren gehen.
+    from pathlib import Path
+    static = Path(__file__).resolve().parent.parent / "static"
+    sent = set()
+    for name in ("source-tracking.js", "source-translation.js", "import-list.js", "import-authors.js", "question-sources.js"):
+        sent |= set(re.findall(r"track\('([a-z_]+)'", (static / name).read_text(encoding="utf-8")))
+    sent |= {f"{a}_{k}" for a in ("cite", "used", "list") for k in ("original", "translation_link")}
+    assert {"cite_open", "cite_summary", "cite_translate", "used_summary", "list_summary", "list_author_filter"} <= sent
+    assert sent <= set(source_tracking.EVENTS), sent - set(source_tracking.EVENTS)
+
+
 @pytest.mark.parametrize("role", [None, users.QUELLEN_PFLEGER, users.USER_ADMIN, users.SYSTEM_ADMIN, users.ANTWORT_PRUEFER])
 def test_track_ignores_logged_in_users(anon_client, role):
     login(anon_client, "angemeldet@test.local", role or users.QUELLEN_PFLEGER)

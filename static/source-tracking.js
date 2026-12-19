@@ -31,7 +31,15 @@ export function linkEvent(area, isAuthor, href, origin, type = 'click', button =
   } catch {
     return null;
   }
-  return `${area}_original`;
+  return isTranslateUrl(href, origin) ? `${area}_translation_link` : `${area}_original`;
+}
+
+function isTranslateUrl(href, origin) {
+  try {
+    return new URL(href, origin).hostname === 'translate.google.com';
+  } catch {
+    return false;
+  }
 }
 
 export function areaOf(el) {
@@ -49,9 +57,12 @@ export function logIdOf(doc) {
 
 // env ist nur für Tests austauschbar.
 export function handleClick(ev, env = { track, document, origin: location.origin, defer: (fn) => setTimeout(fn, 0) }) {
-  const el = ev.target.closest?.('a, summary, .citation-ref');
+  const el = ev.target.closest?.('a, summary, .citation-ref, .citation-title-toggle');
   if (!el) return;
-  if (el.matches('.citation-ref')) {
+  if (el.matches('.citation-title-toggle')) {
+    // Klick läuft vor dem Handler des Knopfes: "false" heißt, die Zusammenfassung wird jetzt aufgeklappt.
+    if (ev.type === 'click' && el.getAttribute('aria-expanded') === 'false') env.track('cite_summary', logIdOf(env.document));
+  } else if (el.matches('.citation-ref')) {
     // Gezählt wird nur das Aufklappen: wuchs die Kartenzahl nach dem Klick (Handler läuft nach uns)?
     if (ev.type !== 'click') return;
     const before = env.document.querySelectorAll('.citation-card').length;
@@ -64,7 +75,11 @@ export function handleClick(ev, env = { track, document, origin: location.origin
   } else {
     const area = areaOf(el);
     const event = area && linkEvent(area, el.classList.contains('citation-author-link'), el.getAttribute('href') || '', env.origin, ev.type, ev.button);
-    if (event) env.track(event, area === 'list' ? undefined : logIdOf(env.document));
+    if (!event) return;
+    const logId = area === 'list' ? undefined : logIdOf(env.document);
+    // Übersetzt oder nicht: Klick auf die Quelle. Google zählt zusätzlich als „davon“ (Idee daea2459).
+    if (event.endsWith('_translation_link')) env.track(`${area}_original`, logId);
+    env.track(event, logId);
   }
 }
 

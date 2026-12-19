@@ -2303,7 +2303,6 @@ button.send-button {
 
 /* Links auf der Cover-Fläche (Mint): Tinte mit Unterstrich, Hover accent-hover
    (Rot erreicht auf Cover-Farben keinen ausreichenden Kontrast). */
-#chat-messages .citation-card .citation-title-link,
 #chat-messages .citation-card .citation-author-link,
 #chat-messages .citation-card .external-link {
   color: var(--color-text);
@@ -2311,7 +2310,6 @@ button.send-button {
   text-underline-offset: 3px;
 }
 
-#chat-messages .citation-card .citation-title-link:hover,
 #chat-messages .citation-card .citation-author-link:hover,
 #chat-messages .citation-card .external-link:hover {
   color: var(--color-accent-hover);
@@ -7549,7 +7547,6 @@ details a {
 }
 
 /* Karten-Links wie im Chat: Tinte unterstrichen, Rot nur beim Hover. */
-.review-card-body .citation-card .citation-title-link,
 .review-card-body .citation-card .citation-author-link,
 .review-card-body .citation-card .external-link {
   color: var(--color-text);
@@ -7557,7 +7554,6 @@ details a {
   text-underline-offset: 3px;
 }
 
-.review-card-body .citation-card .citation-title-link:hover,
 .review-card-body .citation-card .citation-author-link:hover,
 .review-card-body .citation-card .external-link:hover {
   color: var(--color-accent-hover);
@@ -7573,4 +7569,159 @@ details a {
   margin: 0.4rem 0 0.6rem;
   font-weight: 600;
   line-height: 1.5;
+}
+
+/* Idee daea2459: KI-Übersetzung des Quellen-Ausschnitts (EN-UI, fremdsprachige Quelle). */
+.source-translation {
+  margin: 0 0 0.25rem;
+  font-size: 0.9rem;
+}
+
+.source-translation-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.35rem;
+  margin: 0 0 0.4rem;
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+}
+
+.source-translation-note .source-summary-icon {
+  flex: none;
+  padding-top: 0.15em;
+}
+
+.source-translation-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.75rem;
+  padding: 0 0.1rem;
+  background: none;
+  border: 0;
+  color: var(--color-text);
+  font-size: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.source-translation-btn:hover {
+  text-decoration-thickness: 2px;
+}
+
+.source-translation-btn:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.source-translation-btn:disabled {
+  cursor: progress;
+  text-decoration: none;
+  color: var(--color-text-muted);
+}
+
+.source-translation-status {
+  margin: 0.25rem 0 0;
+  color: var(--color-text);
+}
+
+.source-translation-status:empty {
+  display: none;
+}
+
+/* Statistik (Idee daea2459): Klickart als Knopf mit Tooltip (Maus, Fokus, Antippen). */
+.eval-tip-btn {
+  display: inline;
+  max-width: 100%;
+  padding: 0.35rem 0;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  cursor: help;
+}
+
+.eval-tip-btn:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.eval-table .eval-sub-row td:first-child {
+  padding-left: 1.5rem;
+  color: var(--color-text-muted);
+}
+
+.eval-tracking-tip {
+  max-width: min(18rem, calc(100vw - 16px));
+}
+
+.citation-card-body {
+  display: contents;
+}
+
+/* Nutzerwunsch 2026-12-19: Titel der Quellenkarte klappt die KI-Zusammenfassung auf. */
+.citation-title-toggle {
+  display: inline;
+  padding: 0.25rem 0;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  font-weight: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.citation-title-toggle::after {
+  content: "▾";
+  margin-left: 0.35em;
+  font-size: 1em;
+  color: var(--color-text);
+}
+
+.citation-title-toggle[aria-expanded="true"]::after {
+  content: "▴";
+}
+
+.citation-title-toggle:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.citation-title-toggle:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.citation-card-summary {
+  margin: 0 0 0.6rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--color-bg);
+  border-radius: var(--radius);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.citation-card-summary p {
+  margin: 0;
+}
+
+/* Zwei beschriftete Quellen-Links (Original, Google Translate): getrennte Touch-Ziele, umbrechen statt überlaufen. */
+.source-link-labeled {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2.75rem;
+  margin-right: 0.9rem;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.source-link-text {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }

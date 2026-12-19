@@ -75,3 +75,13 @@ def _variante_a_by_default(request, monkeypatch):
 def _isolate_prompt_tuning(tmp_path, monkeypatch):
     monkeypatch.setattr(prompt_tuning, "VERSIONS_FILE", tmp_path / "prompt_versions.json")
     monkeypatch.setattr(prompt_tuning, "FEEDBACK_FILE", tmp_path / "prompt_feedback.json")
+
+
+# Idee daea2459: Übersetzungs-Cache nie in die echte data/ schreiben (Import nach main: sonst zirkulär).
+@pytest.fixture(autouse=True)
+def _isolate_chunk_translation(tmp_path, monkeypatch):
+    from app import main  # noqa: F401
+    from app import chunk_translation
+
+    monkeypatch.setattr(chunk_translation, "FILE", tmp_path / "chunk_translations.json")
+    monkeypatch.setattr(chunk_translation, "_mem", {"key": None, "data": {}})

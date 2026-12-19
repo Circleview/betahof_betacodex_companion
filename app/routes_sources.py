@@ -11,6 +11,7 @@ from fastapi.responses import FileResponse
 from urllib.parse import quote
 from app import (
     audit,
+    chunk_translation,
     author_photos,
     author_profiles,
     authors,
@@ -570,6 +571,7 @@ def delete_source(
     )
     authors.unregister_source(source_id)
     terms.unregister_source(source_id)
+    chunk_translation.forget_source(source_id)
 
 
 @router.get("/api/sources/{source_id}/images/{name}")

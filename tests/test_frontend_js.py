@@ -172,7 +172,7 @@ def test_find_highlight_range_returns_null_when_nothing_matches():
     assert range_ is None
 
 
-def _run_append_title_text(source_obj):
+def _run_append_title_text(source_obj, lang="de"):
     """Führt static/question.js#appendTitleText per Node real aus, mit
     minimalen DOM-Stubs (kein volles jsdom nötig - die Funktion nutzt nur
     createElement/createTextNode/appendChild/addEventListener)."""
@@ -190,8 +190,10 @@ class FakeNode {{
     this.children = [];
   }}
   appendChild(child) {{ this.children.push(child); return child; }}
+  append(...xs) {{ xs.forEach((x) => this.children.push(typeof x === 'string' ? new FakeNode('text', x) : x)); }}
   addEventListener() {{}}
   setAttribute() {{}}
+  get classList() {{ return {{ add: () => {{}} }}; }}
 }}
 const document = {{
   createElement: (tag) => new FakeNode('element:' + tag, null),
@@ -201,6 +203,7 @@ const document = {{
 {func_source}
 
 const container = new FakeNode('container', null);
+globalThis.__UI_LANG = {json.dumps(lang)};
 appendTitleText(container, {json.dumps(source_obj)});
 console.log(JSON.stringify(container.children.map((c) => ({{
   type: c.type,
@@ -213,23 +216,22 @@ console.log(JSON.stringify(container.children.map((c) => ({{
     return _run_node(script)
 
 
-def test_append_title_text_links_title_when_url_present():
+def test_append_title_text_title_is_plain_text_and_icon_links_to_original():
+    """Nutzerwunsch 2026-12-19: der Titel öffnet nie eine Seite; das Link-Symbol bleibt der Weg zum Original."""
     children = _run_append_title_text({"title": "Ein Artikel", "url": "https://beispiel.org/artikel"})
     assert len(children) == 2
-    assert children[0]["type"] == "element:a"
-    assert children[0]["href"] == "https://beispiel.org/artikel"
-    assert children[0]["textContent"] == "Ein Artikel"
-    assert children[0]["className"] == "citation-title-link"
+    assert children[0]["type"] == "text" and children[0]["value"] == "Ein Artikel"
     assert children[1]["type"] == "element:a"
     assert children[1]["href"] == "https://beispiel.org/artikel"
     assert children[1]["className"] == "external-link"
+    assert not any(c["className"] == "citation-title-link" for c in children)
 
 
-def test_append_title_text_prefers_listen_url_over_url():
+def test_append_title_text_icon_prefers_listen_url_over_url():
     children = _run_append_title_text(
         {"title": "Ein Podcast", "url": "https://beispiel.org/seite", "listen_url": "https://beispiel.org/audio.mp3"}
     )
-    assert children[0]["href"] == "https://beispiel.org/audio.mp3"
+    assert children[1]["href"] == "https://beispiel.org/audio.mp3"
 
 
 def test_append_title_text_renders_plain_text_without_url():
@@ -249,6 +251,13 @@ def test_append_title_text_renders_plain_text_when_link_unreachable():
     assert len(children) == 1
     assert children[0]["type"] == "text"
     assert children[0]["value"] == "Ein Artikel"
+
+
+def test_append_title_text_foreign_source_gets_no_icon_next_to_title():
+    """Fremdsprachige Quellen zeigen die zwei beschrifteten Links im Textbereich, kein Symbol am Titel."""
+    script_obj = {"title": "T", "url": "https://beispiel.org/a", "text_lang": "de"}
+    children = _run_append_title_text(script_obj, lang="en")
+    assert children[0]["type"] == "text" and not any(c["type"] == "element:a" for c in children)
 
 
 def _run_append_exclude_web_page_button(*, is_pfleger, source_obj, fetch_ok=True):
@@ -5232,7 +5241,7 @@ console.log(JSON.stringify(['https://a.example/x', 'http://a.example/', 'javascr
 
 def test_append_title_text_does_not_link_javascript_url():
     result = _run_append_title_text({"title": "T", "url": "javascript:alert(1)"})
-    assert all(not c["href"] for c in result)
+    assert all(not c["href"] for c in result) and len(result) == 1
     assert result[0]["value"] == "T"
 
 
@@ -5550,13 +5559,19 @@ def test_source_lang_citation_href_no_translate_link(lang, src, expected):
 @pytest.mark.parametrize(
     "lang, src, hidden",
     [
-        ("en", _lang_src(url="https://beispiel.org/a.pdf"), True),  # de-PDF
-        ("en", _lang_src(url="https://beispiel.org/a.mp3"), True),
-        ("en", _lang_src(url="https://www.youtube.com/watch?v=abc"), True),
-        ("en", _lang_src(restricted=True), True),
-        ("en", _lang_src(listen_url="https://beispiel.org/audio"), True),
-        ("en", _lang_src(url_reachable=False), True),
-        ("en", _lang_src(url=None), True),
+        # Idee daea2459: KI-Übersetzung statt Ausblenden - sichtbar, wenn chunk_id da und nicht geschützt
+        ("en", _lang_src(url="https://beispiel.org/a.pdf"), False),  # de-PDF
+        ("en", _lang_src(url="https://beispiel.org/a.mp3"), False),
+        ("en", _lang_src(url="https://www.youtube.com/watch?v=abc"), False),
+        ("en", _lang_src(url="https://www.linkedin.com/posts/x"), False),
+        ("en", _lang_src(listen_url="https://beispiel.org/audio"), False),
+        ("en", _lang_src(url_reachable=False), False),
+        ("en", _lang_src(url=None), False),
+        ("en", _lang_src(restricted=True), True),  # geschützt bleibt verborgen
+        ("en", _lang_src(restricted=True, url=None), True),
+        ("en", _lang_src(chunk_id=None, url="https://beispiel.org/a.pdf"), True),  # Kreativ-Eintrag ohne chunk_id
+        ("en", _lang_src(chunk_id=None, url=None), True),
+        ("en", {"title": "W", "url": "https://w.example/a.pdf", "text_lang": "de", "chunk_id": "w1", "is_web_fallback": True}, True),
         ("en", _lang_src(), False),  # de-HTML: sichtbar mit Translate-Link
         ("en", _lang_src(text_lang="en", url="https://beispiel.org/a.pdf"), False),  # en-PDF
         ("en", _lang_src(text_lang=None, url="https://beispiel.org/a.pdf"), False),  # unklassifiziert
@@ -5581,18 +5596,85 @@ def test_source_lang_translated_badge_only_for_foreign_text_in_en_ui():
     assert shown == {
         "cls": "source-translated-badge",
         "text": "common.translatedBadge",
-        "title": "common.translatedBadgeTooltip",
+        "title": "common.translatedTitleTooltip",
     }
     assert badge("de", _lang_src()) is None
     assert badge("en", _lang_src(text_lang="en")) is None
     assert badge("en", _lang_src(text_lang=None)) is None
 
 
-def test_source_lang_translated_link_has_machine_translation_label():
-    label = lambda s, lang="en": _run_lang(lang, f"citationLinkLabel({json.dumps(s)})")  # noqa: E731
-    assert label(_lang_src()) == "common.machineTranslatedLink"
-    assert label(_lang_src(), "de") == "common.openSource"
-    assert label(_lang_src(url="https://beispiel.org/a.pdf")) == "common.openSource"
+def _kinds(data):
+    """Das Original steht immer zuerst; Google-Links erkennt man am Ziel."""
+    return ["translate" if d["href"].startswith("https://translate.google.com/") else "original" for d in data]
+
+
+def _run_links(lang, src):
+    script = (
+        """
+class FakeA {
+  constructor() { this.kids = []; this.attrs = {}; this.className = ''; this.title = ''; this.innerHTML = '';
+    const self = this; this.classList = { add: (c) => { self.className += ' ' + c; } }; }
+  append(x) { this.kids.push(String(x)); }
+  setAttribute(k, v) { this.attrs[k] = v; }
+  getAttribute(k) { return this.attrs[k] ?? null; }
+  get textContent() { return this.kids.join(''); }
+}
+const document = { createElement: () => new FakeA() };
+function t(k, p) { return p ? k + '|' + JSON.stringify(p) : k; }
+""" + "\nfunction t(k, p) { return p ? k + '|' + JSON.stringify(p) : k; }\n" + _source_lang_js()
+        + f"\nglobalThis.__UI_LANG = {json.dumps(lang)};\nconst s = {json.dumps(src)};\n"
+        "const els = buildSourceLinkEls(s, { iconHtml: '<i></i>', labeled: true });\n"
+        "console.log(JSON.stringify({ data: sourceLinks(s), els: els.map((a) => ({ href: a.href, text: a.textContent, title: a.title, cls: a.className, aria: a.getAttribute('aria-label') })) }));"
+    )
+    return _run_node(script)
+
+
+def test_source_links_two_labeled_links_for_translatable_foreign_source():
+    """Nutzerwunsch 2026-12-19: Original (Sprache aus text_lang) und Google Translate als zwei Links."""
+    r = _run_links("en", _lang_src())
+    assert _kinds(r["data"]) == ["original", "translate"]
+    assert r["data"][0]["href"] == _DE_URL
+    assert r["data"][0]["label"] == 'common.openOriginalLang|{"lang":"German"}'
+    assert r["data"][1]["href"] == _TRANSLATE + "https%3A%2F%2Fbeispiel.org%2Fartikel%3Fx%3D1%26y%3D2"
+    assert r["data"][1]["label"] == "common.translateWithGoogle"
+    assert [(e["href"], e["text"]) for e in r["els"]] == [
+        (_DE_URL, 'common.openOriginalLang|{"lang":"German"}'),
+        (r["data"][1]["href"], "common.translateWithGoogle"),
+    ]
+    assert all("source-link-labeled" in e["cls"] for e in r["els"])
+
+
+def test_source_links_language_follows_text_lang():
+    r = _run_links("en", _lang_src(text_lang="fr"))
+    assert r["data"][0]["label"] == 'common.openOriginalLang|{"lang":"French"}'
+
+
+@pytest.mark.parametrize(
+    "lang, src, kinds",
+    [
+        ("en", _lang_src(url="https://beispiel.org/a.pdf"), ["original"]),
+        ("en", _lang_src(url="https://www.youtube.com/watch?v=x"), ["original"]),
+        ("en", _lang_src(url="https://www.linkedin.com/posts/x"), ["original"]),
+        ("en", _lang_src(listen_url="https://beispiel.org/audio"), ["original"]),
+        ("en", _lang_src(url_reachable=False), []),
+        ("en", _lang_src(url=None), []),
+        ("de", _lang_src(), ["original"]),
+        ("en", _lang_src(text_lang="en"), ["original"]),
+    ],
+)
+def test_source_links_single_or_none(lang, src, kinds):
+    r = _run_links(lang, src)
+    assert _kinds(r["data"]) == kinds
+    if kinds:  # ein Link: nur Symbol mit Tooltip und aria-label, kein sichtbarer Text
+        assert r["els"][0]["text"] == "" and r["els"][0]["aria"] == r["data"][0]["label"]
+
+
+def test_sources_list_without_summary_says_source_language_instead_of_foreign_words():
+    """Idee daea2459 Nachtrag 6: ohne Zusammenfassung keine 100 fremdsprachigen Wörter."""
+    js = (STATIC_DIR / "question-sources.js").read_text()
+    body = re.search(r"export function buildSourcesList\(sources\) \{.*?\n\}", js, re.S).group(0)
+    assert body.index("isForeignText(s)") < body.index("truncateWords(s.text, 100)")
+    assert "common.sourceInLang" in body
 
 
 def _marker_texts(text, sources, lang="en"):
@@ -5620,7 +5702,7 @@ console.log(JSON.stringify({{
     return _run_question_js(body, "makeCitationsClickable", "extractCitedSources")
 
 
-_HIDDEN = _lang_src(source_id="hid", chunk_id="ch", url="https://beispiel.org/a.pdf")
+_HIDDEN = _lang_src(source_id="hid", chunk_id="ch", url="https://beispiel.org/a.pdf", restricted=True)
 _VISIBLE = _lang_src(source_id="vis", chunk_id="cv")
 _ENGLISH = _lang_src(source_id="eng", chunk_id="ce", text_lang="en", title_en=None, url="https://beispiel.org/e.pdf")
 
@@ -5692,7 +5774,8 @@ const strip = buildImageStrip(extractCitedSources(container, sources));
 console.log(JSON.stringify(summarize(strip).figures.map((f) => [f.img.src, f.caption, f.links[0].href])));
 """
     result = _run_question_js(script, "makeCitationsClickable", "extractCitedSources", *_STRIP_FUNCS)
-    assert result == [[_src(2), "English title", _TRANSLATE + "https%3A%2F%2Fbeispiel.org%2Fartikel%3Fx%3D1%26y%3D2"]]
+    # Idee daea2459: der Bild-Link führt immer zum Original, nie zu Google Translate
+    assert result == [[_src(2), "English title", _DE_URL]]
 
 
 def test_creative_source_label_uses_english_title_for_foreign_text_in_en_ui():
@@ -5866,11 +5949,11 @@ console.log(JSON.stringify({{ en, de, hit, missDe }}));
     assert _run_node(script) == {"en": ["1", "2"], "de": ["2", "1"], "hit": True, "missDe": False}
 
 
-def test_translated_badge_tooltip_mentions_link_only_with_translate_link():
+def test_translated_badge_tooltip_says_only_the_title_is_translated():
     def tip(src):
         return _run_lang("en", f"translatedBadge({json.dumps(src)}).title")
 
-    assert tip(_lang_src()) == "common.translatedBadgeTooltip"
+    assert tip(_lang_src()) == "common.translatedTitleTooltip"  # Titel ist kein Link mehr
     assert tip(_lang_src(url="https://beispiel.org/a.pdf")) == "common.translatedTitleTooltip"
     assert tip(_lang_src(restricted=True)) == "common.translatedTitleTooltip"
 
@@ -6067,8 +6150,9 @@ console.log(JSON.stringify({{order: describe(b), figures: all(b, (n) => n.tag ==
 
 
 def test_inline_hidden_source_gives_no_figure():
-    source = _img_source(1, text_lang="de")  # EN-UI, fremdsprachig, ohne Übersetzungslink
+    source = _img_source(1, text_lang="de")  # EN-UI, fremdsprachig, geschützt (Idee daea2459: sonst KI-Übersetzung)
     source["url"] = None
+    source["restricted"] = True
     result = _run_inline(
         f"""
 const b = bubbleOf(para('A [1].'), para('[bild:1.1]'));
