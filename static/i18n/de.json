@@ -12,6 +12,7 @@
   "common.readerFullText": "Volltext",
   "common.readerRestrictedNote": "Der Volltext dieser Quelle ist urheberrechtlich geschützt und wird deshalb nicht angezeigt.",
   "common.readerNoText": "Für diese Quelle ist kein Volltext hinterlegt.",
+  "common.sourceQuoteTooltip": "Wörtlicher Text aus der Quelle",
   "common.viewSource": "Quelle ansehen",
   "common.excludeWebPage": "Unpassende Seite aus dem Index ausschließen",
   "common.webPageExcluded": "Ausgeschlossen",

@@ -177,12 +177,15 @@ test('Karte: Übersetzung ersetzt Kapitel und Text, HTML erscheint als Text, Rü
   const excerpt = find(card, (e) => e.className === 'citation-card-text');
   const marks = () => descendants(excerpt).filter((e) => e.className === 'citation-highlight');
   assert.equal(marks().length, 1);
+  const quotes = () => descendants(excerpt).filter((e) => e.title === 'common.sourceQuoteTooltip').length;
+  assert.equal(quotes(), 1);
   const host = find(card, (e) => e.className === 'citation-card-body');
   assert.equal(host.lang, 'de');
   const btn = button(find(card, (e) => e.className === 'source-translation'));
   await btn.dispatch('click');
   assert.equal(host.lang, 'en');
   const shownText = texts(excerpt);
+  assert.equal(quotes(), 0); // Übersetzung ist kein wörtliches Zitat
   assert.ok(shownText.includes('Chapter <b>x</b>') && shownText.includes('Body <img src=x onerror=alert(1)>'));
   assert.equal(marks().length, 0);
   assert.ok(!texts(excerpt).includes('Originaltext'));

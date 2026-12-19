@@ -12,6 +12,7 @@
   "common.readerFullText": "Full text",
   "common.readerRestrictedNote": "The full text of this source is protected by copyright and is therefore not shown.",
   "common.readerNoText": "No full text is available for this source.",
+  "common.sourceQuoteTooltip": "Verbatim text from the source",
   "common.viewSource": "View source",
   "common.excludeWebPage": "Exclude unsuitable page from the index",
   "common.webPageExcluded": "Excluded",
