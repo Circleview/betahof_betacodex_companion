@@ -199,6 +199,7 @@ const document = {{
   createElement: (tag) => new FakeNode('element:' + tag, null),
   createTextNode: (text) => new FakeNode('text', text),
 }};
+function appendViewSourceLink(container, id) {{ container.appendChild(new FakeNode('eye', id)); }}
 
 {func_source}
 
@@ -234,11 +235,13 @@ def test_append_title_text_icon_prefers_listen_url_over_url():
     assert children[1]["href"] == "https://beispiel.org/audio.mp3"
 
 
-def test_append_title_text_renders_plain_text_without_url():
-    children = _run_append_title_text({"title": "Ein Buch ohne URL", "url": None})
-    assert len(children) == 1
-    assert children[0]["type"] == "text"
-    assert children[0]["value"] == "Ein Buch ohne URL"
+def test_append_title_text_without_url_shows_eye_next_to_title():
+    """Nutzerwunsch 2026-12-19: ohne Webadresse führt das Auge zur Leseansicht."""
+    source = {"source_id": "s1", "title": "Ein Buch ohne URL", "url": None}
+    children = _run_append_title_text(source)
+    assert [(c["type"], c["value"]) for c in children] == [("text", "Ein Buch ohne URL"), ("eye", "s1")]
+    # Web-Treffer stehen nicht im Quellenverzeichnis - das Auge liefe ins Leere.
+    assert len(_run_append_title_text({**source, "is_web_fallback": True})) == 1
 
 
 def test_append_title_text_renders_plain_text_when_link_unreachable():
@@ -935,9 +938,8 @@ def test_regression_edit_panel_form_is_appended():
 
 def test_regression_view_and_edit_source_links_are_mutually_exclusive():
     """Gezielter Regressionstest für Backlog #75: appendSourceLink() muss pro
-    Quelle genau EINEN der beiden Links einhängen (Bearbeiten für Pfleger:innen,
-    Ansehen für alle anderen, seit v0.126.4 nur ohne Webadresse) - nie direkt appendEditSourceLink(), sonst sähen
-    anonyme Besucher:innen (und das Embed-Widget) gar keinen Quellenlink mehr."""
+    Quelle den Bearbeiten-Stift nur für Pfleger:innen einhängen - nie direkt appendEditSourceLink().
+    Das Auge steht seit v0.127.1 in der Titelzeile (appendTitleText), für alle Rollen."""
     js_source = _question_js_source()
 
     assert "appendSourceLink(excerpt, s)" in js_source
@@ -963,7 +965,8 @@ def test_regression_view_and_edit_source_links_are_mutually_exclusive():
         "appendSourceLink muss zwischen Pfleger:innen und allen anderen unterscheiden."
     )
     assert "appendEditSourceLink(container, sourceId)" in body
-    assert "appendViewSourceLink(container, sourceId)" in body
+    assert "appendViewSourceLink" not in body
+    assert "appendViewSourceLink(container, s.source_id)" in js_source
 
 
 def _run_load_full_source_text(*, initial_sources, fetched_sources, active_filter):

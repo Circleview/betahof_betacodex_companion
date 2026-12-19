@@ -66,6 +66,10 @@ const EDIT_ICON =
 // (steht bereits für den externen Original-Link direkt daneben) - ein Auge
 // macht den Unterschied "unsere Quellenübersicht ansehen" vs. "Originalquelle
 // öffnen" auf einen Blick klar.
+// Anführungszeichen vor dem wörtlichen Quellentext, Gegenstück zum KI-Symbol (Nutzerwunsch 2026-12-19).
+const QUOTE_ICON =
+  '<svg viewBox="4 6 16 12" width="16" height="12" fill="currentColor" stroke="none">' +
+  '<path d="M6 17h3l2-4V7H5v6h3zm8 0h3l2-4V7h-6v6h3z"></path></svg>';
 const VIEW_ICON =
   '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" ' +
   'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
@@ -187,10 +191,10 @@ async function openSourceViewDialog(sourceId, trackArea) {
 
 // Nutzerwunsch (2026-09-26): KI-Icon, solange Zusammenfassung bzw.
 // Schlagworte von der KI stammen und nicht von Hand überarbeitet sind (Idee daea2459: auch bei der Übersetzung).
-function aiIcon(tooltipKey) {
+function aiIcon(tooltipKey, svg = MAGIC_ICON) {
   const icon = document.createElement('span');
   icon.className = 'source-summary-icon';
-  icon.innerHTML = MAGIC_ICON;
+  icon.innerHTML = svg;
   const tooltip = t(tooltipKey);
   icon.title = tooltip;
   icon.setAttribute('aria-label', tooltip);
@@ -389,13 +393,8 @@ function appendSourceLink(container, source) {
   const sourceId = source.source_id;
   // Aus dem Bearbeiten-Dialog gelöscht (updateCitedSource) - Link liefe ins Leere.
   if (conversationCitedSources.get(sourceId)?.deleted) return;
-  if (hasPflegerRole()) {
-    appendEditSourceLink(container, sourceId);
-  } else if (!(source.url || source.listen_url)) {
-    // Nutzerwunsch 2026-12-19: kein Auge bei Quellen mit Webadresse - die Leseansicht zeigte dort
-    // nur dieselbe Zusammenfassung. Ohne Webadresse ist sie der einzige Weg zum Volltext.
-    appendViewSourceLink(container, sourceId);
-  }
+  // Das Auge (Leseansicht) steht in der Titelzeile, siehe appendTitleText.
+  if (hasPflegerRole()) appendEditSourceLink(container, sourceId);
 }
 
 // Nutzerwunsch: Quellen-Pfleger:innen/System-Admins sollen eine erkennbar
@@ -486,6 +485,9 @@ function appendTitleText(container, s, toggle) {
   if (!isForeignText(s)) {
     container.append(...buildSourceLinkEls(s, { iconHtml: EXTERNAL_LINK_ICON }));
   }
+  // Nutzerwunsch 2026-12-19: ohne Webadresse steht hier das Auge (Leseansicht), für alle Rollen. Mit
+  // Webadresse keins - die Leseansicht zeigte nur dieselbe Zusammenfassung wie die Karte.
+  if (!s.url && !s.listen_url && !s.is_web_fallback) appendViewSourceLink(container, s.source_id);
   if (badge) container.append(' ', badge);
 }
 
@@ -609,7 +611,17 @@ function appendTextWithHighlight(container, text, highlight, position = 0) {
   const middle = Math.round(text.length * position);
   const [start, end] = range || [middle, middle];
   const [from, to] = excerptWindow(text, [start, end]);
-  const add = (part) => { if (part) container.appendChild(document.createTextNode(part)); };
+  const add = (part) => {
+    // Überschriften mitten im Ausschnitt als Kapitelzeile statt als rohes "## 7 ..." (ungerade Teile = Titel).
+    part.split(/^#{1,3} (\S[^\n]*)\n?/m).forEach((piece, i) => {
+      if (!piece) return;
+      if (i % 2 === 0) { container.appendChild(document.createTextNode(piece)); return; }
+      const chapter = document.createElement('strong');
+      chapter.className = 'citation-card-chapter';
+      chapter.textContent = piece;
+      container.appendChild(chapter);
+    });
+  };
   const before = (from > 0 ? '… ' : '');
   const after = (to < text.length ? ' …' : '');
   if (!range) {
@@ -711,10 +723,13 @@ export function buildSourceInfo(s, highlight) {
   function fillExcerpt(text, hl, position) {
     const { heading: chapter, body, highlight: bodyHighlight } = prepareExcerpt(text, hl);
     host.replaceChildren();
+    // Nur vor dem Original: die KI-Übersetzung ist kein wörtliches Zitat und trägt ihr eigenes KI-Symbol.
+    const quoteIcon = text && text === s.text ? [aiIcon('common.sourceQuoteTooltip', QUOTE_ICON), ' '] : [];
+    if (!chapter) host.append(...quoteIcon);
     if (chapter) {
       const chapterEl = document.createElement('strong');
       chapterEl.className = 'citation-card-chapter';
-      chapterEl.textContent = chapter;
+      chapterEl.append(...quoteIcon, chapter);
       host.appendChild(chapterEl);
     }
     appendTextWithHighlight(host, body, bodyHighlight, position);

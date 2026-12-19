@@ -9,7 +9,7 @@ globalThis.__tracked = [];
 globalThis.__stubs = {
   'i18n.js': { getLang: () => globalThis.__lang, t: (k, p) => (p ? `${k}|${JSON.stringify(p)}` : k) },
   'source-tracking.js': { track: (...a) => globalThis.__tracked.push(a), logIdOf: () => 'L1', areaOf: () => null },
-  'auth.js': { hasRole: () => false },
+  'auth.js': { hasRole: () => globalThis.__pfleger === true },
   'markdown.js': { renderMarkdown: (s) => s },
   'conversation-handoff.js': { createConversationHandoffToken: async () => null },
 };
@@ -160,6 +160,34 @@ test('Verwendete Quellen: Auge nur bei Quellen ohne Webadresse (sonst gleiche Zu
   assert.equal(eyes({ url: null }).length, 1);
 });
 
+test('Auge steht in der Titelzeile (Karte und Liste), auch für Pfleger:innen; gelöschte Quelle ohne', () => {
+  globalThis.__lang = 'de';
+  const isEye = (e) => e.tagName === 'A' && String(e.href).startsWith('/import.html?source=') && e.title === 'common.viewSource';
+  try {
+    for (const pfleger of [false, true]) {
+      globalThis.__pfleger = pfleger;
+      const card = buildSourceInfo(SRC({ url: null }), null);
+      assert.equal(all(heading(card), isEye).length, 1);
+      assert.equal(all(card, isEye).length, 1);
+      const list = buildSourcesList([SRC({ url: null })]);
+      assert.equal(all(find(list, (e) => e.tagName === 'SUMMARY'), isEye).length, 1);
+      assert.equal(all(buildSourceInfo(SRC(), null), isEye).length, 0);
+      assert.equal(all(heading(buildSourceInfo(SRC({ url: null, deleted: true }), null)), isEye).length, 0);
+    }
+  } finally {
+    globalThis.__pfleger = false;
+  }
+});
+
+test('Überschrift mitten im Ausschnitt erscheint als Kapitelzeile, nicht als rohes ##', () => {
+  globalThis.__lang = 'de';
+  const host = bodyOf(buildSourceInfo(SRC({ text: '# Eins\nErster Text.\n\n## 7 Bedingte Arbeit\nZweiter Text. Zitat hier.' }), 'Zitat hier.'));
+  const chapters = all(host, (e) => e.className === 'citation-card-chapter').map((e) => texts(e).trim());
+  assert.equal(chapters.length, 2);
+  assert.ok(chapters[0].endsWith('Eins') && chapters[1].endsWith('7 Bedingte Arbeit'), chapters.join('|'));
+  assert.ok(!texts(host).includes('##') && texts(host).includes('Zweiter Text.'));
+});
+
 test('Quellenkarte: Auge nur ohne Webadresse, Links unter dem Ausschnitt weichen der offenen Zusammenfassung', () => {
   globalThis.__lang = 'de';
   const eyes = (extra) => all(buildSourceInfo(SRC(extra), null), (e) => e.tagName === 'A' && String(e.href).startsWith('/import.html?source='));
@@ -245,4 +273,12 @@ test('Quellenkarte kürzt nur die Anzeige: Markierung, Kapitel und Auslassungsze
   assert.ok(src.text.length > 3000);
   const ohne = texts(bodyOf(buildSourceInfo(src, null)));
   assert.ok(ohne.includes('Satz Nummer 0 ') && !ohne.includes('Satz Nummer 40 ') && ohne.length < EXCERPT_MAX_CHARS + 50);
+});
+
+test('Wörtlicher Quellentext trägt das Anführungszeichen-Symbol, mit und ohne Kapitel, nie bei leerem Text', () => {
+  globalThis.__lang = 'de';
+  const icons = (extra) => all(buildSourceInfo(SRC(extra), null), (e) => e.title === 'common.sourceQuoteTooltip').length;
+  assert.equal(icons(), 1);
+  assert.equal(icons({ text: '# Kapitel\nText.' }), 1);
+  assert.equal(icons({ text: '' }), 0);
 });
