@@ -169,3 +169,7 @@ test('Textlink unter der Zusammenfassung zählt als Original und zusätzlich als
   assert.deepEqual(link(EXT), ['cite_original', 'cite_summary_original']);
   assert.deepEqual(link(GOOGLE), ['cite_original', 'cite_translation_link', 'cite_summary_original']);
 });
+
+test('Textlink in den verwendeten Quellen zählt nur als used_original', () => {
+  assert.deepEqual(run(fake({ matches: ['a'], within: SIDEBAR, classes: ['citation-summary-link'], href: EXT })), ['used_original']);
+});

@@ -718,41 +718,27 @@ export function buildSourcesList(sources) {
     const summaryToggle = document.createElement('summary');
     appendCitationHeading(summaryToggle, s);
     details.appendChild(summaryToggle);
-    const p = document.createElement('p');
-    // Hier bewusst die KI-Zusammenfassung statt des Chunk-Ausschnitts (anders
-    // als buildSourceInfo() in der Konversationsansicht) - fehlt sie (noch)
-    // für eine Quelle, auf den Chunk-Ausschnitt zurückfallen.
-    if (s.summary && s.summary_ai_generated !== false) {
-      const icon = document.createElement('span');
-      icon.className = 'source-summary-icon';
-      const tooltip = t('import.aiSummaryTooltip');
-      icon.title = tooltip;
-      icon.setAttribute('aria-label', tooltip);
-      icon.innerHTML = MAGIC_ICON;
-      p.appendChild(icon);
-      p.appendChild(document.createTextNode(' ' + s.summary));
-    } else if (s.summary) {
-      p.textContent = s.summary;
-    } else if (isForeignText(s)) {
+    // Gleicher Baustein wie in der Quellenkarte [n] (buildSummaryText/buildSummaryLinks), hier ohne den
+    // zitierten Ausschnitt. Fehlt die Zusammenfassung (noch), auf den Chunk-Ausschnitt zurückfallen.
+    const p = s.summary ? buildSummaryText(s) : document.createElement('p');
+    if (!s.summary) {
       // Idee daea2459: nicht 100 Wörter Fremdsprache zeigen.
-      p.textContent = t('common.sourceInLang', { lang: languageName(s.text_lang) });
-    } else {
-      p.textContent = truncateWords(s.text, 100);
+      p.textContent = isForeignText(s)
+        ? t('common.sourceInLang', { lang: languageName(s.text_lang) })
+        : truncateWords(s.text, 100);
     }
-    // Nutzerwunsch (2026-09-23): eine Quelle mit erkanntem defektem Link
-    // soll nirgendwo mehr verlinkt werden, auch nicht hier in der
-    // Sidebar-Quellenliste.
-    p.append(...buildSourceLinkEls(s, { iconHtml: EXTERNAL_LINK_ICON, labeled: true }));
     // Bugfix: appendSourceLink() wurde hier bisher unbedingt aufgerufen -
     // bei Web-Fallback-Quellen (kein sources.json-Eintrag) verlinkte das auf
     // einen 404 (siehe analoge, bereits vorhandene Fallunterscheidung in
     // buildSourceInfo oben).
     if (s.is_web_fallback) {
       appendExcludeWebPageButton(p, s);
-    } else {
+    } else if (hasPflegerRole() || !(s.url || s.listen_url)) {
+      // Nutzerwunsch 2026-12-19: kein Auge bei Quellen mit Webadresse - die Leseansicht zeigte dort
+      // nur dieselbe Zusammenfassung. Ohne Webadresse ist sie der einzige Weg zum Volltext.
       appendSourceLink(p, s.source_id);
     }
-    details.appendChild(p);
+    details.append(p, ...buildSummaryLinks(s));
     li.appendChild(details);
     sourcesList.appendChild(li);
   });

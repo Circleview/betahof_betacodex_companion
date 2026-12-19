@@ -6861,3 +6861,12 @@ def test_input_mode_labels_exist_in_both_languages():
         catalog = json.loads((STATIC_DIR / "i18n" / f"{lang}.json").read_text(encoding="utf-8"))
         for mode, label in labels.items():
             assert catalog[f"questionLog.inputMode.{mode}"] == label
+
+
+def test_summaries_follow_automatic_language_switch_for_all_chunks():
+    """2026-12-19: nach automatischem Sprachwechsel standen Kurztexte in der alten Sprache."""
+    js = (STATIC_DIR / "question.js").read_text()
+    assert js.index("conversationHistory.push(turn);") < js.index("if (langSwitched) refreshCitedSourceSummaries()")
+    body = _function_body(js, "refreshCitedSourceSummaries")
+    assert "conversationHistory.forEach((turn) => (turn.sources || []).forEach(update));" in body
+    assert "if (getLang() !== lang) return;" in body

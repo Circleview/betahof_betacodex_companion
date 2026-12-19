@@ -816,6 +816,7 @@ questionForm.addEventListener('submit', async (e) => {
     // Mutieren der Felder wirkt sich dadurch überall gleichzeitig aus, ohne
     // dass irgendwas neu gerendert werden müsste.
     let earlySources = null;
+  let langSwitched = false;
     const doneEvent = await readAskStream(
       res,
       (delta) => {
@@ -864,6 +865,7 @@ questionForm.addEventListener('submit', async (e) => {
         if (detectedLang && detectedLang !== getLang()) {
           await setLang(detectedLang);
           if (getLang() === detectedLang) {
+            langSwitched = true;
             const { message: noticeMessage, bubble: noticeBubble } = buildChatMessage('system');
             noticeBubble.textContent = t('index.autoLangSwitchNotice');
             chatMessages.insertBefore(noticeMessage, assistantMessage);
@@ -917,6 +919,9 @@ questionForm.addEventListener('submit', async (e) => {
     // Ziel-Tab. Erneutes Rendern mit jetzt korrekt gefüllter
     // conversationHistory behebt das.
     renderSidebarSources();
+    // Automatischer Sprachwechsel: beim i18n:changed-Ereignis waren die Quellen dieser Antwort
+    // noch nicht eingesammelt, ihre Kurztexte blieben in der alten Sprache (2026-12-19).
+    if (langSwitched) refreshCitedSourceSummaries().catch(() => {});
   } catch (err) {
     renderAskError(assistantBubble, err, () => {
       userMessage.remove();
@@ -1033,15 +1038,21 @@ if (askParam) {
 
 async function refreshCitedSourceSummaries() {
   if (conversationCitedSources.size === 0) return;
-  const res = await fetch('/api/sources?include_text=false', { headers: { 'X-Lang': getLang() } });
+  const lang = getLang();
+  const res = await fetch('/api/sources?include_text=false', { headers: { 'X-Lang': lang } });
   if (!res.ok) return;
   const currentSources = await res.json();
+  if (getLang() !== lang) return; // inzwischen erneut umgeschaltet, der spätere Abruf gilt
   const summaryBySourceId = new Map(currentSources.map((s) => [s.id, s.summary]));
-  conversationCitedSources.forEach((s) => {
+  const update = (s) => {
     if (summaryBySourceId.has(s.source_id)) {
       s.summary = summaryBySourceId.get(s.source_id) || null;
     }
-  });
+  };
+  conversationCitedSources.forEach(update);
+  // Jeder Ausschnitt ist ein eigenes Objekt: auch die Quellenkarten [n] brauchen den neuen Text.
+  conversationHistory.forEach((turn) => (turn.sources || []).forEach(update));
+  saveConversationHistory();
   renderSidebarSources();
 }
 

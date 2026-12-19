@@ -151,3 +151,22 @@ test('Textlinks am Ende der Zusammenfassung: DE einer, EN bei deutscher Quelle z
   assert.equal(a.href, 'https://beispiel.org/a');
   assert.equal(a.target, '_blank');
 });
+
+test('Verwendete Quellen: Auge nur bei Quellen ohne Webadresse (sonst gleiche Zusammenfassung wie aufgeklappt)', () => {
+  const eyes = (extra) => all(buildSourcesList([SRC(extra)]), (e) => e.tagName === 'A' && String(e.href).startsWith('/import.html?source='));
+  globalThis.__lang = 'de';
+  assert.equal(eyes().length, 0);
+  assert.equal(eyes({ url: null, listen_url: 'https://beispiel.org/audio' }).length, 0);
+  assert.equal(eyes({ url: null }).length, 1);
+});
+
+test('Verwendete Quellen und Quellenkarte zeigen denselben Kurztext mit denselben Textlinks', () => {
+  for (const lang of ['de', 'en']) {
+    globalThis.__lang = lang;
+    const block = (root) => ['citation-summary-link'].flatMap((c) => all(root, (e) => e.classList.contains(c)).map((a) => [a.textContent, a.href]));
+    const list = buildSourcesList([SRC()]);
+    assert.deepEqual(block(list), block(panel(buildSourceInfo(SRC(), null))));
+    assert.equal(block(list).length, lang === 'de' ? 1 : 2);
+    assert.ok(texts(list).includes('Die Zusammenfassung.'));
+  }
+});

@@ -931,5 +931,5 @@
   "evaluation.tracking.event.cite_reader": "Leseansicht (Auge) in [n] geöffnet",
   "evaluation.tracking.tip.cite_reader": "Klick auf das Auge in der Quellenkarte, der die Leseansicht mit der KI-Zusammenfassung öffnet.",
   "evaluation.tracking.event.used_reader": "Leseansicht (Auge) bei verwendeter Quelle geöffnet",
-  "evaluation.tracking.tip.used_reader": "Klick auf das Auge in der Liste der verwendeten Quellen neben oder unter dem Chat, der die Leseansicht mit der KI-Zusammenfassung öffnet."
+  "evaluation.tracking.tip.used_reader": "Klick auf das Auge in der Liste der verwendeten Quellen neben oder unter dem Chat, der die Leseansicht öffnet. Das Auge gibt es dort nur bei Quellen ohne Webadresse."
 }

@@ -7728,6 +7728,7 @@ html:has(.source-edit-dialog[open]) {
 }
 
 .citation-summary-links {
+  margin: 0;
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
@@ -7735,7 +7736,7 @@ html:has(.source-edit-dialog[open]) {
 }
 
 #chat-messages .citation-summary-link,
-.review-card-body .citation-summary-link {
+.citation-summary-links .citation-summary-link {
   display: inline-flex;
   align-items: center;
   min-height: 2.75rem;
@@ -7746,7 +7747,7 @@ html:has(.source-edit-dialog[open]) {
 }
 
 #chat-messages .citation-summary-link:hover,
-.review-card-body .citation-summary-link:hover {
+.citation-summary-links .citation-summary-link:hover {
   color: var(--color-accent-hover);
 }
 
