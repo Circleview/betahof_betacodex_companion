@@ -449,9 +449,9 @@ Andere MCP-Clients brauchen die Adresse `https://companion.betahof.com/mcp`
   `GET /api/evaluation` (403 ohne Rolle), Aggregation in `app/evaluation.py`.
   Das Mehr-Menü der Navigation greift, sobald die Leiste nicht in eine Zeile passt.
 - Quellen-Tracking (Idee ec21da55): zählt anonym, welche Quellen-Aktionen
-  Gäste im Chat und Embed nutzen (Quellenangabe, Kurzbeschreibung, Original,
+  Gäste im Chat und Embed nutzen (Quellenangabe, Kurzbeschreibung, Leseansicht (Auge), Original,
   Autor:in, angeforderte KI-Übersetzung, davon über Google Translate
-  geöffnete Links – sie zählen auch als Original –, je Chat/Verwendete Quellen/Quellenliste) und wie viele neue
+  geöffnete Links und Klicks auf den Textlink unter der KI-Zusammenfassung – beide zählen auch als Original –, je Chat/Verwendete Quellen/Quellenliste) und wie viele neue
   Gast-Konversationen beginnen. Nur Tageszähler je Klickart in
   `data/source_tracking.json` (730 Tage), keine IP, Quelle oder Konto;
   Angemeldete zählen nie; `POST /api/track` (60/Min je IP, nicht im
@@ -854,6 +854,7 @@ Commit-/Tag-Nachrichten in Git.
 
 | Version | Wesentliche Änderungen |
 |---|---|
+| v0.126.2 | **Fix: Feinschliff im Chat, vor allem mobil**: Die KI-Zusammenfassung in der Quellenkarte steht mobil ohne eigenen Kasten auf voller Breite; darunter laden kleine Textlinks zur Quelle ein (DE „Quelle öffnen“, EN bei deutscher Quelle zusätzlich Google Translate). „Verwendete Quellen“ nutzen denselben Baustein; das Auge steht dort nur noch bei Quellen ohne Webadresse. Das Vorlesetempo wechselt kurz nach dem Klick an derselben Stelle im Satz. Nach einer Bewertung ersetzt der Dank die Skala. Das Feld „Konversation fortsetzen“ ist mobil gefüllt wie die eigenen Nachrichten, der Fokusrahmen um die ganze Seite entfällt. Das Schließen-Kreuz der Leseansicht bleibt am iPhone erreichbar. Kurztexte folgen dem automatischen Sprachwechsel. Die Klick-Statistik zählt neu das Auge und den Textlink unter der Zusammenfassung („davon“). Datenschutzerklärung DE/EN ergänzt. **Warum:** Rückmeldungen vom Handy. |
 | v0.126.1 | **Fix: Sprachumschalter bleibt bedienbar**: Die Sprache wechselt erst, wenn ihr Wörterbuch geladen ist; bei schnellem Hin und Her gilt der letzte Klick. Der Hinweis auf die automatische Umstellung erscheint nur, wenn sie geklappt hat. **Warum:** Scheiterte der Abruf einmal (z. B. Netzaussetzer), galt die neue Sprache intern schon als aktiv, und weitere Klicks blieben ohne Wirkung. |
 | v0.126.0 | **Deutsche Quellen für englische Leser** (Idee daea2459): In der englischen Oberfläche übersetzt ein Klick auf „Show AI translation“ den Textausschnitt der Quellenkarte (Haiku 4.5, gespeichert je Ausschnitt, 30 neue je Stunde und IP, 300 je Tag), mit KI-Zeichen, Hinweis auf das deutsche Original und Rückschalter. PDF-, Audio- und Videoquellen sind dort im Chat wieder sichtbar, geschützte bleiben verborgen. Fremdsprachige Quellen zeigen zwei Links: Original und Google Translate. Ein Klick auf den Titel klappt in beiden Sprachen die KI-Zusammenfassung auf. Die Klick-Statistik zählt Übersetzung, Zusammenfassung und den Google-Anteil („davon“) mit und erklärt jede Klickart per Tooltip. Datenschutzerklärung DE/EN ergänzt. **Warum:** Wer auf Englisch fragt, konnte mit einem deutschen Quellentext nichts anfangen. 3262 pytest, 188 Node-Tests. |
 | v0.125.6 | **Fix: Hintergrund-Varianten starten auch beim frühen Verlassen der Seite, Markierungen schneller** (Idee f3899f2d): Die Chat-Antwort schließt ihren Generator immer selbst, auch wenn der Browser weg ist. Der Satzvergleich für die Markierungen rechnet in 4er- statt 32er-Stapeln (lokal gemessen 3,6 statt 7,5 s, gleiche Ergebnisse). **Warum:** Seit v0.125.5 starteten die beiden anderen Varianten erst nach den Markierungen; wer vorher ging, hinterließ im Fragen-Log nur eine Antwort. Ein langer Satz blähte zudem den ganzen Stapel auf. 3194 pytest, 161 Node-Tests. |

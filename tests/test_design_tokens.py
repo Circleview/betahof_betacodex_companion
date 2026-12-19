@@ -229,7 +229,7 @@ def test_fields_have_ink_border_and_one_focus_indicator(sel):
         if re.search(r":focus(?!-within)", s) and not s.startswith(".skip-link"):
             # Einzige Ausnahme: innerer Fokusring der Eingabeleiste (Tinte, kein Tint),
             # siehe test_question_bar_focus_is_single_ring_on_the_bar_frame.
-            if s != "#question-form:has(textarea:focus)":
+            if s not in ("#question-form:has(textarea:focus)", "body.chat-started #question-form:has(textarea:focus)"):
                 assert "box-shadow" not in b, s
             assert not re.search(r"border(-color)?:[^;]*var\(--color-accent", b), s
 
@@ -252,6 +252,7 @@ ACCENT_ALLOWED = {
     ".review-next", ".review-card-body a",
     # Idee 01a4f0bd: Quellenkarten der Antwortbewertung wie im Chat (Rot nur beim Hover).
     ".review-card-body .citation-card .citation-author-link:hover, .review-card-body .citation-card .external-link:hover",
+    "#chat-messages .citation-summary-link:hover, .citation-summary-links .citation-summary-link:hover",
     # Idee f92ffd8c: laufende Aufnahme beim Varianten-Feedback, so im Klickdummy abgenommen.
     ".review-feedback-mic.recording", ".review-feedback-live",
 }
@@ -485,6 +486,11 @@ def test_citation_card_has_no_extra_inline_indent():
     assert re.search(r"margin:\s*0\.6rem 0 1rem", body)
 
 
+def test_citation_summary_is_no_nested_box_on_mobile():
+    mobile = [b for s, b in _rules() if s == ".citation-card-summary"][1]
+    assert "background: none" in mobile and re.search(r"padding:\s*0;", mobile)
+
+
 def test_term_followup_is_ink_bold_thin_underline_hover_accent_hover():
     body = _field_rule(".term-followup")
     assert "color: var(--color-text)" in body and "font-weight: 700" in body
@@ -636,3 +642,10 @@ def test_embed_reports_height_via_external_script():
     assert '<script src="/embed-resize.js"></script>' in html
     js = (STATIC / "embed-resize.js").read_text(encoding="utf-8")
     assert "betacodex-chat-embed-resize" in js and "ResizeObserver" in js
+
+
+def test_continue_field_stands_out_on_mobile_and_main_has_no_focus_frame():
+    # Nutzerwunsch 2026-12-19: Feld "Konversation fortsetzen" wurde übersehen - gefüllt wie eigene Nachrichten.
+    bars = [b for s, b in _rules() if s == "body.chat-started #question-form"]
+    assert any("background: var(--color-text)" in b for b in bars)
+    assert "outline: none" in _field_rule('main[tabindex="-1"]:focus-visible')

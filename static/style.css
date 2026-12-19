@@ -152,6 +152,12 @@ h1, .page-title, .brand-name {
   outline-offset: 2px;
 }
 
+/* <main tabindex="-1"> ist nur Sprungziel des Skip-Links. Am iPhone bekam es beim Tippen in den
+   Chat den Fokusrahmen: die ganze Seite sah aus wie ein Eingabefeld (2026-12-19). */
+main[tabindex="-1"]:focus-visible {
+  outline: none;
+}
+
 /* Felder haben einen 2px-Tintenrand: der Fokusring (3px, Abstand 0) liegt
    bündig daran - eine durchgehende 5px-Linie, keine Lücke, keine Doppellinie. */
 input:focus-visible,
@@ -1550,6 +1556,15 @@ button.send-button {
   border-top: 1px solid var(--color-border);
 }
 
+.answer-rating[hidden],
+.answer-rating-scale[hidden] {
+  display: none;
+}
+
+.answer-rating-thanks:focus {
+  outline: none;
+}
+
 .answer-rating-prompt {
   margin-bottom: 0.5rem;
   font-size: 0.82rem;
@@ -2111,10 +2126,42 @@ button.send-button {
     overflow-y: visible;
   }
 
+  /* Nutzerwunsch 2026-12-19: das Feld zum Fortsetzen hebt sich von Antwort und Quellen ab -
+     gefüllt wie die eigenen Nachrichten (Tinte/Grund getauscht) statt nur einer weiteren Linie. Den Platz für den Home-Indicator
+     hält schon "bottom" frei, ein zweites Mal im Innenabstand machte die Leiste unten leer. */
   body.chat-started #question-form {
     position: sticky;
     bottom: max(1rem, env(safe-area-inset-bottom));
     z-index: 1;
+    padding-top: 0.75rem;
+    padding-bottom: 0.75rem;
+    background: var(--color-text);
+    box-shadow: 0 6px 24px var(--color-scrim);
+  }
+
+  body.chat-started #question-form textarea {
+    background: transparent;
+    color: var(--color-bg);
+  }
+
+  body.chat-started #question-form textarea::placeholder {
+    color: var(--color-bg);
+    opacity: 0.75;
+  }
+
+  body.chat-started #question-form .mic-button:not(.recording) {
+    border-color: var(--color-bg);
+    background: transparent;
+    color: var(--color-bg);
+  }
+
+  /* Fokusring in der Gegenfarbe, auf der gefüllten Fläche sichtbar. */
+  body.chat-started #question-form:has(textarea:focus) {
+    box-shadow: inset 0 0 0 3px var(--color-bg), 0 6px 24px var(--color-scrim);
+  }
+
+  body.chat-started #question-form button:focus-visible {
+    outline-color: var(--color-bg);
   }
 
   #chat-messages {
@@ -6094,12 +6141,20 @@ details a {
    (static/question.js: openSourceEditDialog). */
 .source-edit-dialog {
   width: min(52rem, calc(100vw - 2rem));
-  max-height: calc(100vh - 2rem);
+  /* Kein 100vh: am iPhone ist das die Höhe OHNE Browserleisten - der Dialog ragte oben hinaus,
+     das "x" war nicht erreichbar (2026-12-19). 100% = der Bereich, in dem er zentriert wird. */
+  max-height: min(100% - 2rem, 100dvh - 2rem);
+  overscroll-behavior: contain;
   padding: 2.5rem 1rem 1rem;
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
   background: var(--color-bg);
   color: var(--color-text);
+}
+
+/* Seite dahinter nicht mitscrollen (fährt am Handy sonst die Browserleisten ein und aus). */
+html:has(.source-edit-dialog[open]) {
+  overflow: hidden;
 }
 
 .source-edit-dialog::backdrop {
@@ -7708,6 +7763,48 @@ details a {
 
 .citation-card-summary p {
   margin: 0;
+}
+
+.citation-summary-links {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  column-gap: 1.25rem;
+}
+
+#chat-messages .citation-summary-link,
+.citation-summary-links .citation-summary-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+#chat-messages .citation-summary-link:hover,
+.citation-summary-links .citation-summary-link:hover {
+  color: var(--color-accent-hover);
+}
+
+/* Nutzerwunsch 2026-12-19: mobil kein Kasten im Kasten - Zusammenfassung ohne eigene
+   Fläche auf voller Kartenbreite. Nur die Titelzeile hält Platz fürs Schließen-Kreuz. */
+@media (max-width: 640px) {
+  .citation-card {
+    padding-right: 1rem;
+  }
+
+  .citation-card-heading {
+    padding-right: 1.5rem;
+  }
+
+  .citation-card-summary {
+    margin-bottom: 1rem;
+    padding: 0;
+    background: none;
+  }
 }
 
 /* Zwei beschriftete Quellen-Links (Original, Google Translate): getrennte Touch-Ziele, umbrechen statt überlaufen. */
