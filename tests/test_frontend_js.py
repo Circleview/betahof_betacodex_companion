@@ -394,6 +394,11 @@ function buildSourceInfo(source, highlight) {{
   return marker;
 }}
 
+// Platzierung: siehe tests/source-title-summary.test.mjs
+function insertCitationCard(btn, card, root) {{
+  (btn.closest('p') || root).insertAdjacentElement('afterend', card);
+}}
+
 {_source_lang_js()}
 {func_source}
 
@@ -504,6 +509,11 @@ function buildSourceInfo(source, highlight) {{
   const marker = document.createElement('div');
   marker.textContent = 'CARD:' + source.chunk_id + '::' + (highlight || '');
   return marker;
+}}
+
+// Platzierung: siehe tests/source-title-summary.test.mjs
+function insertCitationCard(btn, card, root) {{
+  (btn.closest('p') || root).insertAdjacentElement('afterend', card);
 }}
 
 {_source_lang_js()}
@@ -722,12 +732,12 @@ def test_citation_click_reopens_card_after_two_occurrences_share_a_highlight():
     lokalen Variable JE BUTTON hielt, statt ihn einzig in openCards
     nachzuschlagen."""
     sources = [{"chunk_id": "chunk-1", "highlighted_texts": ["Gleiches Zitat", "Gleiches Zitat"]}]
-    # Klickreihenfolge: Button 0 auf, Button 1 (geteilte Karte) zu, Button 1
-    # erneut auf - genau der Schritt, der vorher hängen blieb.
+    # Button 0 auf, Button 1 holt die geteilte Karte zu sich (seit v0.126.3, vorher nur zu),
+    # Button 1 zu, Button 1 erneut auf - genau der Schritt, der 2026-08-20 hängen blieb.
     counts = _run_citations_click_sequence(
-        "Erste Aussage [1]. Zweite Aussage [1].", sources, [0, 1, 1]
+        "Erste Aussage [1]. Zweite Aussage [1].", sources, [0, 1, 1, 1]
     )
-    assert counts == [1, 0, 1]
+    assert counts == [1, 1, 0, 1]
 
 
 def test_citation_click_opens_independent_cards_for_different_highlights():
@@ -775,7 +785,7 @@ def test_exclude_web_page_button_reenables_on_failed_request():
 
 
 APPEND_CALL_RE = re.compile(
-    r"\b(?:appendChild|append|insertBefore|prepend|replaceChild|replaceChildren|insertAdjacentElement|appendTimelineRow)\s*\("
+    r"\b(?:appendChild|append|insertBefore|prepend|replaceChild|replaceChildren|insertAdjacentElement|appendTimelineRow|insertCitationCard)\s*\("
 )
 CREATE_ELEMENT_RE = re.compile(r"\bconst\s+(\w+)\s*=\s*document\.createElement\(")
 FUNCTION_START_RE = re.compile(r"function\s+\w+\s*\([^)]*\)\s*\{")
@@ -804,7 +814,7 @@ def _find_orphaned_elements(function_body: str) -> list[str]:
     orphaned = []
     for name in CREATE_ELEMENT_RE.findall(function_body):
         appended = re.search(
-            rf"(?:appendChild|append|insertBefore|prepend|replaceChild|replaceChildren|insertAdjacentElement|appendTimelineRow)\([^)]*\b{name}\b",
+            rf"(?:appendChild|append|insertBefore|prepend|replaceChild|replaceChildren|insertAdjacentElement|appendTimelineRow|insertCitationCard)\([^)]*\b{name}\b",
             function_body,
         )
         # Direkte Rückgabe (`return label;`), als Objekt-Property (`return

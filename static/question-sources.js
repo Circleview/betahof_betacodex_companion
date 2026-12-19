@@ -745,6 +745,18 @@ export function buildSourcesList(sources) {
   return sourcesList;
 }
 
+// Setzt die Quellenkarte direkt unter die angetippte Zeile. Eine Aufzählung ist EIN Absatz mit <br>
+// (siehe markdown.js) - am Absatzende öffnete die Karte weit außerhalb des Bildschirms und der
+// Klick wirkte wie tot (Nutzerfund 2026-12-19).
+export function insertCitationCard(btn, card, container) {
+  const paragraph = btn.closest('p');
+  let node = btn;
+  while (paragraph && node.parentNode !== paragraph) node = node.parentNode;
+  while (paragraph && node && node.nodeName !== 'BR') node = node.nextSibling;
+  (paragraph && node ? node : paragraph || container).after(card);
+  card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
 export function makeCitationsClickable(container, sources) {
   // Entfernt Belegmarker ausgeblendeter Quellen (EN-UI, nicht übersetzbar, siehe
   // source-lang.js) samt davorstehendem Leerraum und lässt "[2, 3]"-Gruppen in
@@ -876,11 +888,12 @@ export function makeCitationsClickable(container, sources) {
           if (existingCard) {
             existingCard.remove();
             openCards.delete(contentKey);
-            return;
+            // Gleicher Inhalt an anderer Stelle offen: hierher holen statt nur dort schließen.
+            if (existingCard.openedBy === btn) return;
           }
-          const paragraph = btn.closest('p') || container;
           const card = document.createElement('div');
           card.className = 'citation-card';
+          card.openedBy = btn;
           const closeBtn = document.createElement('button');
           closeBtn.type = 'button';
           closeBtn.className = 'jobs-bar-close';
@@ -894,7 +907,7 @@ export function makeCitationsClickable(container, sources) {
           });
           card.appendChild(closeBtn);
           card.appendChild(buildSourceInfo(source, highlight));
-          paragraph.insertAdjacentElement('afterend', card);
+          insertCitationCard(btn, card, container);
           openCards.set(contentKey, card);
         });
         // Satzzeichen, die direkt (ohne Leerzeichen) auf die Quellenangabe
