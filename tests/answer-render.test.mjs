@@ -1,0 +1,65 @@
+// Idee bb299e7a: gemeinsamer Baustein renderAnswer (Fragen-Log). Fake-DOM kennt kein echtes innerHTML,
+// deshalb: Aufrufe an die (gestubten) Bausteine prüfen; Escaping und javascript: am echten renderMarkdown.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { descendants, installDom, makeEl } from './helpers/fake-dom.mjs';
+import { importStatic } from './helpers/load-static.mjs';
+import { renderMarkdown } from '../static/markdown.js';
+
+async function boot({ cited = [] } = {}) {
+  installDom();
+  const calls = { markdown: [], clickable: [], cited: [] };
+  globalThis.__stubs = {
+    'i18n.js': { t: (k) => k },
+    'markdown.js': { renderMarkdown: (text, opts) => { calls.markdown.push({ text, opts }); return `<p>${text}</p>`; } },
+    'question-sources.js': {
+      makeCitationsClickable: (c, s) => calls.clickable.push(s),
+      extractCitedSources: (c, s) => { calls.cited.push(s); return cited; },
+      buildSourcesList: (list) => Object.assign(makeEl('ol'), { className: 'chat-sources-list', listLength: list.length }),
+    },
+  };
+  const { renderAnswer } = await importStatic('answer-render.js');
+  return { renderAnswer, calls };
+}
+
+const SRC = [{ source_id: 's1' }];
+
+test('ohne Quellen: nur Text, [n] bleibt Text, keine Überschrift, Chat-Modus ohne fremde Links', async () => {
+  const { renderAnswer, calls } = await boot();
+  const el = makeEl();
+  renderAnswer(el, 'Antwort [1]');
+  assert.equal(el.innerHTML, '<p>Antwort [1]</p>');
+  assert.deepEqual(calls.markdown[0].opts, { external: false });
+  assert.equal(calls.clickable.length, 0);
+  assert.equal(descendants(el).length, 0);
+  renderAnswer(el, 'Antwort [1]', []);
+  assert.equal(calls.clickable.length, 0);
+});
+
+test('mit Quellen und Zitat: [n] wird Knopf, Liste mit Überschrift „Verwendete Quellen“', async () => {
+  const { renderAnswer, calls } = await boot({ cited: SRC });
+  const el = makeEl();
+  renderAnswer(el, 'Antwort [1]', SRC);
+  assert.deepEqual(calls.clickable, [SRC]);
+  const kids = descendants(el);
+  const heading = kids.find((k) => k.className === 'answer-sources-heading');
+  assert.equal(heading.textContent, 'index.usedSourcesHeading');
+  assert.ok(kids.some((k) => k.className === 'chat-sources-list' && k.listLength === 1));
+});
+
+test('mit Quellen, aber ohne Zitat im Text: keine Überschrift, keine Liste', async () => {
+  const { renderAnswer } = await boot({ cited: [] });
+  const el = makeEl();
+  renderAnswer(el, 'Antwort ohne Nummer', SRC);
+  assert.equal(descendants(el).length, 0);
+});
+
+test('HTML im Antworttext erscheint als Text; javascript:-Adressen werden nie Link', () => {
+  const html = renderMarkdown('<script>alert(1)</script> <img src=x onerror=alert(2)>', { external: false });
+  assert.ok(!html.includes('<script'), html);
+  assert.ok(!html.includes('<img'), html);
+  assert.ok(html.includes('&lt;script&gt;'), html);
+  for (const url of ['javascript:alert(1)', 'JaVaScRiPt:alert(1)', 'data:text/html,x']) {
+    assert.ok(!renderMarkdown(`[x](${url})`, { external: false }).includes('<a '), url);
+  }
+});
