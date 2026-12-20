@@ -605,4 +605,8 @@ document.addEventListener('i18n:changed', () => {
   render();
 });
 
+// Quelle im Bearbeiten-Dialog geändert: offene Antworten aktualisiert question-sources.js selbst,
+// später geöffnete laden den neuen Stand.
+document.addEventListener('source:updated', () => answerCache.clear());
+
 loadQuestionLog();

@@ -3281,18 +3281,19 @@ button.send-button {
   text-underline-offset: 2px;
 }
 
-.question-log-answer .citation-card {
-  color: var(--color-text);
-  max-width: 100%;
-  overflow-wrap: anywhere;
-}
-
+/* Quellenkarten wie im Chat und in der Antwortbewertung: Links in Tinte, Rot nur beim Hover. */
 .question-log-answer .citation-card a {
   color: var(--color-text);
 }
 
 .question-log-answer .citation-card a:hover {
   color: var(--color-accent-hover);
+}
+
+.question-log-answer .citation-card {
+  color: var(--color-text);
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 /* Quellenblock unter einer Antwort (renderAnswer): Überschrift + Liste wie im Chat. */

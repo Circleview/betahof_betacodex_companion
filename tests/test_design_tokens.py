@@ -246,12 +246,14 @@ ACCENT_ALLOWED = {
     ".external-link", ".external-link:hover", ".source-open-link", ".source-open-link:hover",
     ".author-link", ".author-link:hover", "details a", ".creative-disclaimer a", "#creative-sources a",
     "#chat-messages .citation-card .citation-author-link:hover, #chat-messages .citation-card .external-link:hover", ".citation-author-link:hover", ".citation-title-link:hover", ".question-log-question-link:hover",
-    ".question-log-answer-details summary:hover", ".site-footer a:hover",
+    ".question-log-answer-details > summary:hover", ".site-footer a:hover",
     ".source-image a:hover img", ".inline-source-image a:hover img",
     # Idee 6c29251b: Primärknopf und Textlinks der Antwortbewertung.
     ".review-next", ".review-card-body a",
     # Idee 01a4f0bd: Quellenkarten der Antwortbewertung wie im Chat (Rot nur beim Hover).
     ".review-card-body .citation-card .citation-author-link:hover, .review-card-body .citation-card .external-link:hover",
+    # Idee bb299e7a: Fragen-Log zeigt Antworten wie im Chat.
+    ".question-log-answer a", ".question-log-answer .citation-card a:hover",
     "#chat-messages .citation-summary-link:hover, .citation-summary-links .citation-summary-link:hover",
     # Idee f92ffd8c: laufende Aufnahme beim Varianten-Feedback, so im Klickdummy abgenommen.
     ".review-feedback-mic.recording", ".review-feedback-live",

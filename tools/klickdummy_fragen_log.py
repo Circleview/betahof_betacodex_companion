@@ -59,7 +59,7 @@ H2 = "Alle vier Wochen schaut das Team gemeinsam auf die Rollen"
 T3 = ("Ein erfundenes Fallbeispiel: In der Werkstatt-Runde wurde ein Einwand ernst genommen und der Vorschlag "
       "angepasst, bis niemand mehr einen schwerwiegenden Grund dagegen hatte.")
 H3 = "bis niemand mehr einen schwerwiegenden Grund dagegen hatte"
-S1 = src(1, "Leitfaden Teamentscheidung (Beispieltext)", T1, H1)
+S1 = src(1, "Leitfaden Teamentscheidung (Beispieltext)", T1, H1, title_en="Guide to team decisions (sample text)")
 S2 = src(2, "Notizen zur Rückschau (Beispieltext)", T2, H2, authors=["Max Muster"], date="2022")
 S3 = src(3, "Fallbeispiel Werkstatt-Runde (Beispieltext)", T3, H3, authors=["Lena Testfrau"], date="2020")
 S_WEB = src(4, "Beispielseite: Rollen im Team", "Webseiten-Auszug, erfunden. Rollen werden offen besprochen und aufgeschrieben.",
@@ -142,6 +142,20 @@ VARIANT_SOURCES = {
     f"{3:032x}": {"a": [S3], "b": [S3]},
     f"{6:032x}": {"a": [S_WEB, S_RESTRICTED, S_DELETED]},
 }
+# Bearbeiten-Dialog: dieselben Objekte wie in VARIANT_SOURCES, Speichern wirkt also auch nach dem Neuladen.
+EDITABLE = {s["source_id"]: s for s in (S1, S2, S3, S_RESTRICTED)}
+EDIT_EXTRA = {i: {"text": s["text"], "key_terms": ["Rollen", "Entscheidung"], "relevance_score": 3} for i, s in EDITABLE.items()}
+EDIT_FIELDS = ("title", "authors", "date", "url", "listen_url", "restricted", "summary", "text_lang", "title_en")
+
+
+def source_out(i):
+    s = EDITABLE[i]
+    return {"id": i, "imported_at": NOW.isoformat(), "chunk_count": 1, "key_terms_ai_generated": True, "has_pdf": False,
+            "has_audio": False, "image_count": 0, "text_lang_ai_generated": True, "title_en_ai_generated": True,
+            "url_reachable": s["url_reachable"], "summary_ai_generated": s["summary_ai_generated"],
+            **{k: s[k] for k in EDIT_FIELDS}, **EDIT_EXTRA[i]}
+
+
 FAIL_ONCE = {f"{12:032x}"}  # erster Detail-Abruf: 500
 
 
@@ -184,7 +198,7 @@ class Handler(SimpleHTTPRequestHandler):
     def _api(self, method):
         path = self.path.split("?")[0]
         if path == "/api/auth/whoami":
-            return self._json({"email": "admin@beispiel.test", "roles": ["system_admin"], "name": "Test-Admin"})
+            return self._json({"email": "pflege@beispiel.test", "roles": ["quellen_pfleger"], "name": "Test-Quellenpflege"})
         if path == "/api/version":
             return self._json({"version": "klickdummy"})
         if path == "/api/turnstile-config":
@@ -211,7 +225,30 @@ class Handler(SimpleHTTPRequestHandler):
                 FAIL_ONCE.discard(found["id"])
                 return self._json({"detail": "Testfehler (Klickdummy)"}, 500)
             return self._json(detail(found))
-        return self._json({"detail": "unbekannt (Klickdummy)"}, 404)
+        if path == "/api/authors" and method == "GET":
+            return self._json([{"name": n} for n in ("Erika Beispiel", "Lena Testfrau", "Max Muster")])
+        if path == "/api/chunk-translation" and method == "POST":
+            return self._json({"translation": "Made-up sample translation: the guide describes how a team decides without a fixed "
+                                              "lead. Whoever holds a role may act within its scope without asking first.",
+                               "highlight": "Whoever holds a role may act within its scope without asking first."})
+        if path == "/api/terms":
+            return self._json(["Entscheidung", "Rollen", "Rückschau"])
+        if re.fullmatch(r"/api/sources/[\w-]+/images", path):
+            return self._json([])
+        if re.fullmatch(r"/api/web-allowlist/demo-allow/pages/[^/]+/exclude", path) and method == "POST":
+            return self._json({"message": "ok"})
+        m = re.fullmatch(r"/api/sources/(demo-\d+)", path)
+        if m and m.group(1) in EDITABLE:
+            i = m.group(1)
+            if method == "PUT":
+                body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)))
+                EDITABLE[i].update({k: body[k] for k in EDIT_FIELDS if k in body})
+                EDIT_EXTRA[i].update({k: body[k] for k in EDIT_EXTRA[i] if k in body})
+            if method == "DELETE":
+                EDITABLE.pop(i).update(deleted=True, text="", highlighted_texts=[])
+                return self._json({"message": "ok"})
+            return self._json(source_out(i))
+        return self._json({"detail": "Im Klickdummy nicht verfügbar"}, 404)
 
     def _guard(self, method):
         if not self._host_ok():
@@ -233,7 +270,7 @@ class Handler(SimpleHTTPRequestHandler):
         self._guard("DELETE") or self._json({"detail": "nur /api"}, 404)
 
     def do_POST(self):
-        self._guard("POST") or self._json({"detail": "nur /api"}, 404)
+        self._guard(self.command) or self._json({"detail": "nur /api"}, 404)
 
     do_PUT = do_PATCH = do_POST
 
