@@ -1,0 +1,130 @@
+"""Echte App mit erfundenen Daten starten, um Fragen-Log, Expertenbewertung und Quellenpflege im Browser zu prüfen.
+
+Alle Dateipfade unter data/ zeigen auf einen Temp-Ordner, angemeldet ist ein erfundenes Konto mit allen Rollen.
+Kein Login, keine echten Daten, kein KI-Schlüssel (ANTHROPIC_API_KEY wird geleert). Nur 127.0.0.1.
+
+    PYTHONPATH=. venv/bin/python tools/testdaten_server.py --port 8812
+
+Erster Start rund 1 Minute (Embedding-Modell). Seiten: /question-log.html, /answer-review.html (Idee bb299e7a).
+"""
+import argparse
+import json
+import os
+import sys
+import tempfile
+import uuid
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+EMAIL = "dev@example.com"
+OLD_QUESTION = "Was bedeutet Rollenklarheit? (Altbestand ohne Quellen)"
+_RESERVED_PORTS = {8000, 8001}  # Produktion blue/green und Stabil
+
+
+def data_paths() -> list[tuple[str, str, Path]]:
+    """Alle Path-Konstanten der App-Module, die unter data/ liegen (Modul, Name, Pfad)."""
+    from app import main
+
+    data = main.BASE_DIR / "data"
+    out = []
+    for name, module in list(sys.modules.items()):
+        if not name.startswith("app.") and name != "app":
+            continue
+        for attr, value in vars(module).items():
+            if isinstance(value, Path) and (value == data or data in value.parents):
+                out.append((name, attr, value))
+    return out
+
+
+def isolate(tmp: Path, setattr_=setattr) -> None:
+    """Biegt jeden data/-Pfad der App in tmp um (gleiche Unterstruktur). setattr_ = monkeypatch.setattr in Tests."""
+    from app import main
+
+    data = main.BASE_DIR / "data"
+    for name, attr, path in data_paths():
+        target = tmp / path.relative_to(data)
+        if not target.suffix:
+            target.mkdir(parents=True, exist_ok=True)
+        setattr_(sys.modules[name], attr, target)
+
+
+def as_admin(setattr_=setattr) -> None:
+    """Erfundenes Konto mit allen Rollen (Fragen-Log, Bewertung, Pflege)."""
+    from app import main, question_log, users
+
+    setattr_(users, "has_role", lambda *a, **k: True)
+    setattr_(users, "get_roles", lambda *a, **k: [users.SYSTEM_ADMIN, users.QUELLEN_PFLEGER, users.ANTWORT_PRUEFER])
+    setattr_(main, "_get_current_user_email", lambda request: EMAIL)
+    setattr_(main, "_session_user_email", lambda request: EMAIL)
+    setattr_(question_log, "REVIEW_QUIET", timedelta(0))
+
+
+def _source(i: int, title: str, text: str, highlight: str) -> dict:
+    return {"source_id": f"demo-{i}", "title": title, "authors": ["Erika Beispiel"], "date": "2021",
+            "url": f"https://beispiel.invalid/quelle-{i}", "is_web_fallback": False, "text": text,
+            "chunk_id": f"demo-{i}-c1", "highlighted_texts": [highlight], "listen_url": None, "url_reachable": None,
+            "text_lang": "de", "title_en": None}
+
+
+def seed() -> str:
+    """Schreibt erfundene Quellen und zwei Log-Einträge in die (umgebogenen) Dateien. Liefert die ID des Gesprächs."""
+    from app import main, question_log
+
+    s1 = _source(1, "Leitfaden Teamentscheidung (Beispieltext)",
+                 "Ein Team ohne feste Leitung braucht klare Rollen. Wer eine Rolle innehat, entscheidet in ihrem Raum.",
+                 "Wer eine Rolle innehat, entscheidet in ihrem Raum.")
+    s2 = _source(2, "Notizen zur Rückschau (Beispieltext)",
+                 "Eine regelmäßige Rückschau zeigt, ob die Rollen noch passen.", "Eine regelmäßige Rückschau")
+    gone = _source(3, "Gelöschte Quelle (Beispieltext)", "Dieser Text darf nirgends erscheinen.", "nirgends")
+    now = datetime.now(timezone.utc)
+    sources = {s["source_id"]: {"id": s["source_id"], "title": s["title"], "authors": s["authors"], "date": s["date"],
+                                "url": s["url"], "text": s["text"], "imported_at": now.isoformat(),
+                                "summary_de": "Erfundene Zusammenfassung.", "summary_en": "Made-up summary."}
+               for s in (s1, s2, gone)}
+    sources["demo-3"]["deleted_at"] = now.isoformat()
+    main.SOURCES_FILE.write_text(json.dumps(sources), encoding="utf-8")
+
+    texts = {"a": "Kurz: Rollen klären [1] und zurückschauen [2].",
+             "b": "Ein Team entscheidet gut, wenn **Rollen klar** sind [1].\n\n- Rückschau [2]\n- Alte Notiz [3]\n\n"
+                  "Mehr unter [diesem Link](/creative.html).",
+             "c": "Vertrauen und klare Rollen [1]."}
+    eid = uuid.uuid4().hex
+    entry = {"id": eid, "timestamp": (now - timedelta(hours=2)).isoformat(), "event_types": ["first_question"],
+             "text": "Wie trifft ein Team Entscheidungen ohne Chef?", "answer": texts["b"], "variant": "b",
+             "conversation_id": uuid.uuid4().hex, "version": "v0.0.0-testdaten", "input_mode": "text",
+             "variants": texts, "variant_sources": {"a": [s1, s2], "b": [s1, s2, gone], "c": [s1]},
+             "variant_meta": {k: {"status": "ok", "model": "testmodell", "cost_eur": 0.01} for k in "abc"}}
+    old = {"id": uuid.uuid4().hex, "timestamp": (now - timedelta(days=90)).isoformat(),
+           "event_types": ["first_question"], "text": OLD_QUESTION,
+           "answer": "**Rollenklarheit** heißt: Jede Person weiß, wofür sie entscheidet [1].", "version": "v0.50.0"}
+    question_log.QUESTION_LOG_FILE.write_text(json.dumps([entry, old]), encoding="utf-8")
+    return eid
+
+
+def parse_args(argv=None):
+    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p.add_argument("--port", type=int, required=True, help="freier Port, nie 8000/8001")
+    args = p.parse_args(argv)
+    if args.port in _RESERVED_PORTS:
+        p.error(f"Port {args.port} gehört einer echten Instanz")
+    return args
+
+
+def run(argv=None) -> None:
+    args = parse_args(argv)
+    os.environ["ANTHROPIC_API_KEY"] = ""  # nie echte KI-Aufrufe
+    os.environ.setdefault("ANSWER_VARIANTS_ENABLED", "true")
+    from app import main
+
+    tmp = Path(tempfile.mkdtemp(prefix="betacodex-testdaten-"))
+    isolate(tmp)
+    as_admin()
+    seed()
+    print(f"Testdaten in {tmp}\nhttp://127.0.0.1:{args.port}/question-log.html", flush=True)
+    import uvicorn
+
+    uvicorn.run(main.app, host="127.0.0.1", port=args.port, log_level="warning")
+
+
+if __name__ == "__main__":
+    run()
