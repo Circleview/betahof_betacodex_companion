@@ -10,12 +10,17 @@ einmal beim Anlegen angezeigt. Ein Hash ohne Salt reicht hier: die
 Schlüssel sind 256 Bit zufällig, nicht von Menschen gewählt.
 
 Limits je Schlüssel (änderbar durch User-Admins): Aufrufe pro Tag und Kosten
-pro Monat in EUR - gemessen über app/usage.py."""
+pro Monat in EUR - gemessen über app/usage.py. Gegen das Limit zählt der
+Verbrauch ALLER Schlüssel des Kontos, auch widerrufener, und ein neuer
+Schlüssel erbt das niedrigste Limit des Kontos - sonst ließe sich jedes Limit
+mit einem neuen Schlüssel zurücksetzen (Audit 3cefa336)."""
 import hashlib
 import hmac
 import secrets
 import threading
 import uuid
+from collections import Counter
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -30,6 +35,13 @@ DEFAULT_MONTHLY_EUR_LIMIT = 5.0
 MAX_LABEL_CHARS = 60
 
 _lock = threading.Lock()
+
+# Laufende Aufrufe je Konto: zählen schon gegen das Tageslimit, bevor ihr
+# Verbrauch im Protokoll steht (Audit ccb60635).
+# ponytail: je Prozess und ohne Kostenschätzung - parallele Aufrufe können das
+# Monatsbudget noch um höchstens ein Tageslimit an Aufrufen überziehen.
+_in_flight: Counter = Counter()
+_in_flight_lock = threading.Lock()
 
 
 def _hash(plaintext: str) -> str:
@@ -60,6 +72,10 @@ def create_key(email: str, label: str) -> tuple[dict, str]:
     }
     with _lock:
         keys = _load()
+        for other in keys.values():
+            if other["email"] == entry["email"]:
+                for field in ("daily_call_limit", "monthly_eur_limit"):
+                    entry[field] = min(entry[field], other[field])
         keys[entry["id"]] = entry
         jsonstore.save(MCP_KEYS_FILE, keys)
     return _public(entry), plaintext
@@ -108,14 +124,31 @@ def authenticate(plaintext: str | None) -> dict | None:
     return None
 
 
-def limit_exceeded(key: dict) -> str | None:
+def limit_exceeded(key: dict, in_flight: int = 0) -> str | None:
     """"daily" / "monthly", wenn ein Limit erreicht ist, sonst None."""
-    stats = usage.key_stats(key["id"])
-    if stats["calls_today"] >= key["daily_call_limit"]:
+    stats = usage.account_key_stats(key["email"])
+    if stats["calls_today"] + in_flight >= key["daily_call_limit"]:
         return "daily"
     if stats["month_eur"] >= key["monthly_eur_limit"]:
         return "monthly"
     return None
+
+
+@contextmanager
+def reserve(key: dict):
+    """Prüft die Limits und belegt für die Dauer des Aufrufs einen Platz.
+    Liefert "daily" / "monthly" (dann nichts belegt) oder None."""
+    email = key["email"]
+    with _in_flight_lock:
+        exceeded = limit_exceeded(key, _in_flight[email])
+        if exceeded is None:
+            _in_flight[email] += 1
+    try:
+        yield exceeded
+    finally:
+        if exceeded is None:
+            with _in_flight_lock:
+                _in_flight[email] -= 1
 
 
 def with_stats(key: dict, month: str | None = None) -> dict:

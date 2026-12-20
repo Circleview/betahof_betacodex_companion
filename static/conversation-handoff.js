@@ -28,6 +28,52 @@ function trimHandoffBody(history, conversationId) {
   return build();
 }
 
+// Audit 2678e2a0: Der Server nimmt Konversationen anonym an, ein fremder
+// ?handoff=-Link könnte also erfundene Antworten als eigene zeigen. Übernommen
+// wird deshalb nur ein Token, das ein offener Tab dieses Browsers erzeugt hat.
+// Nachweis über BroadcastChannel (Links, auch mit noopener/Mittelklick) oder
+// window.opener (Embed: dessen Speicher und Kanäle sind vom neuen Tab
+// getrennt). Bewusst nichts in localStorage (§ 25 TDDDG).
+const HANDOFF_CHANNEL = 'conversation-handoff';
+const OWN_TOKEN_TIMEOUT_MS = 1000;
+let ownTokens = null;
+
+function rememberToken(token) {
+  if (!ownTokens) {
+    ownTokens = [];
+    globalThis.bcxHandoffTokens = ownTokens;
+    if (typeof BroadcastChannel !== 'undefined') {
+      const channel = new BroadcastChannel(HANDOFF_CHANNEL);
+      channel.onmessage = ({ data }) => {
+        if (data?.ask && ownTokens.includes(data.ask)) channel.postMessage({ own: data.ask });
+      };
+    }
+  }
+  ownTokens.push(token);
+}
+
+async function isOwnToken(token) {
+  try {
+    if (window.opener?.bcxHandoffTokens?.includes(token)) return true;
+  } catch (err) {
+    // opener ist eine fremde Seite - dann zählt nur der Kanal.
+  }
+  if (typeof BroadcastChannel === 'undefined') return false;
+  const channel = new BroadcastChannel(HANDOFF_CHANNEL);
+  return new Promise((resolve) => {
+    const finish = (own) => {
+      clearTimeout(timer);
+      channel.close();
+      resolve(own);
+    };
+    const timer = setTimeout(() => finish(false), OWN_TOKEN_TIMEOUT_MS);
+    channel.onmessage = ({ data }) => {
+      if (data?.own === token) finish(true);
+    };
+    channel.postMessage({ ask: token });
+  });
+}
+
 // Holt ein kurzlebiges Einmal-Token für die übergebene Konversation - null
 // bei leerer Historie oder fehlgeschlagenem Request (Aufrufer entscheidet
 // selbst über den Fallback, z.B. trotzdem ohne Token navigieren).
@@ -41,6 +87,7 @@ export async function createConversationHandoffToken(history, conversationId = n
     });
     if (!res.ok) return null;
     const data = await res.json();
+    if (data.token) rememberToken(data.token);
     return data.token || null;
   } catch (err) {
     return null;
@@ -66,6 +113,7 @@ export async function consumeConversationHandoffToken() {
   params.delete('handoff');
   const query = params.toString();
   history.replaceState(null, '', window.location.pathname + (query ? `?${query}` : ''));
+  if (!(await isOwnToken(token))) return null;
   try {
     const res = await fetch(`/api/conversation-handoff/${encodeURIComponent(token)}`);
     if (!res.ok) return null;

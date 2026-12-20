@@ -508,3 +508,40 @@ def test_antwort_pruefer_creative_tools_are_not_logged(mcp_client):
 
     assert created.get("isError") is not True and revised.get("isError") is not True
     assert question_log.list_entries() == []
+
+
+# --- Limits gelten je Konto (Audit 3cefa336, ccb60635) ---
+
+
+def test_new_key_does_not_reset_usage_or_limits(mcp_client, _isolate):
+    old, _ = mcp_keys.create_key(OWNER, "Alt")
+    mcp_keys.set_limits(old["id"], daily_call_limit=2, monthly_eur_limit=1.0)
+    for _ in range(2):
+        usage.record(FAKE_USAGE, channel="mcp", web_search=False, key_id=old["id"], email=OWNER)
+    mcp_keys.revoke_key(old["id"])
+
+    new, secret = mcp_keys.create_key(OWNER, "Neu")
+    assert (new["daily_call_limit"], new["monthly_eur_limit"]) == (2, 1.0)
+    result = _call(mcp_client, secret, "create_text", {"instruction": "Drei."}).json()["result"]
+    assert result["isError"] is True and _isolate == []
+
+
+def test_other_accounts_and_ui_usage_do_not_count():
+    key, _ = mcp_keys.create_key(OWNER, "Laptop")
+    mcp_keys.set_limits(key["id"], daily_call_limit=1, monthly_eur_limit=5.0)
+    other, _ = mcp_keys.create_key("andere@test.local", "Laptop")
+    usage.record(FAKE_USAGE, channel="mcp", web_search=False, key_id=other["id"], email="andere@test.local")
+    usage.record(FAKE_USAGE, channel="ui", web_search=False, email=OWNER)
+    assert other["daily_call_limit"] == 30
+    assert mcp_keys.limit_exceeded(mcp_keys.get_key(key["id"])) is None
+
+
+def test_parallel_calls_reserve_their_slot():
+    key, _ = mcp_keys.create_key(OWNER, "Laptop")
+    key = mcp_keys.set_limits(key["id"], daily_call_limit=1, monthly_eur_limit=5.0)
+    with mcp_keys.reserve(key) as first, mcp_keys.reserve(key) as second:
+        assert (first, second) == (None, "daily")
+    with pytest.raises(RuntimeError), mcp_keys.reserve(key):
+        raise RuntimeError
+    with mcp_keys.reserve(key) as again:  # auch nach einem Fehler wieder frei
+        assert again is None

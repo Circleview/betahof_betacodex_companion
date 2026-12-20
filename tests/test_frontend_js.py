@@ -5414,6 +5414,7 @@ def _run_handoff(history, fetch_ok=True):
     js = re.sub(r"^export ", "", (STATIC_DIR / "conversation-handoff.js").read_text(), flags=re.M)
     script = f"""
 {js}
+global.BroadcastChannel = undefined; // ein offener Kanal hielte den Node-Prozess am Leben
 let posted = null;
 global.fetch = async (url, opts) => {{ posted = JSON.parse(opts.body); return {{ ok: true, json: async () => ({{ token: 't' }}) }}; }};
 (async () => {{

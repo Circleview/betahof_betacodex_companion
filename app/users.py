@@ -1,3 +1,4 @@
+import functools
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -18,6 +19,20 @@ ANTWORT_PRUEFER = "antwort_pruefer"
 ALL_ROLES = [QUELLEN_PFLEGER, MCP_NUTZER, ANTWORT_PRUEFER, USER_ADMIN, SYSTEM_ADMIN]
 # Rollen, die nur System-Admins vergeben oder entziehen dürfen.
 ADMIN_ROLES = (ANTWORT_PRUEFER, USER_ADMIN, SYSTEM_ADMIN)
+
+
+# Ein Login darf einen gleichzeitigen Rollenentzug nicht mit dem alten Stand
+# überschreiben (Audit 1769eb37). Nicht schachteln: die Sperre ist nicht reentrant.
+_lock = jsonstore.ProcessLock(lambda: USERS_FILE)
+
+
+def _locked(fn):
+    @functools.wraps(fn)
+    def wrapper(*args, **kwargs):
+        with _lock:
+            return fn(*args, **kwargs)
+
+    return wrapper
 
 
 def _normalize_email(email: str) -> str:
@@ -63,6 +78,7 @@ def has_role(email: str | None, role: str) -> bool:
     return SYSTEM_ADMIN in roles or role in roles
 
 
+@_locked
 def invite_user(email: str, role: str, invited_by: str, name: str | None = None) -> dict:
     email = _normalize_email(email)
     users = _load()
@@ -85,6 +101,7 @@ def invite_user(email: str, role: str, invited_by: str, name: str | None = None)
     return entry
 
 
+@_locked
 def set_roles(email: str, roles: list[str]) -> dict | None:
     """Ersetzt die Rollen eines Kontos komplett (Nutzerwunsch 2026-09-24:
     ein Konto, mehrere einzeln vergeb- und entziehbare Rollen). Reihenfolge
@@ -101,6 +118,7 @@ def set_roles(email: str, roles: list[str]) -> dict | None:
     return entry
 
 
+@_locked
 def delete_user(email: str) -> bool:
     email = _normalize_email(email)
     users = _load()
@@ -114,6 +132,7 @@ def count_with_role(role: str) -> int:
     return sum(1 for u in _load().values() if role in u["roles"])
 
 
+@_locked
 def set_name(email: str, name: str) -> dict | None:
     """Backlog #98: nachträgliches Setzen/Ändern des Namens - eigene
     Funktion statt Wiederverwendung von invite_user(), da das Setzen eines
@@ -130,6 +149,7 @@ def set_name(email: str, name: str) -> dict | None:
     return entry
 
 
+@_locked
 def mark_logged_in(email: str) -> None:
     email = _normalize_email(email)
     users = _load()

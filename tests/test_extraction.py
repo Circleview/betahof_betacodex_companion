@@ -344,10 +344,35 @@ def test_render_pdf_pages_to_images_returns_one_png_per_page():
     data = doc.tobytes()
     doc.close()
 
-    images = extraction._render_pdf_pages_to_images(data)
+    images = list(extraction._render_pdf_pages_to_images(data))
 
     assert len(images) == 2
     assert all(img.startswith(b"\x89PNG") for img in images)
+
+
+def test_ocr_refuses_too_many_pages_and_shrinks_huge_pages(monkeypatch):
+    import fitz
+
+    doc = fitz.open()
+    doc.new_page(width=14000, height=14000)
+    doc.new_page()
+    data = doc.tobytes()
+    doc.close()
+
+    pix = fitz.Pixmap(next(extraction._render_pdf_pages_to_images(data)))
+    assert pix.width * pix.height <= extraction._OCR_MAX_PIXELS * 1.01
+
+    monkeypatch.setattr(extraction, "_OCR_MAX_PAGES", 1)
+    monkeypatch.setattr(extraction, "_ocr_page", lambda image: pytest.fail("kein KI-Aufruf erwartet"))
+    assert extraction.ocr_pdf_with_ai(data) == ""
+
+
+@pytest.mark.parametrize("download", [download_pdf_bytes, download_audio_bytes])
+def test_downloads_stop_at_the_byte_limit(monkeypatch, download):
+    monkeypatch.setattr(extraction, "_MAX_DOWNLOAD_BYTES", 10)
+    for size, ok in ((10, True), (11, False)):
+        with patch("app.extraction._safe_urlopen", return_value=io.BytesIO(b"x" * size)):
+            assert (download("https://example.org/datei") is not None) is ok
 
 
 def test_ocr_page_returns_transcribed_text():

@@ -886,6 +886,9 @@ def creative(payload: CreativeRequestIn, request: Request, x_lang: str = Header(
     document = payload.document
     if len(document) > main.CREATIVE_MAX_DOCUMENT_CHARS:
         raise HTTPException(400, i18n.get_message("creative_document_too_long", x_lang))
+    # Audit 4f9e5a23: section ist ein Ausschnitt des Dokuments und geht ebenfalls ans Modell.
+    if len(payload.section or "") > main.CREATIVE_MAX_DOCUMENT_CHARS:
+        raise HTTPException(400, i18n.get_message("creative_document_too_long", x_lang))
 
     llm_chunks, betacodex_sources = main._creative_context(instruction, document, x_lang)
     creative_stream = llm.stream_creative_response(

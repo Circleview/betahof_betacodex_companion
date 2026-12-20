@@ -202,10 +202,19 @@ def list_entries() -> list[dict]:
     return jsonstore.load(USAGE_FILE, [])
 
 
+def account_key_stats(email: str) -> dict:
+    """Wie key_stats, aber über ALLE MCP-Schlüssel eines Kontos, auch widerrufene."""
+    return _stats(lambda e: e["key_id"] and e.get("email") == email)
+
+
 def key_stats(key_id: str, now: datetime | None = None, month: str | None = None) -> dict:
     """Aufrufe heute (UTC) und Kosten im laufenden - oder, für die
     Admin-Übersicht, im angegebenen ("YYYY-MM") - Monat. Die Limits in
     app/mcp_keys.py nutzen immer den laufenden Monat."""
+    return _stats(lambda e: e["key_id"] == key_id, now, month)
+
+
+def _stats(matches, now: datetime | None = None, month: str | None = None) -> dict:
     now = now or datetime.now(timezone.utc)
     day_start = now.replace(hour=0, minute=0, second=0, microsecond=0).isoformat()
     month = month or now.strftime("%Y-%m")
@@ -213,7 +222,7 @@ def key_stats(key_id: str, now: datetime | None = None, month: str | None = None
     month_eur = 0.0
     month_usd = 0.0
     for e in list_entries():
-        if e["key_id"] != key_id:
+        if not matches(e):
             continue
         if e["ts"] >= day_start:
             calls_today += 1
