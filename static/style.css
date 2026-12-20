@@ -7630,22 +7630,67 @@ html:has(.source-edit-dialog[open]) {
 
 /* Idee daea2459: KI-Übersetzung des Quellen-Ausschnitts (EN-UI, fremdsprachige Quelle). */
 .source-translation {
-  margin: 0 0 0.25rem;
-  font-size: 0.9rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 1rem;
+  margin: 0.3rem 0 0.5rem;
+  font-size: 0.85rem;
+  line-height: 1.4;
 }
 
-.source-translation-note {
+/* Stärker als display: flex am Hinweis, sonst stünde er auch unter dem Original. */
+.citation-card-content .source-translation [hidden] {
+  display: none;
+}
+
+/* Hinweis gehört sichtbar zum Text darüber; .chat-bubble p gäbe beiden sonst Absatzabstand. */
+.citation-card-content .citation-card-text:has(+ .source-translation) {
+  margin-bottom: 0;
+}
+
+.citation-card-content .source-translation-note {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 0.35rem;
-  margin: 0 0 0.4rem;
+  margin: 0;
   color: var(--color-text-muted);
-  font-size: 0.85rem;
 }
 
 .source-translation-note .source-summary-icon {
   flex: none;
-  padding-top: 0.15em;
+}
+
+/* Eigene Zeile der Quellen-Links, Icons und Schrift wie im Hinweis darüber. */
+.citation-card-content .citation-card-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 1rem;
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.citation-card-links .source-link-labeled {
+  margin: 0;
+}
+
+.citation-card-links .source-link-labeled svg {
+  width: 13px;
+  height: 13px;
+  transform: translateY(1.75px);
+}
+
+.source-translated-badge .source-summary-icon {
+  margin-right: 0.25rem;
+  color: inherit;
+}
+
+.source-translated-badge svg {
+  width: 0.75rem;
+  height: 0.75rem;
+  transform: translateY(-1px);
 }
 
 .source-translation-btn {
@@ -7653,7 +7698,10 @@ html:has(.source-edit-dialog[open]) {
   align-items: center;
   gap: 0.4rem;
   min-height: 2.75rem;
+  /* 44 px Tippfläche, ohne den Abstand zum Text darüber zu vergrößern (auch umgebrochen, schmal). */
+  margin: -0.6rem 0;
   padding: 0 0.1rem;
+  line-height: inherit;
   background: none;
   border: 0;
   color: var(--color-text);
@@ -7678,12 +7726,12 @@ html:has(.source-edit-dialog[open]) {
   color: var(--color-text-muted);
 }
 
-.source-translation-status {
-  margin: 0.25rem 0 0;
+.citation-card-content .source-translation-status {
+  margin: 0;
   color: var(--color-text);
 }
 
-.source-translation-status:empty {
+.citation-card-content .source-translation-status:empty {
   display: none;
 }
 

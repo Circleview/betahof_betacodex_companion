@@ -1,4 +1,4 @@
-"""Idee daea2459: POST /api/chunk-translation (KI-Übersetzung eines Quellen-Ausschnitts per Klick)."""
+"""Idee daea2459: POST /api/chunk-translation (KI-Übersetzung eines Quellen-Ausschnitts)."""
 import json
 from datetime import datetime, timezone
 from types import SimpleNamespace
@@ -83,7 +83,7 @@ def test_first_call_translates_and_second_comes_from_cache(anon_client, client, 
     assert r.status_code == 200
     body = r.json()
     assert body["translation"].startswith("# Self-organization")
-    assert set(body) == {"translation"}  # Idee daea2459 S1: nie der gespeicherte Text zurück
+    assert set(body) == {"translation", "highlight"} and body["highlight"] is None  # Idee daea2459 S1: nie der gespeicherte Text zurück
     assert len(fake.calls) == 1
     cost_entries = [e for e in usage.list_entries() if e["channel"] == "translate"]
     assert len(cost_entries) == 1 and cost_entries[0]["email"] is None
@@ -133,8 +133,9 @@ def test_wrong_text_gets_409_without_ai_call_limit_use_or_leak(anon_client, clie
     assert post(anon_client, f"{sid}::0", text="x", lang="en").json()["detail"].startswith("This source has changed")
     assert fake.calls == []
     assert len([e for e in usage.list_entries() if e["channel"] == "translate"]) == new_before
-    # das Stundenlimit bleibt unberührt: 30 neue Übersetzungen gehen danach noch durch
-    ids = [add_source(client, text=f"Satz {i}: " + DE_TEXT) for i in range(29 if cached else 30)]
+    # das Stundenlimit bleibt unberührt: 60 neue Übersetzungen gehen danach noch durch
+    monkeypatch.setattr(chunk_translation, "MINUTE_LIMIT", 1000)
+    ids = [add_source(client, text=f"Satz {i}: " + DE_TEXT) for i in range(59 if cached else 60)]
     assert {post(anon_client, f"{i}::0").status_code for i in ids} == {200}
 
 
@@ -226,32 +227,34 @@ def test_61st_call_per_minute_is_limited_but_cache_hits_count_too(anon_client, c
     assert post(anon_client, f"{sid}::0").status_code == 429
 
 
-def test_31st_new_translation_per_hour_is_limited_cache_hits_continue(anon_client, client, fake):
-    texts = [f"Satz {i}: " + DE_TEXT for i in range(31)]
+def test_61st_new_translation_per_hour_is_limited_cache_hits_continue(anon_client, client, fake, monkeypatch):
+    monkeypatch.setattr(chunk_translation, "MINUTE_LIMIT", 1000)
+    texts = [f"Satz {i}: " + DE_TEXT for i in range(61)]
     ids = [add_source(client, text=t) for t in texts]
-    for sid in ids[:30]:
+    for sid in ids[:60]:
         assert post(anon_client, f"{sid}::0").status_code == 200
-    assert len(fake.calls) == 30
-    r = post(anon_client, f"{ids[30]}::0")
+    assert len(fake.calls) == 60
+    r = post(anon_client, f"{ids[60]}::0")
     assert r.status_code == 429
-    assert len(fake.calls) == 30
+    assert len(fake.calls) == 60
     assert post(anon_client, f"{ids[0]}::0").status_code == 200  # Cache-Treffer
 
 
-def test_301st_new_translation_per_day_is_limited_and_counts_from_usage_log(anon_client, client, fake):
+def test_601st_new_translation_per_day_is_limited_and_counts_from_usage_log(anon_client, client, fake):
     sid = add_source(client)
     now = datetime.now(timezone.utc).isoformat()
-    jsonstore.save(usage.USAGE_FILE, [{"ts": now, "channel": "translate"} for _ in range(300)])
+    jsonstore.save(usage.USAGE_FILE, [{"ts": now, "channel": "translate"} for _ in range(600)])
     assert post(anon_client, f"{sid}::0").status_code == 429
     assert fake.calls == []
     ratelimit._request_log.clear()  # Speicherzähler leer: das Tageslimit gilt weiter
     assert post(anon_client, f"{sid}::0").status_code == 429
 
 
-def test_daily_limit_has_its_own_message_hour_limit_keeps_the_general_one(anon_client, client, fake):
+def test_daily_limit_has_its_own_message_hour_limit_keeps_the_general_one(anon_client, client, fake, monkeypatch):
+    monkeypatch.setattr(chunk_translation, "HOUR_LIMIT", 30)
     sid = add_source(client)
     now = datetime.now(timezone.utc).isoformat()
-    jsonstore.save(usage.USAGE_FILE, [{"ts": now, "channel": "translate"} for _ in range(300)])
+    jsonstore.save(usage.USAGE_FILE, [{"ts": now, "channel": "translate"} for _ in range(600)])
     de = post(anon_client, f"{sid}::0", lang="de").json()["detail"]
     en = post(anon_client, f"{sid}::0", lang="en").json()["detail"]
     assert de == "Das Tageslimit für neue Übersetzungen ist erreicht. Bitte morgen wieder versuchen."
@@ -263,16 +266,16 @@ def test_daily_limit_has_its_own_message_hour_limit_keeps_the_general_one(anon_c
     assert post(anon_client, f"{ids[30]}::0", lang="en").json()["detail"] == main_module.i18n.get_message("rate_limited", "en")
 
 
-def test_299_entries_leave_room_for_exactly_one_more(anon_client, client, fake):
+def test_599_entries_leave_room_for_exactly_one_more(anon_client, client, fake):
     sid = add_source(client)
     now = datetime.now(timezone.utc).isoformat()
-    jsonstore.save(usage.USAGE_FILE, [{"ts": now, "channel": "translate"} for _ in range(299)])
+    jsonstore.save(usage.USAGE_FILE, [{"ts": now, "channel": "translate"} for _ in range(599)])
     assert post(anon_client, f"{sid}::0").status_code == 200
 
 
 def test_yesterdays_entries_do_not_count(anon_client, client, fake):
     sid = add_source(client)
-    jsonstore.save(usage.USAGE_FILE, [{"ts": "2000-01-01T00:00:00+00:00", "channel": "translate"} for _ in range(300)])
+    jsonstore.save(usage.USAGE_FILE, [{"ts": "2000-01-01T00:00:00+00:00", "channel": "translate"} for _ in range(600)])
     assert post(anon_client, f"{sid}::0").status_code == 200
 
 
@@ -346,7 +349,7 @@ def test_cache_entry_shape_and_compact_file(anon_client, client, fake):
     sid = add_source(client)
     post(anon_client, f"{sid}::0")
     (key, entry), = stored().items()
-    assert key == f"{sid}::0|en"
+    assert key.startswith(f"{sid}::0|en|")
     assert set(entry) == {"source_id", "hash", "v", "text"} and entry["source_id"] == sid
     assert "\n" not in chunk_translation.FILE.read_text()
 
@@ -354,3 +357,58 @@ def test_cache_entry_shape_and_compact_file(anon_client, client, fake):
 def test_early_access_exempts_endpoint_and_module(anon_client, monkeypatch):
     for path in ("/api/chunk-translation", "/source-translation.js"):
         assert path in main_module._EARLY_ACCESS_EXEMPT_PATHS
+
+
+# ---- Gezeigte Stelle und Zitat (v0.128.2) ----
+LONG = "# Kapitel\nErster Satz im Text. Zweiter Satz mit Beleg. Dritter Satz am Ende."
+EXCERPT, QUOTE = "Zweiter Satz mit Beleg. Dritter Satz am Ende.", "Zweiter Satz mit Beleg."
+
+
+def test_only_heading_and_excerpt_are_translated_and_quote_comes_back_as_highlight(anon_client, client, fake):
+    sid = add_source(client, text=LONG)
+    chunk = f"{sid}::0"
+    fake.translation = "# Chapter\n<mark>Second sentence with evidence.</mark> Third sentence at the end."
+    r = post(anon_client, chunk, excerpt=EXCERPT, quote=QUOTE)
+    assert r.json() == {"translation": "# Chapter\nSecond sentence with evidence. Third sentence at the end.",
+                        "highlight": "Second sentence with evidence."}
+    sent = fake.calls[0]["messages"][0]["content"]
+    assert "# Kapitel\n<mark>Zweiter Satz mit Beleg.</mark> Dritter" in sent and "Erster Satz" not in sent
+    assert post(anon_client, chunk, excerpt=EXCERPT, quote=QUOTE).json() == r.json() and len(fake.calls) == 1
+    post(anon_client, chunk, excerpt=EXCERPT)  # andere Anfrage: eigener Eintrag, der erste bleibt
+    assert len(fake.calls) == 2 and len(stored()) == 2
+
+
+@pytest.mark.parametrize("extra", [
+    {"excerpt": "Steht nicht in der Quelle."},
+    {"excerpt": EXCERPT, "quote": "Erster Satz im Text."},  # im Chunk, aber nicht in der Stelle
+    {"quote": QUOTE},  # Zitat ohne Stelle
+])
+def test_foreign_excerpt_or_quote_gets_409_without_ai_call(anon_client, client, fake, extra):
+    sid = add_source(client, text=LONG)
+    assert post(anon_client, f"{sid}::0", **extra).status_code == 409
+    assert fake.calls == []
+
+
+@pytest.mark.parametrize("raw, highlight", [
+    ("Second sentence. Third.", None),
+    ("<mark>Second sentence. Third.", None),
+    ("</mark>Second sentence.<mark> Third.", None),
+    ("<mark>Second</mark> sentence. <mark>Third.</mark>", None),
+    ("<mark></mark>Second sentence. Third.", None),
+])
+def test_unclean_marks_are_removed_and_give_no_highlight(anon_client, client, fake, raw, highlight):
+    sid = add_source(client, text=LONG)
+    fake.translation = raw
+    body = post(anon_client, f"{sid}::0", excerpt=EXCERPT, quote=QUOTE).json()
+    assert body == {"translation": "Second sentence. Third.", "highlight": highlight}
+
+
+def test_changed_chunk_drops_translations_of_the_old_text(anon_client, client, fake):
+    sid = add_source(client, text=LONG)
+    post(anon_client, f"{sid}::0", excerpt=EXCERPT)
+    post(anon_client, f"{sid}::0", excerpt=EXCERPT, quote=QUOTE)
+    vectorstore.delete_source_chunks(sid)
+    vectorstore.add_chunks([f"{sid}::0"], [LONG + " Neu."], [[1.0, 0.0]],
+                           [{"source_id": sid, "position": 0, "title": "Quelle", "authors": ["A"], "date": "", "url": ""}])
+    post(anon_client, f"{sid}::0", excerpt=EXCERPT)
+    assert len(stored()) == 1

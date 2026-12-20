@@ -56,15 +56,18 @@ Assistent das offen, statt zu spekulieren.
   zeigen nur den Original-Link, ein defekter Link entfällt ganz. Geschützte
   (eingeschränkte) Quellen blendet die englische Oberfläche aus, der
   Kreativmodus zusätzlich alle nicht per Google übersetzbaren.
-- KI-Übersetzung des Textausschnitts in der Quellenkarte per Klick („Show AI
-  translation“, Idee daea2459): `POST /api/chunk-translation`, Zielsprache
-  fest Englisch, Haiku 4.5, Kanal `translate`. Gäste und Embed dürfen. Der
-  Body trägt `chunk_id` und den gezeigten Text; der Server übersetzt nur,
-  wenn der Text genau dem gespeicherten Ausschnitt entspricht (sonst 409).
+- KI-Übersetzung des Textausschnitts beim Öffnen der Quellenkarte (Idee
+  daea2459): Der Quellentext erscheint sofort auf Englisch, mit markierter
+  Belegstelle; „Show original (German)“ zeigt das Original, das auch bei einem
+  Fehler erscheint. Übersetzt wird nur die gezeigte Stelle.
+  `POST /api/chunk-translation`, Zielsprache fest Englisch, Haiku 4.5, Kanal `translate`. Gäste und Embed dürfen. Der
+  Body trägt `chunk_id`, den Chunk-Text, die gezeigte Stelle (`excerpt`) und
+  das Zitat (`quote`); der Server übersetzt nur, wenn alles wörtlich zum
+  gespeicherten Chunk passt (sonst 409).
   So lassen sich Volltexte nicht über geratene Kennungen auslesen. Cache in
-  `data/chunk_translations.json` (je Chunk-Hash und Prompt-Version; Löschen
+  `data/chunk_translations.json` (je Stelle, Chunk-Hash und Prompt-Version; Löschen
   einer Quelle entfernt ihre Einträge). Grenzen: 60/Min je IP, bei neuer
-  Übersetzung 30/Std je IP und 300/Tag gesamt (aus dem Verbrauchsprotokoll).
+  Übersetzung 60/Std je IP und 600/Tag gesamt (aus dem Verbrauchsprotokoll).
   Code: `app/chunk_translation.py`, `static/source-translation.js`.
 - Jede Aussage trägt einen klickbaren Verweis (`[1]`, `[2]` …) auf die
   tatsächlich verwendete Textstelle – ein Klick springt zur passierten
@@ -862,6 +865,7 @@ Commit-/Tag-Nachrichten in Git.
 
 | Version | Wesentliche Änderungen |
 |---|---|
+| v0.128.2 | **Fix: deutsche Quellen sofort auf Englisch**: In der englischen Oberfläche übersetzt schon das Öffnen der Quellenkarte [n] den Quellentext, mit markierter Belegstelle, Anführungszeichen und „…“ wie im Original; „Show original (German)“ zeigt das Original, ebenso jeder Fehler. Übersetzt wird nur die gezeigte Stelle (rund 3 statt 7 Sekunden). Der KI-Hinweis steht direkt unter dem Text, die Quellen-Links in eigener Zeile darunter; „translated“ trägt das KI-Icon. Grenzen: 60 neue Übersetzungen je Stunde und IP, 600 am Tag. Der Hinweis „AI translation“ erscheint nicht mehr unter dem deutschen Original. Datenschutzerklärung angepasst. **Warum:** Wer kein Deutsch kann, soll den Beleg ohne Zusatzklick lesen. |
 | v0.128.1 | **Fix: sieben Funde aus dem Sicherheits-Audit**: MCP-Limits gelten für das Konto (Verbrauch aller Schlüssel, auch widerrufener; neue Schlüssel erben das niedrigste Limit), parallele Aufrufe zählen sofort mit. Der Kreativ-Modus begrenzt auch den Abschnitt auf 20.000 Zeichen. PDF- und Audio-Downloads enden bei 200 MB, Autorenfotos bei 20 MB; die Texterkennung verarbeitet höchstens 1.000 Seiten und rendert Seite für Seite. Änderungen an Konten sind gegen gleichzeitige Logins gesperrt. Eine Konversation wird nur noch aus einem Link übernommen, den derselbe Browser erzeugt hat. **Warum:** Limits ließen sich mit einem neuen Schlüssel umgehen, und ein fremder Link konnte erfundene Antworten als eigene zeigen. |
 | v0.128.0 | **Link-Vorschau für Social Media** (Idee 1aa948bc): Geteilte Links auf Startseite, Kreativ-Modus, Explore und Quellen zeigen jetzt ein großes Vorschaubild (Startseite mit Eingabefeld, 1200 × 630) statt des App-Symbols. Vorschau-Agenten (LinkedIn, X, Facebook, WhatsApp, Slack, Telegram, Discord) dürfen laut `robots.txt` die Seiten lesen, nicht `/api/`; `noindex` und die Sperre der KI-Crawler bleiben. **Warum:** Die Bildadresse war relativ, und `robots.txt` sperrte auch Vorschau-Agenten. 3279 pytest, 211 Node-Tests. |
 | v0.127.2 | **Fix: Hinweis zum Volltext für Gäste**: In der Leseansicht (Auge) lesen Gäste jetzt „Den Volltext sehen nur angemeldete Nutzer:innen“ statt „kein Volltext hinterlegt“. Wer den Volltext sieht, ist unverändert. **Warum:** Der Volltext ist vorhanden, Gäste bekommen ihn nur wegen des Crawler-Schutzes nicht. |

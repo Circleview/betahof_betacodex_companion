@@ -43,168 +43,155 @@ beforeEach(() => {
   };
 });
 
-function mount(src = SRC()) {
+// Übersetzung startet beim Bauen der Karte; mount wartet, bis sie (oder der Fehler) da ist.
+async function mount(src = SRC(), opts = {}) {
   const shown = [];
-  const box = buildSourceTranslation(src, { showText: (text) => shown.push(text), aiIcon: () => installDomEl() });
-  return { box, shown, src };
+  const box = buildSourceTranslation(src, { showText: (r) => shown.push(r && r.translation), aiIcon: () => installDomEl(), ...opts });
+  const loading = box && button(box).textContent;
+  await tick();
+  return { box, shown, src, loading };
 }
 const installDomEl = () => globalThis.document.createElement('span');
 
-test('kein Knopf: DE-Oberfläche, englische Quelle, ohne chunk_id, geschützt, gelöscht, ohne Text', () => {
-  assert.ok(mount().box);
+test('keine Übersetzung: DE-Oberfläche, englische Quelle, ohne chunk_id, geschützt, gelöscht, ohne Text', async () => {
   globalThis.__lang = 'de';
-  assert.equal(mount().box, null);
+  assert.equal((await mount()).box, null);
   globalThis.__lang = 'en';
-  assert.equal(mount({ ...SRC(), text_lang: 'en' }).box, null);
-  assert.equal(mount({ ...SRC(), text_lang: null }).box, null);
-  assert.equal(mount({ ...SRC(), chunk_id: undefined }).box, null);
-  assert.equal(mount({ ...SRC(), restricted: true }).box, null);
-  assert.equal(mount({ ...SRC(), deleted: true }).box, null);
-  assert.equal(mount({ ...SRC(), text: '' }).box, null);
+  for (const extra of [{ text_lang: 'en' }, { text_lang: null }, { chunk_id: undefined }, { restricted: true }, { deleted: true }, { text: '' }]) {
+    assert.equal((await mount({ ...SRC(), ...extra })).box, null);
+  }
+  assert.equal(calls.length, 0);
+  assert.deepEqual(globalThis.__tracked, []);
 });
 
-test('Klick holt die Übersetzung (POST mit chunk_id und angezeigtem Text) und ersetzt den Text; zweiter Klick zeigt das Original', async () => {
-  const { box, shown } = mount();
+test('Öffnen übersetzt sofort ohne Klick; Knopf wechselt zwischen Übersetzung und Original', async () => {
+  const { box, shown, loading } = await mount(SRC(), { excerpt: 'Wichtiger Satz hier.', quote: 'Satz' });
   const btn = button(box);
-  assert.equal(btn.textContent.includes('common.translateButton'), true);
-  await btn.dispatch('click');
+  const EN = '# Chapter\nThis is the original text. Important sentence here.';
+  assert.equal(loading, 'common.translateLoading');
   assert.equal(calls.length, 1);
   assert.equal(calls[0].url, '/api/chunk-translation');
   assert.equal(calls[0].method, 'POST');
-  assert.deepEqual(JSON.parse(calls[0].body), { chunk_id: 'c1', text: SRC().text });
-  assert.deepEqual(shown, ['# Chapter\nThis is the original text. Important sentence here.']);
+  assert.deepEqual(JSON.parse(calls[0].body), { chunk_id: 'c1', text: SRC().text, excerpt: 'Wichtiger Satz hier.', quote: 'Satz' });
+  assert.deepEqual(shown, ['', EN], 'beim Laden kein fremdsprachiger Text');
   assert.ok(texts(box).includes('common.translateNote|{"lang":"German"}'), 'Hinweis nennt die Sprache aus text_lang');
-  assert.ok(btn.textContent.includes('common.translateShowOriginal'));
+  assert.equal(btn.textContent, 'common.translateShowOriginal|{"lang":"German"}');
   assert.equal(btn.title, 'common.translateShowOriginalTitle');
+  const note = find(box, (e) => e.className === 'source-translation-note');
+  assert.equal(note.hidden, false);
   await btn.dispatch('click');
-  assert.deepEqual(shown.at(-1), null, 'null = Original mit Markierung');
-  assert.ok(btn.textContent.includes('common.translateButton'));
+  assert.equal(shown.at(-1), null, 'null = Original mit Markierung');
+  assert.equal(note.hidden, true);
+  assert.equal(btn.textContent, 'common.translateButton');
+  await btn.dispatch('click');
+  assert.equal(shown.at(-1), EN);
+  assert.equal(calls.length, 1, 'zurück zur Übersetzung ohne neuen Aufruf');
 });
 
 test('Hinweis nennt die Sprache der Quelle, nicht fest Deutsch', async () => {
-  const { box } = mount({ ...SRC(), text_lang: 'fr' });
-  await button(box).dispatch('click');
+  const { box } = await mount({ ...SRC(), text_lang: 'fr' });
   assert.ok(texts(box).includes('{"lang":"French"}'));
 });
 
-test('erneutes Öffnen lädt nicht neu (Cache je chunk_id), Doppelklick löst nur einen Aufruf aus', async () => {
-  const first = mount({ ...SRC(), chunk_id: 'ccache' });
-  const b = button(first.box);
-  await Promise.all([b.dispatch('click'), b.dispatch('click')]);
+test('gleiche Stelle wird nur einmal geladen, auch gleichzeitig; andere Stelle oder anderer Text neu', async () => {
+  const src = { ...SRC(), chunk_id: 'ccache' };
+  await Promise.all([mount(src), mount(src)]);
+  await mount(src);
   assert.equal(calls.length, 1);
-  const again = mount({ ...SRC(), chunk_id: 'ccache' });
-  await button(again.box).dispatch('click');
-  assert.equal(calls.length, 1);
-  assert.equal(again.shown.length, 1);
+  await mount(src, { excerpt: 'Wichtiger Satz hier.' });
+  assert.equal(calls.length, 2);
+  await mount({ ...src, text: 'Ein geänderter Ausschnitt mit anderem Text.' });
+  assert.equal(calls.length, 3);
 });
 
-test('Fehler: Original bleibt stehen, Meldung sichtbar, neuer Versuch möglich', async () => {
+test('Fehler: Original erscheint, Meldung sichtbar, neuer Versuch per Knopf', async () => {
   respond = () => json({ detail: 'Übersetzung gerade nicht möglich' }, 502);
-  const { box, shown } = mount({ ...SRC(), chunk_id: 'cfail' });
+  const { box, shown } = await mount({ ...SRC(), chunk_id: 'cfail' });
   const btn = button(box);
-  await btn.dispatch('click');
-  assert.deepEqual(shown, []);
+  assert.deepEqual(shown, ['', null]);
   assert.equal(status(box).textContent, 'Übersetzung gerade nicht möglich');
   assert.equal(btn.disabled, false);
-  assert.ok(btn.textContent.includes('common.translateButton'));
+  assert.equal(btn.textContent, 'common.translateButton');
   respond = () => json({ translation: 'Done' });
   await btn.dispatch('click');
   assert.equal(calls.length, 2);
-  assert.deepEqual(shown, ['Done']);
+  assert.equal(shown.at(-1), 'Done');
   assert.equal(status(box).textContent, '');
 });
 
 test('Fehler ohne lesbare Meldung: Standardtext; Netzwerkfehler ebenso', async () => {
   respond = () => new Response('kaputt', { status: 502 });
-  const a = mount({ ...SRC(), chunk_id: 'cx1' });
-  await button(a.box).dispatch('click');
-  assert.equal(status(a.box).textContent, 'common.translateError');
+  assert.equal(status((await mount({ ...SRC(), chunk_id: 'cx1' })).box).textContent, 'common.translateError');
   respond = () => { throw new TypeError('Failed to fetch'); };
-  const b = mount({ ...SRC(), chunk_id: 'cx2' });
-  await button(b.box).dispatch('click');
-  assert.equal(status(b.box).textContent, 'common.translateError');
+  assert.equal(status((await mount({ ...SRC(), chunk_id: 'cx2' })).box).textContent, 'common.translateError');
   respond = () => json({ detail: [{ msg: 'x' }] }, 422);
-  const c = mount({ ...SRC(), chunk_id: 'cx3' });
-  await button(c.box).dispatch('click');
-  assert.equal(status(c.box).textContent, 'common.translateError');
+  assert.equal(status((await mount({ ...SRC(), chunk_id: 'cx3' })).box).textContent, 'common.translateError');
 });
 
-test('veralteter Ausschnitt: Server antwortet 409, dessen Meldung erscheint, nichts wird ersetzt', async () => {
-  respond = () => json({ detail: 'This source has changed since your answer. Please ask again.' }, 409);
-  const { box, shown } = mount({ ...SRC(), chunk_id: 'cold' });
-  await button(box).dispatch('click');
-  assert.deepEqual(shown, []);
-  assert.equal(status(box).textContent, 'This source has changed since your answer. Please ask again.');
-});
-
-test('gleiche chunk_id, anderer Text: neue Anfrage statt Cache-Treffer', async () => {
-  const a = mount({ ...SRC(), chunk_id: 'ckey' });
-  await button(a.box).dispatch('click');
-  const b = mount({ ...SRC(), chunk_id: 'ckey', text: 'Ein geänderter Ausschnitt mit anderem Text.' });
-  await button(b.box).dispatch('click');
-  assert.equal(calls.length, 2);
-  assert.equal(JSON.parse(calls[1].body).text, 'Ein geänderter Ausschnitt mit anderem Text.');
-});
-
-test('Zählung: cite_translate einmal je Karte, auch bei Fehler, Zurückschalten zählt nicht', async () => {
+test('Zählung: cite_translate einmal je geöffneter Karte, auch bei Fehler; Umschalten zählt nicht', async () => {
   respond = () => json({ detail: 'x' }, 502);
-  const { box } = mount({ ...SRC(), chunk_id: 'ccount' });
-  const btn = button(box);
-  await btn.dispatch('click');
+  const { box } = await mount({ ...SRC(), chunk_id: 'ccount' });
   respond = () => json({ translation: 'T' });
-  await btn.dispatch('click');
-  await btn.dispatch('click'); // zurück zum Original
-  await btn.dispatch('click'); // erneut übersetzen
+  for (let i = 0; i < 3; i += 1) await button(box).dispatch('click');
   assert.deepEqual(globalThis.__tracked, [['cite_translate', 'L1']]);
-  const other = mount({ ...SRC(), chunk_id: 'ccount2' });
-  await button(other.box).dispatch('click');
+  await mount({ ...SRC(), chunk_id: 'ccount2' });
   assert.equal(globalThis.__tracked.length, 2);
 });
 
 test('Quellenobjekt bleibt unverändert (kein Übersetzungstext in Speicher oder Handoff)', async () => {
   const src = { ...SRC(), chunk_id: 'cstore' };
   const before = JSON.stringify(src);
-  const { box } = mount(src);
-  await button(box).dispatch('click');
+  await mount(src);
   assert.equal(JSON.stringify(src), before);
 });
 
 // ---- Karte (buildSourceInfo): Text wird ersetzt, HTML bleibt Text, Original samt Markierung kehrt zurück ----
-test('Karte: Übersetzung ersetzt Kapitel und Text, HTML erscheint als Text, Rückweg zeigt die Markierung', async () => {
-  respond = () => json({ translation: '# Chapter <b>x</b>\nBody <img src=x onerror=alert(1)>' });
+test('Karte: Übersetzung steht sofort da, mit Markierung und Anführungszeichen; HTML bleibt Text; Original per Klick', async () => {
+  respond = () => json({ translation: '# Chapter <b>x</b>\nBody <img src=x onerror=alert(1)> Important.', highlight: 'Important.' });
   const src = { ...SRC(), chunk_id: 'ccard' };
   const card = buildSourceInfo(src, 'Wichtiger Satz hier.');
   const excerpt = find(card, (e) => e.className === 'citation-card-text');
-  const marks = () => descendants(excerpt).filter((e) => e.className === 'citation-highlight');
-  assert.equal(marks().length, 1);
-  const quotes = () => descendants(excerpt).filter((e) => e.title === 'common.sourceQuoteTooltip').length;
-  assert.equal(quotes(), 1);
+  const marks = () => descendants(excerpt).filter((e) => e.className === 'citation-highlight').map((e) => e.textContent);
+  const titled = (title) => descendants(excerpt).filter((e) => e.title === title).length;
   const host = find(card, (e) => e.className === 'citation-card-body');
-  assert.equal(host.lang, 'de');
-  const btn = button(find(card, (e) => e.className === 'source-translation'));
-  await btn.dispatch('click');
+  assert.ok(!texts(excerpt).includes('Originaltext'), 'beim Laden kein Deutsch');
+  await tick();
   assert.equal(host.lang, 'en');
   const shownText = texts(excerpt);
-  assert.equal(quotes(), 0); // Übersetzung ist kein wörtliches Zitat
   assert.ok(shownText.includes('Chapter <b>x</b>') && shownText.includes('Body <img src=x onerror=alert(1)>'));
-  assert.equal(marks().length, 0);
-  assert.ok(!texts(excerpt).includes('Originaltext'));
   assert.equal(descendants(excerpt).some((e) => (e.innerHTML || '').includes('onerror')), false);
-  await btn.dispatch('click');
-  assert.equal(marks().length, 1);
-  assert.equal(marks()[0].textContent, 'Wichtiger Satz hier.');
+  assert.deepEqual(marks(), ['Important.']);
+  assert.deepEqual([titled('common.translatedQuoteTooltip'), titled('common.sourceQuoteTooltip')], [1, 0]);
+  await button(find(card, (e) => e.className === 'source-translation')).dispatch('click');
+  assert.equal(host.lang, 'de');
+  assert.deepEqual(marks(), ['Wichtiger Satz hier.']);
+  assert.deepEqual([titled('common.translatedQuoteTooltip'), titled('common.sourceQuoteTooltip')], [0, 1]);
   assert.ok(texts(excerpt).includes('Originaltext'));
 });
 
-test('Karte: lange Übersetzung wird an der Stelle des Zitats gekürzt, übersetzt wird der ganze Chunk', async () => {
+test('Karte: Reihenfolge Text, KI-Hinweis, eigene Zeile mit den Quellen-Links', () => {
+  const card = buildSourceInfo({ ...SRC(), chunk_id: 'corder', url: 'https://beispiel.org/a' }, null);
+  const order = card.children.map((e) => e.className).slice(-3);
+  assert.deepEqual(order, ['citation-card-text', 'source-translation', 'citation-card-text citation-card-links']);
+  const links = (el) => descendants(el).filter((e) => e.tagName === 'A').length;
+  assert.deepEqual([links(card.children.at(-3)), links(card.children.at(-1))], [0, 2]);
+});
+
+test('Karte: lange Quelle schickt nur die gezeigte Stelle samt Zitat, „…“ wie im Original', async () => {
   const many = (word) => Array.from({ length: 80 }, (_, i) => `${word} ${i} bringt etwas Text mit.`).join(' ');
-  respond = () => json({ translation: many('Sentence') });
+  respond = () => json({ translation: 'x'.repeat(1600), highlight: null });
   const src = { ...SRC(), chunk_id: 'clang', text: many('Satz') };
   const card = buildSourceInfo(src, 'Satz 60 bringt etwas Text mit.');
+  await tick();
+  const body = JSON.parse(calls[0].body);
+  assert.equal(body.text, src.text);
+  assert.equal(body.quote, 'Satz 60 bringt etwas Text mit.');
+  assert.ok(src.text.includes(body.excerpt) && body.excerpt.includes(body.quote) && body.excerpt.length <= 1250);
   const host = find(card, (e) => e.className === 'citation-card-body');
-  await button(find(card, (e) => e.className === 'source-translation')).dispatch('click');
-  const shown = texts(host);
-  assert.ok(shown.includes('Sentence 60 ') && !shown.includes('Sentence 10 ') && shown.length < 1300);
+  assert.ok(texts(host).includes(`… ${'x'.repeat(1600)}`), 'Übersetzung wird nicht noch einmal gekürzt');
+  const last = buildSourceInfo({ ...src, chunk_id: 'cend' }, 'Satz 79 bringt etwas Text mit.');
+  await tick();
+  assert.ok(!texts(find(last, (e) => e.className === 'citation-card-body')).includes('x …'));
 });
 
 test('Karte: DE-Oberfläche und englische Quelle bekommen keinen Knopf', () => {

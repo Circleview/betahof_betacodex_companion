@@ -433,6 +433,9 @@ class ChunkTranslationIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     chunk_id: str = Field(min_length=1, max_length=200)
     text: str = Field(min_length=1, max_length=20000)
+    # Gezeigte Stelle und Zitat darin, beide wörtlich aus text (sonst 409). Ohne excerpt: ganzer Chunk (ältere offene Tabs).
+    excerpt: Optional[str] = Field(None, max_length=20000)
+    quote: Optional[str] = Field(None, max_length=20000)
 
 
 class SpeechIn(BaseModel):

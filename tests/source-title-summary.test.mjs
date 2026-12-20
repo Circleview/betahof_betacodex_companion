@@ -97,8 +97,7 @@ test('KI-Übersetzung und Zusammenfassung stören sich nicht', async () => {
   globalThis.fetch = async () => new Response(JSON.stringify({ translation: 'Translated text.' }), { status: 200 });
   const card = buildSourceInfo(SRC({ chunk_id: 'cboth' }), null);
   await toggle(card).dispatch('click');
-  const tbtn = find(card, (e) => e.className === 'source-translation-btn');
-  await tbtn.dispatch('click');
+  await new Promise((r) => setTimeout(r, 10)); // Übersetzung startet von selbst
   assert.equal(panel(card).hidden, false);
   assert.ok(texts(find(card, (e) => e.className === 'citation-card-text')).includes('Translated text.'));
   await toggle(card).dispatch('click');

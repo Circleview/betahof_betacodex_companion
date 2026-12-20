@@ -2,7 +2,7 @@ import { areaOf, logIdOf, track } from '/source-tracking.js?v=ec21da55';
 import { t, getLang } from '/i18n.js';
 import { renderMarkdown } from '/markdown.js';
 import { currentUserEmail, hasRole } from '/auth.js';
-import { displayTitle, isHiddenForLang, translatedBadge, isForeignText, languageName, sourceLinks, buildSourceLinkEls } from '/source-lang.js';
+import { MAGIC_ICON, displayTitle, isHiddenForLang, translatedBadge, isForeignText, languageName, sourceLinks, buildSourceLinkEls } from '/source-lang.js';
 import { buildSourceTranslation } from '/source-translation.js';
 import { createConversationHandoffToken } from '/conversation-handoff.js';
 
@@ -46,12 +46,6 @@ const WEB_FALLBACK_ICON =
   '<circle cx="12" cy="12" r="9"></circle>' +
   '<ellipse cx="12" cy="12" rx="4" ry="9"></ellipse>' +
   '<line x1="3" y1="12" x2="21" y2="12"></line>' +
-  "</svg>";
-
-const MAGIC_ICON =
-  '<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" stroke="none">' +
-  '<path d="M12 2l1.8 5.2L19 9l-5.2 1.8L12 16l-1.8-5.2L5 9l5.2-1.8L12 2z"></path>' +
-  '<path d="M19 13l.9 2.1L22 16l-2.1.9L19 19l-.9-2.1L16 16l2.1-.9L19 13z"></path>' +
   "</svg>";
 
 const EDIT_ICON =
@@ -607,12 +601,11 @@ export function excerptWindow(text, [start, end], max = EXCERPT_MAX_CHARS) {
   return [from, to];
 }
 
-// position (0-1): geschätzte Stelle des Zitats, wenn es im Text nicht vorkommt (KI-Übersetzung).
-function appendTextWithHighlight(container, text, highlight, position = 0) {
+// cut: Text ist schon der fertige Ausschnitt (KI-Übersetzung), {before, after} = dort fehlt Text ("…").
+function appendTextWithHighlight(container, text, highlight, cut = null) {
   const range = highlight ? findHighlightRange(text, highlight) : null;
-  const middle = Math.round(text.length * position);
-  const [start, end] = range || [middle, middle];
-  const [from, to] = excerptWindow(text, [start, end]);
+  const [start, end] = range || [0, 0];
+  const [from, to] = cut ? [0, text.length] : excerptWindow(text, [start, end]);
   const add = (part) => {
     // Überschriften mitten im Ausschnitt als Kapitelzeile statt als rohes "## 7 ..." (ungerade Teile = Titel).
     part.split(/^#{1,3} (\S[^\n]*)\n?/m).forEach((piece, i) => {
@@ -624,8 +617,8 @@ function appendTextWithHighlight(container, text, highlight, position = 0) {
       container.appendChild(chapter);
     });
   };
-  const before = (from > 0 ? '… ' : '');
-  const after = (to < text.length ? ' …' : '');
+  const before = (cut ? cut.before : from > 0) ? '… ' : '';
+  const after = (cut ? cut.after : to < text.length) ? ' …' : '';
   if (!range) {
     add(before + text.slice(from, to) + after);
     return;
@@ -722,11 +715,11 @@ export function buildSourceInfo(s, highlight) {
   // Idee daea2459: Textteil in eigenem Träger, damit die KI-Übersetzung ihn ersetzen kann.
   const host = document.createElement('span');
   host.className = 'citation-card-body';
-  function fillExcerpt(text, hl, position) {
+  function fillExcerpt(text, hl, cut) {
     const { heading: chapter, body, highlight: bodyHighlight } = prepareExcerpt(text, hl);
     host.replaceChildren();
-    // Nur vor dem Original: die KI-Übersetzung ist kein wörtliches Zitat und trägt ihr eigenes KI-Symbol.
-    const quoteIcon = text && text === s.text ? [aiIcon('common.sourceQuoteTooltip', QUOTE_ICON), ' '] : [];
+    // Auch vor der KI-Übersetzung (Nutzerwunsch 2026-12-20), dort mit eigenem Tooltip: kein wörtlicher Text.
+    const quoteIcon = text ? [aiIcon(cut ? 'common.translatedQuoteTooltip' : 'common.sourceQuoteTooltip', QUOTE_ICON), ' '] : [];
     if (!chapter) host.append(...quoteIcon);
     if (chapter) {
       const chapterEl = document.createElement('strong');
@@ -734,33 +727,39 @@ export function buildSourceInfo(s, highlight) {
       chapterEl.append(...quoteIcon, chapter);
       host.appendChild(chapterEl);
     }
-    appendTextWithHighlight(host, body, bodyHighlight, position);
+    if (text) appendTextWithHighlight(host, body, bodyHighlight, cut);
   }
   fillExcerpt(s.text, highlight);
   if (isForeignText(s)) host.lang = s.text_lang;
   excerpt.appendChild(host);
   wrapper.appendChild(excerpt);
+  // Übersetzt wird genau die Stelle, die auch das Original zeigt.
+  const original = prepareExcerpt(s.text || '', highlight);
+  const quoteRange = original.highlight ? findHighlightRange(original.body, original.highlight) : null;
+  const [from, to] = excerptWindow(original.body, quoteRange || [0, 0]);
   const translation = buildSourceTranslation(s, {
+    excerpt: original.body.slice(from, to),
+    quote: quoteRange ? original.body.slice(...quoteRange) : '',
     aiIcon: () => aiIcon('common.translateAiTooltip'),
-    showText: (text) => {
-      if (text == null) {
-        fillExcerpt(s.text, highlight);
-      } else {
-        // In der Übersetzung ist das Zitat nicht auffindbar: gleiche relative Stelle zeigen.
-        const original = prepareExcerpt(s.text, highlight);
-        const range = original.highlight && findHighlightRange(original.body, original.highlight);
-        fillExcerpt(text, null, range ? (range[0] + range[1]) / 2 / original.body.length : 0);
-      }
-      host.lang = text == null ? s.text_lang : 'en';
+    showText: (result) => {
+      if (result) fillExcerpt(result.translation, result.highlight, { before: from > 0, after: to < original.body.length });
+      else fillExcerpt(s.text, highlight);
+      host.lang = result ? 'en' : s.text_lang;
     },
   });
-  if (translation) wrapper.appendChild(translation);
+  // Reihenfolge in der EN-UI: Text, KI-Hinweis, eigene Zeile mit den Quellen-Links. Sonst hängen sie am Text.
+  let linkRow = excerpt;
+  if (translation) {
+    linkRow = document.createElement('p');
+    linkRow.className = 'citation-card-text citation-card-links';
+    wrapper.append(translation, linkRow);
+  }
 
   // Nutzerwunsch (2026-09-23): eine Quelle mit erkanntem defektem Link soll
   // nirgendwo mehr verlinkt werden, auch nicht hier am Ende des Chunk-
   // Ausschnitts.
   // citation-excerpt-link: bei offener Zusammenfassung ausgeblendet, dort stehen dieselben Links (style.css).
-  excerpt.append(...buildSourceLinkEls(s, { iconHtml: EXTERNAL_LINK_ICON, className: 'external-link citation-excerpt-link', labeled: true }));
+  linkRow.append(...buildSourceLinkEls(s, { iconHtml: EXTERNAL_LINK_ICON, className: 'external-link citation-excerpt-link', labeled: true }));
   // Web-Fallback-Chunks stehen NICHT im Quellenverzeichnis (kein
   // sources.json-Eintrag) - appendSourceLink würde auf einen 404 verlinken.
   // Der direkte Link zur Original-URL oben deckt "Quelle im Internet
@@ -770,7 +769,7 @@ export function buildSourceInfo(s, highlight) {
   if (s.is_web_fallback) {
     appendExcludeWebPageButton(excerpt, s);
   } else {
-    appendSourceLink(excerpt, s);
+    appendSourceLink(linkRow, s);
   }
 
   return wrapper;

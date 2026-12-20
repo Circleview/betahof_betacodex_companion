@@ -942,7 +942,7 @@ def test_regression_view_and_edit_source_links_are_mutually_exclusive():
     Das Auge steht seit v0.127.1 in der Titelzeile (appendTitleText), für alle Rollen."""
     js_source = _question_js_source()
 
-    assert "appendSourceLink(excerpt, s)" in js_source
+    assert "appendSourceLink(linkRow, s)" in js_source
     assert "appendSourceLink(p, s)" in js_source
     assert "appendEditSourceLink(excerpt, s.source_id)" not in js_source
     assert "appendEditSourceLink(p, s.source_id)" not in js_source
@@ -5615,6 +5615,9 @@ def test_source_lang_translated_badge_only_for_foreign_text_in_en_ui():
         "text": "common.translatedBadge",
         "title": "common.translatedTitleTooltip",
     }
+    icons = lambda src: _run_lang("en", f"translatedBadge({json.dumps(src)}).querySelectorAll('.source-summary-icon').length")  # noqa: E731
+    assert icons(_lang_src()) == 1
+    assert icons(_lang_src(title_en_ai_generated=False)) == 0  # von Hand gepflegter Titel
     assert badge("de", _lang_src()) is None
     assert badge("en", _lang_src(text_lang="en")) is None
     assert badge("en", _lang_src(text_lang=None)) is None
@@ -6886,3 +6889,9 @@ def test_summaries_follow_automatic_language_switch_for_all_chunks():
     body = _function_body(js, "refreshCitedSourceSummaries")
     assert "conversationHistory.forEach((turn) => (turn.sources || []).forEach(update));" in body
     assert "if (getLang() !== lang) return;" in body
+
+
+def test_hidden_translation_note_stays_hidden_despite_display_flex():
+    """v0.128.2: display: flex am Hinweis hob das hidden-Attribut auf, „AI translation“ stand unter dem Original."""
+    css = (STATIC_DIR / "style.css").read_text()
+    assert re.search(r"\.citation-card-content \.source-translation \[hidden\] \{\s*display: none;", css)

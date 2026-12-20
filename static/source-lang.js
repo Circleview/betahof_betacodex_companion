@@ -1,5 +1,11 @@
 import { getLang, t } from '/i18n.js';
 
+export const MAGIC_ICON =
+  '<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" stroke="none">' +
+  '<path d="M12 2l1.8 5.2L19 9l-5.2 1.8L12 16l-1.8-5.2L5 9l5.2-1.8L12 2z"></path>' +
+  '<path d="M19 13l.9 2.1L22 16l-2.1.9L19 19l-.9-2.1L16 16l2.1-.9L19 13z"></path>' +
+  "</svg>";
+
 // Gemeinsame Quellen-Sprachlogik für question.js (Chat) und creative.js
 // (Kreativmodus) - bewusst eigenes Modul: question.js hat Top-Level-Code und
 // darf nicht von creative.js importiert werden. Wirkt nur in der EN-UI und
@@ -124,7 +130,14 @@ export function translatedBadge(s) {
   if (!isForeignText(s)) return null;
   const badge = document.createElement('span');
   badge.className = 'source-translated-badge';
-  badge.textContent = t('common.translatedBadge');
   badge.title = t('common.translatedTitleTooltip');
+  // KI-Icon wie bei Zusammenfassungen: nicht bei von Hand gepflegtem Titel.
+  if (s.title_en && s.title_en_ai_generated !== false) {
+    const icon = document.createElement('span');
+    icon.className = 'source-summary-icon';
+    icon.innerHTML = MAGIC_ICON;
+    badge.appendChild(icon);
+  }
+  badge.appendChild(document.createTextNode(t('common.translatedBadge')));
   return badge;
 }
