@@ -189,12 +189,120 @@ def test_next_without_answer_text_or_links_changes_nothing(http):
 
 # --- Admin ---
 
-def test_admin_question_log_routes_do_not_output_variant_sources(http):
-    users.invite_user("admin@test.local", users.SYSTEM_ADMIN, invited_by="test")
-    http.cookies.set(auth.SESSION_COOKIE_NAME, auth.create_session_token("admin@test.local"))
+def as_role(http, role, email="x@test.local"):
+    users.invite_user(email, role, invited_by="test")
+    http.cookies.set(auth.SESSION_COOKIE_NAME, auth.create_session_token(email))
+
+
+def as_admin(http):
+    as_role(http, users.SYSTEM_ADMIN, "admin@test.local")
+
+
+def detail(http, eid, lang="de"):
+    return http.get(f"/api/question-log/{eid}", headers={"X-Lang": lang})
+
+
+def test_admin_question_log_list_has_no_variant_sources(http):
+    as_admin(http)
+    seed(sources={k: [src(1)] for k in "abc"})
+    body = json.dumps(http.get("/api/question-log").json())
+    assert "variant_sources" not in body and "Volltext 1" not in body
+
+
+def test_admin_detail_returns_sources_per_variant(http):
+    as_admin(http)
+    eid = seed(sources={"a": [src(1)], "b": [src(1, source_id="s1")], "c": []})
+    body = detail(http, eid).json()
+    vs = body["variant_sources"]
+    assert [s["title"] for s in vs["a"]] == ["Titel 1"] and vs["a"][0]["text"] == "Volltext 1"
+    assert vs["a"][0]["summary"] == "Zusammenfassung DE" and vs["c"] == []
+    assert "images" not in vs["a"][0] and "NICHT SPEICHERN" not in json.dumps(body)
+
+
+def test_detail_summary_follows_the_language_header(http):
+    as_admin(http)
     eid = seed(sources={k: [src(1)] for k in "abc"})
-    for body in (http.get("/api/question-log").json(), [http.get(f"/api/question-log/{eid}").json()]):
-        assert "variant_sources" not in json.dumps(body) and "Volltext 1" not in json.dumps(body)
+    assert detail(http, eid, "en").json()["variant_sources"]["a"][0]["summary"] == "Summary EN"
+
+
+@pytest.mark.parametrize("role", [users.QUELLEN_PFLEGER, users.ANTWORT_PRUEFER])
+def test_detail_forbidden_for_other_roles(http, role):
+    eid = seed(sources={k: [src(1)] for k in "abc"})
+    as_role(http, role)
+    assert detail(http, eid).status_code == 403
+
+
+def test_detail_forbidden_for_guest(http):
+    eid = seed(sources={k: [src(1)] for k in "abc"})
+    assert detail(http, eid).status_code in (401, 403)
+
+
+def test_detail_deleted_source_has_no_text_and_is_marked(http):
+    as_admin(http)
+    eid = seed(sources={k: [src(9, source_id="weg", text="alter Text", highlighted_texts=["GEHEIME-PASSAGE"])] for k in "abc"})
+    r = detail(http, eid)
+    s = r.json()["variant_sources"]["b"][0]
+    assert s["deleted"] is True and s["text"] == "" and s["highlighted_texts"] == []
+    assert "GEHEIME-PASSAGE" not in r.text and "alter Text" not in r.text
+
+
+def test_detail_restricted_source_only_cut(http):
+    as_admin(http)
+    long = "Wort " * 400
+    eid = seed(sources={k: [src(2, text=long, highlighted_texts=["Stelle 2"])] for k in "abc"}, texts=("A [1]",) * 3)
+    s = detail(http, eid).json()["variant_sources"]["a"][0]
+    assert s["restricted"] is True and long not in s["text"]
+
+
+def test_detail_broken_source_set_keeps_answer_readable_without_raw_data(http):
+    as_admin(http)
+    eid = seed(sources={k: [{"title": "T", "text": "ROHDATEN-GEHEIM"}] for k in "abc"}, texts=("Antwort A", "B", "C"))
+    r = detail(http, eid)
+    assert r.status_code == 200 and r.json()["variants"]["a"] == "Antwort A"
+    assert r.json()["variant_sources"]["a"] == [] and "ROHDATEN-GEHEIM" not in r.text
+
+
+def test_detail_old_entry_without_variant_sources(http):
+    as_admin(http)
+    eid = question_log.log_question("Alt", None, first=True)
+    r = detail(http, eid)
+    assert r.status_code == 200 and not r.json().get("variant_sources")
+
+
+def test_detail_web_link_becomes_number_in_answer_and_variants_alike(http):
+    as_admin(http)
+    web = src(5, source_id="web:abc", chunk_id="web:abc", url="https://web.example/a", text="", is_web_fallback=True)
+    text = "Mehr bei [Der Artikel](https://web.example/a)."
+    eid = seed(sources={k: [web] for k in "abc"}, texts=(text,) * 3)
+    question_log.set_answer(eid, text, "a")
+    body = detail(http, eid).json()
+    assert all(v == "Mehr bei Der Artikel [1]." for v in body["variants"].values())
+    assert body["answer"] == "Mehr bei Der Artikel [1]."
+
+
+def test_detail_played_answer_converts_with_sources_of_played_variant(http):
+    as_admin(http)
+    web = src(5, source_id="web:abc", chunk_id="web:abc", url="https://web.example/a", text="", is_web_fallback=True)
+    text = "Mehr bei [Der Artikel](https://web.example/a)."
+    eid = seed(sources={"a": [src(1)], "b": [web], "c": [src(1)]}, texts=("x", text, "z"))
+    question_log.set_answer(eid, text, "b")
+    assert detail(http, eid).json()["answer"] == "Mehr bei Der Artikel [1]."
+
+
+def test_detail_does_not_change_the_stored_entry(http):
+    as_admin(http)
+    web = src(5, source_id="web:abc", chunk_id="web:abc", url="https://web.example/a", text="", is_web_fallback=True)
+    eid = seed(sources={k: [web, src(9, source_id="weg")] for k in "abc"}, texts=("[L](https://web.example/a)",) * 3)
+    before = json.dumps(raw(eid), sort_keys=True)
+    detail(http, eid)
+    assert json.dumps(raw(eid), sort_keys=True) == before
+
+
+def test_detail_has_no_reviews_or_reviewer_mails(http):
+    as_admin(http)
+    eid = seed(sources={k: [src(1)] for k in "abc"})
+    r = detail(http, eid)
+    assert "reviews" not in r.json() and "pruefer@" not in r.text
 
 
 # --- Fehler-Check ---
