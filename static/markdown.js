@@ -11,7 +11,7 @@ function escapeHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
-export function renderMarkdown(text, { external = true } = {}) {
+export function renderMarkdown(text, { external = true, links = true } = {}) {
   let html = escapeHtml(text);
   // Nutzerwunsch (2026-08-28): der Konversationsmodus verweist bei
   // Generierungsanfragen per Markdown-Link auf den Kreativ-Modus (siehe
@@ -23,6 +23,7 @@ export function renderMarkdown(text, { external = true } = {}) {
   // "Relativ" = "/" gefolgt von weder "/" noch "\" (sonst fremder Host).
   // external:false: jedes nicht erlaubte Ziel (auch //host, /\host, javascript:) wird zum Linktext.
   html = html.replace(/\[([^[\]]+)\]\(((?:[^\s()]|\([^\s()]*\))+)\)/g, (all, label, url) => {
+    if (!links) return label; // Fragen-Log: kein Link aus dem Antworttext, auch kein interner
     if (url[0] === "/" && !/^\/[\/\\]/.test(url)) return `<a href="${url}">${label}</a>`;
     if (/^https?:\/\//.test(url) && external) return `<a href="${url}">${label}</a>`;
     return external ? all : label;

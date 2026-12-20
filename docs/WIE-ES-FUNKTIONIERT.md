@@ -234,6 +234,9 @@ strikt belegte Antworten braucht, nutzt den Konversationsmodus.
   laufen danach im Hintergrund und landen im Fragen-Log, zusammen mit der Kennung der
   gezeigten Variante. Fällt B oder C vor dem ersten Text aus, antwortet A. Restrisiko
   bei B/C: Texte aus Webseiten können die Antwort lenken (Prompt-Injection).
+  System-Admins sehen im Fragen-Log je Variante die gespeicherten Quellen wie im Chat
+  (nur am Detail, aufbereitet auf den aktuellen Stand der Quellen; gelöschte ohne Text,
+  geschützte nur als Ausschnitt; ältere Einträge ohne Quellen).
 - Die Kostenübersicht zeigt, was welcher Modus kostet. Diese Zahlen bestimmen die
   Modellwahl (Abschnitt 6).
 

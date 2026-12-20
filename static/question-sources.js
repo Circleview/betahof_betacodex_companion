@@ -339,7 +339,7 @@ async function openSourceEditDialog(sourceId) {
 // Verlauf, Seitenleiste und offene Zitat-Karten zeigen denselben Stand.
 // conversationHistory, conversationCitedSources und die Zitat-Buttons teilen
 // sich dieselben Quellen-Objekte - Object.assign reicht für alle drei.
-function updateCitedSource(sourceId, changes) {
+export function updateCitedSource(sourceId, changes) {
   conversationHistory.forEach((turn) =>
     (turn.sources || []).forEach((s) => {
       if (s.source_id === sourceId) Object.assign(s, changes);
@@ -352,9 +352,15 @@ function updateCitedSource(sourceId, changes) {
   document
     .querySelectorAll(`.citation-card-content[data-source-id="${CSS.escape(sourceId)}"]`)
     .forEach((wrapper) => {
-      wrapper.refreshHeading(cited || { source_id: sourceId, ...changes });
+      // Ohne Chat-Zustand (Fragen-Log, Antwortbewertung): die Quelle der Karte selbst aktualisieren.
+      wrapper.refreshHeading(cited || Object.assign(wrapper.source, changes));
       if (changes.deleted) wrapper.querySelector('.citation-card-text .external-link:last-child')?.remove();
     });
+  // Idee bb299e7a: Quellenlisten unter Antworten (die Chat-Seitenleiste baut renderSidebarSources neu auf).
+  document
+    .querySelectorAll(`.chat-sources-list details[data-source-id="${CSS.escape(sourceId)}"]`)
+    .forEach((details) => details.refreshItem?.(changes));
+  document.dispatchEvent(new CustomEvent('source:updated', { detail: { sourceId } }));
 }
 
 // Backlog #75: Gegenstück zu appendEditSourceLink für alle anderen
@@ -388,7 +394,7 @@ function appendViewSourceLink(container, sourceId) {
 function appendSourceLink(container, source) {
   const sourceId = source.source_id;
   // Aus dem Bearbeiten-Dialog gelöscht (updateCitedSource) - Link liefe ins Leere.
-  if (conversationCitedSources.get(sourceId)?.deleted) return;
+  if (source.deleted || conversationCitedSources.get(sourceId)?.deleted) return;
   // Das Auge (Leseansicht) steht in der Titelzeile, siehe appendTitleText.
   if (hasPflegerRole()) appendEditSourceLink(container, sourceId);
 }
@@ -663,6 +669,7 @@ export function buildSourceInfo(s, highlight) {
   const wrapper = document.createElement('div');
   wrapper.className = 'citation-card-content';
   wrapper.dataset.sourceId = s.source_id;
+  wrapper.source = s;
 
   const heading = document.createElement('p');
   heading.className = 'citation-card-heading';
@@ -778,7 +785,7 @@ export function buildSourceInfo(s, highlight) {
 export function buildSourcesList(sources) {
   const sourcesList = document.createElement('ol');
   sourcesList.className = 'chat-sources-list';
-  sources.filter((s) => !isHiddenForLang(s)).forEach((s) => {
+  const buildItem = (s) => {
     const li = document.createElement('li');
     const details = document.createElement('details');
     details.dataset.sourceId = s.source_id;
@@ -804,9 +811,16 @@ export function buildSourcesList(sources) {
       appendSourceLink(p, s);
     }
     details.append(p, ...buildSummaryLinks(s));
+    // Nach dem Bearbeiten-Dialog (updateCitedSource): Eintrag neu bauen, auf/zu bleibt erhalten.
+    details.refreshItem = (changes) => {
+      const next = buildItem(Object.assign(s, changes));
+      next.querySelector('details').open = details.open;
+      li.replaceWith(next);
+    };
     li.appendChild(details);
-    sourcesList.appendChild(li);
-  });
+    return li;
+  };
+  sourcesList.append(...sources.filter((s) => !isHiddenForLang(s)).map(buildItem));
   return sourcesList;
 }
 

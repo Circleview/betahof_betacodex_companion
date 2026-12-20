@@ -25,6 +25,7 @@ from app import usage as usage_log
 from app import users
 from app import main
 from app.models import ChunkRef, ImageRef, VariantenIn
+from app.source_processing import _source_is_missing, _source_lang_fields
 from app.retrieval import (
     _limit_restricted_images, _redact_restricted_refs, _with_images, restricted_excerpt, restricted_passages,
 )
@@ -222,6 +223,9 @@ def save_sources(log_id: str, key: str, dicts, answer_text: str) -> None:
         logging.getLogger("app.main").exception("Quellen von Variante %s nicht gespeichert", key)
 
 
+_CURRENT_KEYS = ("title", "authors", "date", "url", "listen_url", "url_reachable")
+
+
 def _review_answer(answer: dict, current: dict, lang: str) -> None:
     stored = [dict(s) for s in answer["sources"]]
     for s in stored:
@@ -230,10 +234,11 @@ def _review_answer(answer: dict, current: dict, lang: str) -> None:
         if s["is_web_fallback"]:
             continue
         entry = current.get(s["source_id"])
-        if entry is None:
+        if _source_is_missing(current, s["source_id"]):  # auch weich gelöscht (deleted_at)
             s["text"], s["highlighted_texts"], s["deleted"] = "", [], True
             continue
-        s["restricted"] = bool(entry.get("restricted"))
+        s.update({k: entry[k] for k in _CURRENT_KEYS if k in entry})  # Idee bb299e7a: bearbeiteter Titel/Link gilt
+        s.update({k: v for k, v in _source_lang_fields(entry).items() if k in entry or k == "restricted"})
         s["summary"] = entry.get(f"summary_{lang}") or None
         s["summary_ai_generated"] = entry.get(f"summary_ai_generated_{lang}", True)
         if entry.get("restricted"):
@@ -247,7 +252,7 @@ def _review_answer(answer: dict, current: dict, lang: str) -> None:
 
 def review_view(view: dict, lang: str) -> dict:
     """Blinde Bewertung: Quellen je Antwort auf den aktuellen Stand der Quellen bringen
-    (Zusammenfassung nach Sprache, geschützt/gelöscht neu prüfen), Web-Links im Text zu "Text [n]"."""
+    (Titel, Link, Sprache, Zusammenfassung nach Oberflächensprache, geschützt/gelöscht neu prüfen), Web-Links im Text zu "Text [n]"."""
     current = main._load_sources()
     lang = lang if lang in ("de", "en") else i18n.DEFAULT_LANG
     for turn in view["turns"]:
@@ -258,6 +263,33 @@ def review_view(view: dict, lang: str) -> dict:
                 logging.getLogger("app.main").exception("Quellen der Antwortbewertung nicht aufbereitet")
                 answer["sources"] = []
     return view
+
+
+def log_detail_view(entry: dict, lang: str) -> dict:
+    """Fragen-Log-Detail (Idee bb299e7a): Antwort, Varianten und Quellen je Variante wie in der
+    blinden Bewertung aufbereitet (review_view). Arbeitet auf Kopien, nichts Gespeichertes ändert sich;
+    bei einem Fehler bleiben die Texte lesbar und es gehen keine Rohdaten raus."""
+    stored = entry.get("variant_sources") or {}
+    played = str(entry.get("variant") or "a").lower()
+    letters = [k for k in "abc" if k in (entry.get("variants") or {})]
+    texts = {k: entry["variants"][k] for k in letters}
+    answers = [{"text": texts[k], "sources": stored.get(k) or []} for k in letters]
+    if entry.get("answer"):
+        answers.append({"text": entry["answer"], "sources": stored.get(played) or []})
+    try:
+        view = review_view({"turns": [{"answers": answers}]}, lang)
+        answers = view["turns"][0]["answers"]
+    except Exception:
+        logging.getLogger("app.main").exception("Quellen des Fragen-Logs nicht aufbereitet")
+        answers = [{"text": a["text"], "sources": []} for a in answers]
+    out = {"variant_sources": {k: a["sources"] for k, a in zip(letters, answers)}}
+    if letters:
+        out["variants"] = {k: a["text"] for k, a in zip(letters, answers)}
+    if entry.get("answer"):
+        out["answer"] = answers[-1]["text"]
+    if not stored:  # Altbestand
+        out.pop("variant_sources")
+    return out
 
 
 def _failure(variant: str, model: str, started: float, exc: Exception, prompt_version=None) -> dict:

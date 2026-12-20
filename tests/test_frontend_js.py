@@ -4084,7 +4084,7 @@ def test_question_log_render_preserves_open_answer_details_across_filter():
     match = re.search(r"function render\(\) \{.*?\n\}", js_source, re.S)
     assert match, "render() wurde in question-log.js nicht gefunden."
     block = match.group(0)
-    assert "querySelectorAll('details[open]')" in block
+    assert "details.question-log-answer-details[open]" in block
     assert "openTimestamps.has(d.dataset.timestamp)" in block
 
 
@@ -4414,6 +4414,68 @@ def test_question_log_loads_lean_list_and_fetches_answer_only_when_opened():
     assert "answerCache.has(entry.id)" in block  # schon geladen: kein zweiter Request
     assert "/api/question-log/${entry.id}" in block
     assert "if (details.open) loadAnswer(entry, answer, variantsEl)" in js_source
+
+
+# --- question-log.js: Antworten wie im Chat (Idee bb299e7a, Stufe 1) ---
+
+
+def _question_log_func(name):
+    js_source = (STATIC_DIR / "question-log.js").read_text()
+    match = re.search(rf"(?:async )?function {name}\(.*?\n\}}", js_source, re.S)
+    assert match, f"{name} wurde in question-log.js nicht gefunden."
+    return js_source, match.group(0)
+
+
+def test_question_log_renders_answers_and_variants_through_render_answer():
+    js_source, load_answer = _question_log_func("loadAnswer")
+    _, variants = _question_log_func("renderVariants")
+    assert "from '/answer-render.js?v=bb299e7a'" in js_source
+    assert "renderAnswer(answerEl, answer, sources, LOG_ANSWER_OPTS)" in load_answer
+    assert "renderAnswer(text, row.text, row.sources, LOG_ANSWER_OPTS)" in variants
+    assert "const LOG_ANSWER_OPTS = { links: false }" in js_source  # Admin klickt nie auf Links aus Antworttexten
+    assert "answerEl.textContent = answer" not in load_answer  # sonst Sternchen statt Formatierung
+    assert "text.textContent = row.text" not in variants
+
+
+def test_question_log_language_switch_before_list_loaded_keeps_list():
+    js_source = (STATIC_DIR / "question-log.js").read_text()
+    handler = re.search(r"addEventListener\('i18n:changed', \(\) => \{.*?\n\}\);", js_source, re.S).group(0)
+    assert "if (listLoaded) render()" in handler  # sonst zeigt die noch leere Liste "leer"
+    load = _question_log_func("loadQuestionLog")[1]
+    assert "lang !== getLang()" in load and "return loadQuestionLog()" in load  # Liste in alter Sprache nicht anzeigen
+
+
+def test_question_log_answer_containers_are_divs_because_markdown_yields_paragraphs():
+    js_source = (STATIC_DIR / "question-log.js").read_text()
+    assert not re.search(r"createElement\('p'\);\s*(?:const \w+ = \w+;\s*)?\w+\.className = 'question-log-answer'", js_source)
+    assert re.search(r"createElement\('div'\);\s*\w+\.className = 'question-log-answer'", js_source)
+
+
+def test_question_log_maps_variant_sources_per_letter_and_ignores_stale_language():
+    _, load_answer = _question_log_func("loadAnswer")
+    assert "full.variant_sources" in load_answer
+    assert "const lang = getLang()" in load_answer  # Sprache beim Start der Abfrage merken
+    assert "lang !== getLang()" in load_answer  # Abweichung: weder cachen noch anzeigen
+    assert load_answer.index("lang !== getLang()") < load_answer.index("answerCache.set")
+
+
+def test_question_log_does_not_prefill_answer_from_cache_and_reacts_to_language_change():
+    js_source = (STATIC_DIR / "question-log.js").read_text()
+    assert "answerCache.has(entry.id) ? answerCache.get(entry.id).answer" not in js_source
+    assert "if (answerCache.has(entry.id)) renderVariants" not in js_source
+    assert re.search(r"addEventListener\('i18n:changed', \(\) => \{\s*answerCache\.clear\(\);\s*if \(listLoaded\) render\(\);", js_source)
+
+
+def test_question_log_render_restores_only_answer_details_not_source_lists():
+    _, render = _question_log_func("render")
+    assert "details.question-log-answer-details[open]" in render
+    assert "querySelectorAll('details.question-log-answer-details')" in render
+    assert "querySelectorAll('details[open]')" not in render
+
+
+def test_question_log_answer_summary_css_ignores_nested_source_summaries():
+    css = (STATIC_DIR / "style.css").read_text()
+    assert ".question-log-answer-details summary" not in css.replace(".question-log-answer-details > summary", "")
 
 
 def test_question_log_filter_runs_over_all_entries_and_paging_only_limits_rendering():

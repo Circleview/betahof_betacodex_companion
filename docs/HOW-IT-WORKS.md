@@ -222,7 +222,9 @@ If you need strictly evidenced answers, use conversation mode.
   not shown run afterwards in the background and go to the question log, together
   with the code of the variant shown. If B or C fails before the first text, A
   answers. Residual risk with B/C: text on web pages can steer the answer (prompt
-  injection).
+  injection). System admins see the stored sources of each variant in the question log
+  as in the chat (detail view only, rebuilt against the current sources; deleted ones
+  without text, protected ones as an excerpt only; older entries have none).
 - The cost overview shows what each mode costs. Those numbers drive the choice of
   model (section 6).
 
