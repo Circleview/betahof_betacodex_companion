@@ -799,6 +799,12 @@ Warnung in die Logs (`journalctl -u betacodex-blue`/`-green`).
   403 (außer auf `/robots.txt` und `/mcp`). Nur Trainings-/Index-Crawler;
   Assistenten wie ChatGPT-User, Claude-User, Perplexity-User bleiben frei.
   Neuer Crawler = neue Zeile in `robots.txt`, keine Codeänderung.
+- **Link-Vorschau erlaubt:** Vorschau-Agenten (LinkedIn, X, Facebook,
+  WhatsApp, Slack, Telegram, Discord) stehen in einer eigenen Gruppe mit
+  `Allow: /`; solche Gruppen sperrt `guard_crawlers` nicht. `/api/` bleibt
+  für sie aus, `noindex` bleibt auf allen Seiten. Vorschaubild:
+  `static/icons/link-preview.png` (1200 × 630, Startseite bei 1024 px
+  Breite). Neues Bild = neuer Dateiname, sonst zeigen die Netzwerke das alte.
 - **Bremsen nur für Gäste, je IP** (IPv6 je /64, nur im Speicher):
   Inhalte (`/api/sources`, `/api/authors`, `/api/knowledge-graph`,
   `/api/terms`) 400 je 5 Min., einzelne Quelle 150 je 10 Min., Suche 150 je
