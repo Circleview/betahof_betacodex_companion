@@ -1,3 +1,4 @@
+import time
 from app import users
 
 
@@ -179,3 +180,27 @@ def test_antwort_pruefer_has_no_other_role(tmp_path, monkeypatch):
     assert users.has_role("p@test.local", users.ANTWORT_PRUEFER) is True
     assert users.has_role("p@test.local", users.QUELLEN_PFLEGER) is False
     assert users.has_role("p@test.local", users.USER_ADMIN) is False
+
+
+def test_login_waits_for_role_change_and_keeps_revocation(tmp_path, monkeypatch):
+    """Audit 1769eb37: ein Login während des Entzugs darf die Rolle nicht zurückschreiben."""
+    import threading
+
+    _isolate(tmp_path, monkeypatch)
+    users.invite_user("weg@test.local", users.QUELLEN_PFLEGER, invited_by="root@test.local")
+    login_loaded, original_load = threading.Event(), users._load
+
+    def slow_load():
+        data = original_load()
+        if threading.current_thread().name == "login":
+            login_loaded.set()
+            time.sleep(0.2)
+        return data
+
+    monkeypatch.setattr(users, "_load", slow_load)
+    login = threading.Thread(target=users.mark_logged_in, args=("weg@test.local",), name="login")
+    login.start()
+    assert login_loaded.wait(5)
+    users.set_roles("weg@test.local", [])
+    login.join(5)
+    assert users.get_roles("weg@test.local") == []

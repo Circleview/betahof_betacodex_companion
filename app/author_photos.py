@@ -87,6 +87,9 @@ def _resize_and_crop_square(image: Image.Image, dimension: int) -> Image.Image:
     return cropped.resize((dimension, dimension), Image.LANCZOS)
 
 
+_MAX_PHOTO_BYTES = 20_000_000
+
+
 def cache_photo(name: str, source_url: str) -> bool:
     """Lädt source_url einmal herunter und legt beide Größen lokal ab. Gibt
     True bei Erfolg zurück, False bei jedem Fehler (Fail-leise-Konvention
@@ -100,7 +103,7 @@ def cache_photo(name: str, source_url: str) -> bool:
         # private/interne Adresse endet hier als UnsafeUrlError und damit
         # wie jeder andere Abruf-Fehler still in False.
         with extraction._safe_urlopen(req, timeout=15) as resp:
-            data = resp.read()
+            data = extraction._read_limited(resp, _MAX_PHOTO_BYTES)
         image = Image.open(BytesIO(data))
         image = image.convert("RGB")
     except Exception:

@@ -282,7 +282,9 @@ oder Claude nutzen – für einen kleinen, eingeladenen Kreis mit der Rolle
   gespeichert. Wird einem Konto die Rolle entzogen, funktioniert keiner
   seiner Schlüssel mehr.
 - Limits je Schlüssel: 30 Aufrufe pro Tag und 5 € pro Monat als
-  Voreinstellung, von User-Admins je Schlüssel änderbar.
+  Voreinstellung, von User-Admins je Schlüssel änderbar. Gezählt wird der
+  Verbrauch aller Schlüssel des Kontos zusammen, auch widerrufener; ein neuer
+  Schlüssel übernimmt das niedrigste Limit des Kontos.
 - Kostenmessung: jeder Kreativ-Aufruf (Oberfläche und MCP) wird mit
   Tokens, Websuchen und Kosten in USD und EUR protokolliert – umgerechnet
   zum tagesaktuellen EZB-Referenzkurs (via frankfurter.dev, einmal täglich
@@ -860,6 +862,7 @@ Commit-/Tag-Nachrichten in Git.
 
 | Version | Wesentliche Änderungen |
 |---|---|
+| v0.128.1 | **Fix: sieben Funde aus dem Sicherheits-Audit**: MCP-Limits gelten für das Konto (Verbrauch aller Schlüssel, auch widerrufener; neue Schlüssel erben das niedrigste Limit), parallele Aufrufe zählen sofort mit. Der Kreativ-Modus begrenzt auch den Abschnitt auf 20.000 Zeichen. PDF- und Audio-Downloads enden bei 200 MB, Autorenfotos bei 20 MB; die Texterkennung verarbeitet höchstens 1.000 Seiten und rendert Seite für Seite. Änderungen an Konten sind gegen gleichzeitige Logins gesperrt. Eine Konversation wird nur noch aus einem Link übernommen, den derselbe Browser erzeugt hat. **Warum:** Limits ließen sich mit einem neuen Schlüssel umgehen, und ein fremder Link konnte erfundene Antworten als eigene zeigen. |
 | v0.128.0 | **Link-Vorschau für Social Media** (Idee 1aa948bc): Geteilte Links auf Startseite, Kreativ-Modus, Explore und Quellen zeigen jetzt ein großes Vorschaubild (Startseite mit Eingabefeld, 1200 × 630) statt des App-Symbols. Vorschau-Agenten (LinkedIn, X, Facebook, WhatsApp, Slack, Telegram, Discord) dürfen laut `robots.txt` die Seiten lesen, nicht `/api/`; `noindex` und die Sperre der KI-Crawler bleiben. **Warum:** Die Bildadresse war relativ, und `robots.txt` sperrte auch Vorschau-Agenten. 3279 pytest, 211 Node-Tests. |
 | v0.127.2 | **Fix: Hinweis zum Volltext für Gäste**: In der Leseansicht (Auge) lesen Gäste jetzt „Den Volltext sehen nur angemeldete Nutzer:innen“ statt „kein Volltext hinterlegt“. Wer den Volltext sieht, ist unverändert. **Warum:** Der Volltext ist vorhanden, Gäste bekommen ihn nur wegen des Crawler-Schutzes nicht. |
 | v0.127.1 | **Fix: Auge in der Titelzeile**: Bei Quellen ohne Webadresse steht das Auge (Leseansicht) jetzt neben dem Titel, dort wo andere Quellen ihr Link-Symbol haben; in Karte und Liste, auch für Quellen-Pfleger:innen. Vor dem wörtlichen Quellentext steht ein Anführungszeichen-Symbol, zur Unterscheidung von der KI-Zusammenfassung. Überschriften mitten im Ausschnitt erscheinen als Kapitelzeile statt als „## …“. **Warum:** Das Auge stand erst unter dem Ausschnitt und wurde nicht gefunden; Pfleger:innen sahen nur den Stift. |

@@ -1550,6 +1550,13 @@ def test_creative_rejects_empty_instruction(client):
     assert response.status_code == 400
 
 
+def test_creative_rejects_section_over_document_limit(client):
+    too_long = "x" * (main_module.CREATIVE_MAX_DOCUMENT_CHARS + 1)
+    body = {"document": "", "instruction": "Kürzer.", "section": too_long}
+    assert client.post("/api/creative", json=body).status_code == 400
+    assert client.post("/api/creative", json={**body, "section": too_long[1:]}).status_code == 200
+
+
 def test_creative_rejects_instruction_over_length_limit(client):
     too_long = "x" * (main_module.CREATIVE_MAX_INSTRUCTION_CHARS + 1)
     response = client.post("/api/creative", json={"document": "", "instruction": too_long})

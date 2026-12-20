@@ -552,7 +552,7 @@
   "mcp.heading": "MCP access to BetaCodex Chat",
   "mcp.loading": "Loading …",
   "mcp.noAccess": "This page is only available with the MCP access role or as a user admin.",
-  "mcp.intro": "With a personal key you can use BetaCodex Chat from MCP-capable tools such as Claude Code or Claude: have questions answered like in conversation mode (curated sources only, with citations) and create and revise texts like in creative mode, optionally with web search. Every call counts against the key's limits.",
+  "mcp.intro": "With a personal key you can use BetaCodex Chat from MCP-capable tools such as Claude Code or Claude: have questions answered like in conversation mode (curated sources only, with citations) and create and revise texts like in creative mode, optionally with web search. Every call counts against the limits; calls from all your keys are added up, including revoked ones.",
   "mcp.endpointLabel": "MCP server address:",
   "mcp.labelPlaceholder": "Label, e.g. “Laptop”",
   "mcp.createButton": "Create new key",

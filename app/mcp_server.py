@@ -102,7 +102,6 @@ def _run_creative(key: dict, instruction: str, document: str, lang: str, web_sea
         raise ToolError(i18n.get_message("creative_instruction_too_long", lang))
     if len(document) > main.CREATIVE_MAX_DOCUMENT_CHARS:
         raise ToolError(i18n.get_message("creative_document_too_long", lang))
-    _check_limits(key, lang)
 
     llm_chunks, betacodex_sources = main._creative_context(instruction, document, lang)
     creative_stream = llm.stream_creative_response(instruction, document, llm_chunks, lang=lang, web_search=web_search)
@@ -124,17 +123,19 @@ def _run_creative(key: dict, instruction: str, document: str, lang: str, web_sea
     )
 
 
-def _check_limits(key: dict, lang: str) -> None:
-    exceeded = mcp_keys.limit_exceeded(key)
-    if exceeded:
-        raise ToolError(
-            i18n.get_message(
-                f"mcp_limit_{exceeded}",
-                lang,
-                calls=key["daily_call_limit"],
-                eur=f"{key['monthly_eur_limit']:.2f}",
+def _run_limited(run, key: dict, lang: str, *args) -> str:
+    """Führt run(key, *args) aus, solange Tages- und Monatslimit es erlauben."""
+    with mcp_keys.reserve(key) as exceeded:
+        if exceeded:
+            raise ToolError(
+                i18n.get_message(
+                    f"mcp_limit_{exceeded}",
+                    lang if lang in ("de", "en") else i18n.DEFAULT_LANG,
+                    calls=key["daily_call_limit"],
+                    eur=f"{key['monthly_eur_limit']:.2f}",
+                )
             )
-        )
+        return run(key, *args)
 
 
 def _format_answer(answer: str, chunk_refs: list[dict], lang: str) -> str:
@@ -172,7 +173,6 @@ def _run_ask(key: dict, question: str, lang: str) -> str:
         raise ToolError(i18n.get_message("mcp_question_empty", lang))
     if len(question) > MAX_QUESTION_CHARS:
         raise ToolError(i18n.get_message("mcp_question_too_long", lang))
-    _check_limits(key, lang)
 
     try:
         llm_chunks, chunk_refs, author_bios, query_embedding = main._ask_context(
@@ -227,7 +227,7 @@ def _current_key(ctx: Context) -> dict:
 )
 async def ask_question(question: str, ctx: Context, language: str = "de") -> str:
     key = _current_key(ctx)
-    return await anyio.to_thread.run_sync(_run_ask, key, question, language)
+    return await anyio.to_thread.run_sync(_run_limited, _run_ask, key, language, question, language)
 
 
 @server.tool(
@@ -240,7 +240,7 @@ async def ask_question(question: str, ctx: Context, language: str = "de") -> str
 )
 async def create_text(instruction: str, ctx: Context, language: str = "de", web_search: bool = True) -> str:
     key = _current_key(ctx)
-    return await anyio.to_thread.run_sync(_run_creative, key, instruction, "", language, web_search)
+    return await anyio.to_thread.run_sync(_run_limited, _run_creative, key, language, instruction, "", language, web_search)
 
 
 @server.tool(
@@ -255,7 +255,7 @@ async def revise_text(
     document: str, instruction: str, ctx: Context, language: str = "de", web_search: bool = True
 ) -> str:
     key = _current_key(ctx)
-    return await anyio.to_thread.run_sync(_run_creative, key, instruction, document, language, web_search)
+    return await anyio.to_thread.run_sync(_run_limited, _run_creative, key, language, instruction, document, language, web_search)
 
 
 _mcp_http_app = server.streamable_http_app(

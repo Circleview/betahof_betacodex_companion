@@ -14,7 +14,7 @@ import tempfile
 import time
 import urllib.request
 from pathlib import Path
-from typing import Callable
+from typing import Callable, Iterator
 from urllib.parse import parse_qs, parse_qsl, unquote, urlencode, urljoin, urlparse, urlunparse
 
 import openai
@@ -106,6 +106,17 @@ def _safe_urlopen(req: urllib.request.Request, timeout: float):
 _MAX_HTML_BYTES = 20_000_000
 
 
+# PDF/Audio von fremden Servern: gleiche Grenze wie beim Datei-Upload (app/main.py).
+_MAX_DOWNLOAD_BYTES = 200 * 1024 * 1024
+
+
+def _read_limited(resp, max_bytes: int) -> bytes:
+    data = resp.read(max_bytes + 1)
+    if len(data) > max_bytes:
+        raise ValueError(f"Antwort größer als {max_bytes} Bytes")
+    return data
+
+
 def _fetch_html(url: str) -> bytes | None:
     """Ersetzt trafilatura.fetch_url(): das nutzt eigenes Networking (urllib3)
     und folgt Weiterleitungen am SSRF-Schutz vorbei. trafilatura.extract()
@@ -113,12 +124,9 @@ def _fetch_html(url: str) -> bytes | None:
     try:
         req = urllib.request.Request(url, headers=_REQUEST_HEADERS)
         with _safe_urlopen(req, timeout=30) as resp:
-            data = resp.read(_MAX_HTML_BYTES + 1)
+            return _read_limited(resp, _MAX_HTML_BYTES)
     except Exception:
         return None
-    if len(data) > _MAX_HTML_BYTES:
-        return None
-    return data
 
 
 # Eigene, separat mockbare Referenz statt socket.getaddrinfo direkt in
@@ -217,7 +225,7 @@ def _fetch_youtube_metadata(url: str) -> dict:
     try:
         req = urllib.request.Request(url, headers=_REQUEST_HEADERS)
         with _safe_urlopen(req, timeout=10) as resp:
-            html = resp.read().decode("utf-8", errors="ignore")
+            html = _read_limited(resp, _MAX_HTML_BYTES).decode("utf-8", errors="ignore")
     except Exception:
         return {"title": "", "date": ""}
 
@@ -296,7 +304,7 @@ def download_audio_bytes(url: str) -> bytes | None:
     try:
         req = urllib.request.Request(url, headers=_REQUEST_HEADERS)
         with _safe_urlopen(req, timeout=60) as resp:
-            return resp.read()
+            return _read_limited(resp, _MAX_DOWNLOAD_BYTES)
     except Exception:
         return None
 
@@ -663,7 +671,7 @@ def download_pdf_bytes(url: str) -> bytes | None:
     try:
         req = urllib.request.Request(url, headers=_REQUEST_HEADERS)
         with _safe_urlopen(req, timeout=30) as resp:
-            return resp.read()
+            return _read_limited(resp, _MAX_DOWNLOAD_BYTES)
     except Exception:
         return None
 
@@ -760,14 +768,24 @@ def _get_anthropic_client():
     return _anthropic_client
 
 
-def _render_pdf_pages_to_images(data: bytes, dpi: int = 150) -> list[bytes]:
+# Jede Seite kostet einen KI-Aufruf; ein Buch-Scan hat selten über 1000 Seiten.
+_OCR_MAX_PAGES = 1000
+# A4 bei 150 dpi hat rund 2,2 Mio. Pixel; größere Seiten werden kleiner gerendert.
+_OCR_MAX_PIXELS = 20_000_000
+
+
+def _render_pdf_pages_to_images(data: bytes, dpi: int = 150) -> Iterator[bytes]:
+    """Rendert Seite für Seite, damit nie alle Bilder zugleich im Speicher liegen."""
     import fitz  # PyMuPDF
 
     doc = fitz.open(stream=data, filetype="pdf")
     try:
-        zoom = dpi / 72
-        matrix = fitz.Matrix(zoom, zoom)
-        return [page.get_pixmap(matrix=matrix).tobytes("png") for page in doc]
+        if doc.page_count > _OCR_MAX_PAGES:
+            raise ValueError(f"PDF hat {doc.page_count} Seiten, Texterkennung nur bis {_OCR_MAX_PAGES}")
+        for page in doc:
+            area = max(page.rect.width * page.rect.height, 1)
+            zoom = min(dpi / 72, (_OCR_MAX_PIXELS / area) ** 0.5)
+            yield page.get_pixmap(matrix=fitz.Matrix(zoom, zoom)).tobytes("png")
     finally:
         doc.close()
 
@@ -821,11 +839,10 @@ def ocr_pdf_with_ai(data: bytes) -> str:
     läuft deshalb als Hintergrund-Job (siehe _process_pdf_ocr in
     app/main.py) statt die Vorschau/das Anlegen der Quelle zu blockieren."""
     try:
-        pages = _render_pdf_pages_to_images(data)
+        texts = [_ocr_page(page) for page in _render_pdf_pages_to_images(data)]
     except Exception as e:
         print(f"[OCR] _render_pdf_pages_to_images fehlgeschlagen: {e!r}", file=sys.stderr)
         return ""
-    texts = [_ocr_page(page) for page in pages]
     return "\n\n".join(t for t in texts if t)
 
 
@@ -943,10 +960,7 @@ def _xhtml_to_text(markup: str) -> str:
 
 def _read_capped(z: zipfile.ZipFile, name: str, limit: int = _EPUB_MAX_UNCOMPRESSED) -> bytes:
     with z.open(name) as f:
-        data = f.read(limit + 1)
-    if len(data) > limit:
-        raise ValueError("zu groß")
-    return data
+        return _read_limited(f, limit)
 
 
 def _parse_xml_safe(data: bytes) -> ElementTree.Element:
