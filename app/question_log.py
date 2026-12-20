@@ -25,8 +25,9 @@ Antwortbewertung (Idee 6c29251b), nur bei ANSWER_VARIANTS_ENABLED befüllt:
   next_for_review kürzt nicht neu.
 - "variant_sources": {"a": [...], "b": [...], "c": [...]} (Idee 01a4f0bd) - je Variante die
   Quellen der Antwort (Titel, Link, Ausschnitt, Hervorhebungen; geschützte Quellen nur als
-  Ausschnitt), in der Nummernfolge des Textes. Nur für die blinde Bewertung (/api/answer-review/next);
-  die Fragen-Log-Routen geben sie nicht aus. Verschwindet mit dem Eintrag (730 Tage/Löschen).
+  Ausschnitt), in der Nummernfolge des Textes. Für die blinde Bewertung (/api/answer-review/next)
+  und für System-Admins am Fragen-Log-Detail (GET /api/question-log/{id}, aufbereitet über
+  routes_varianten.log_detail_view, Idee bb299e7a); die Liste gibt sie nie aus. Verschwindet mit dem Eintrag (730 Tage/Löschen).
 - "reviews": {prüfer_email_normalisiert: {...}} - Bewertungen blinder
   Prüfer:innen. Die E-Mail (users._normalize_email) ist hier bewusst
   personenbezogen; sie bleibt auch nach einer Kontolöschung stehen

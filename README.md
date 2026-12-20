@@ -439,7 +439,7 @@ Andere MCP-Clients brauchen die Adresse `https://companion.betahof.com/mcp`
   eigene Person, höchstens 2-mal; eine Reservierung hält 7 Tage. API:
   `/api/answer-review/*`. Hinweis: Admins sehen im Fragen-Log die ausgespielte
   Antwort, daher ist die Blindheit nicht vollständig. Prüfer:innen sehen je
-  Antwort die zitierten Quellen wie im Chat (nur neue Einträge). Je Variante
+  Antwort die zitierten Quellen wie im Chat (nur neue Einträge). System-Admins sehen dieselben Quellen je Variante im Fragen-Log (Detail `GET /api/question-log/{id}` liefert `variant_sources`, aufbereitet wie in der Bewertung; die Liste nie; Web-Links im Text werden zu [n]). Je Variante
   können sie freiwillig Feedback als Freitext geben (bis 2000 Zeichen, auch per
   Sprache, Autosave über `PUT /api/answer-review/{id}/feedback`, 120/min); es
   steht je Variantenbuchstabe am Eintrag, wird nur gespeichert (keine Admin-Ansicht)
