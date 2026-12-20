@@ -257,6 +257,27 @@ def test_detail_deleted_source_has_no_text_and_is_marked(http):
     assert "GEHEIME-PASSAGE" not in r.text and "alter Text" not in r.text
 
 
+def test_soft_deleted_source_shows_no_text_in_detail_and_review(http, monkeypatch):
+    """Löschen setzt nur deleted_at, der Eintrag bleibt in sources.json stehen."""
+    monkeypatch.setattr(main_module, "_load_sources", lambda: {"s1": {**SOURCES["s1"], "deleted_at": "2026-12-20T00:00:00+00:00"}})
+    eid = seed(sources={k: [src(1)] for k in "abc"})
+    as_admin(http)
+    d = detail(http, eid)
+    as_reviewer(http)
+    n = next_json(http)
+    for body, s in ((d.text, d.json()["variant_sources"]["a"][0]), (json.dumps(n), n["turns"][0]["answers"][0]["sources"][0])):
+        assert s["deleted"] is True and s["text"] == "" and s["summary"] is None
+        assert "Volltext 1" not in body and "Stelle 1" not in body
+
+
+def test_next_shows_the_current_title_and_ai_flags(http, monkeypatch):
+    monkeypatch.setattr(main_module, "_load_sources", lambda: {"s1": {"title": "Neuer Titel", "title_en": "New", "title_en_ai_generated": False}})
+    as_reviewer(http)
+    seed(sources={k: [src(1)] for k in "abc"})
+    s = next_json(http)["turns"][0]["answers"][0]["sources"][0]
+    assert s["title"] == "Neuer Titel" and s["title_en"] == "New" and s["title_en_ai_generated"] is False
+
+
 def test_detail_restricted_source_only_cut(http):
     as_admin(http)
     long = "Wort " * 400

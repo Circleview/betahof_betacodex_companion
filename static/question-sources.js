@@ -339,7 +339,7 @@ async function openSourceEditDialog(sourceId) {
 // Verlauf, Seitenleiste und offene Zitat-Karten zeigen denselben Stand.
 // conversationHistory, conversationCitedSources und die Zitat-Buttons teilen
 // sich dieselben Quellen-Objekte - Object.assign reicht für alle drei.
-function updateCitedSource(sourceId, changes) {
+export function updateCitedSource(sourceId, changes) {
   conversationHistory.forEach((turn) =>
     (turn.sources || []).forEach((s) => {
       if (s.source_id === sourceId) Object.assign(s, changes);

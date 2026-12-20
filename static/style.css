@@ -3266,7 +3266,7 @@ button.send-button {
 
 /* Idee bb299e7a: Antwort wie im Chat. renderMarkdown liefert <p>-Absätze im <div>; die Antwort bleibt dezent (Muted),
    die Quellenkarten tragen ihre eigene Fläche und Tintenfarbe (wie #chat-messages / .review-card-body). */
-.question-log-answer p {
+.question-log-answer > p {
   margin: 0 0 0.6rem;
   line-height: 1.55;
 }

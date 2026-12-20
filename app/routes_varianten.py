@@ -25,6 +25,7 @@ from app import usage as usage_log
 from app import users
 from app import main
 from app.models import ChunkRef, ImageRef, VariantenIn
+from app.source_processing import _source_is_missing, _source_lang_fields
 from app.retrieval import (
     _limit_restricted_images, _redact_restricted_refs, _with_images, restricted_excerpt, restricted_passages,
 )
@@ -222,7 +223,7 @@ def save_sources(log_id: str, key: str, dicts, answer_text: str) -> None:
         logging.getLogger("app.main").exception("Quellen von Variante %s nicht gespeichert", key)
 
 
-_CURRENT_KEYS = ("title", "authors", "date", "url", "listen_url", "url_reachable", "text_lang", "title_en")
+_CURRENT_KEYS = ("title", "authors", "date", "url", "listen_url", "url_reachable")
 
 
 def _review_answer(answer: dict, current: dict, lang: str) -> None:
@@ -233,11 +234,11 @@ def _review_answer(answer: dict, current: dict, lang: str) -> None:
         if s["is_web_fallback"]:
             continue
         entry = current.get(s["source_id"])
-        if entry is None:
+        if _source_is_missing(current, s["source_id"]):  # auch weich gelöscht (deleted_at)
             s["text"], s["highlighted_texts"], s["deleted"] = "", [], True
             continue
         s.update({k: entry[k] for k in _CURRENT_KEYS if k in entry})  # Idee bb299e7a: bearbeiteter Titel/Link gilt
-        s["restricted"] = bool(entry.get("restricted"))
+        s.update({k: v for k, v in _source_lang_fields(entry).items() if k in entry or k == "restricted"})
         s["summary"] = entry.get(f"summary_{lang}") or None
         s["summary_ai_generated"] = entry.get(f"summary_ai_generated_{lang}", True)
         if entry.get("restricted"):
@@ -251,7 +252,7 @@ def _review_answer(answer: dict, current: dict, lang: str) -> None:
 
 def review_view(view: dict, lang: str) -> dict:
     """Blinde Bewertung: Quellen je Antwort auf den aktuellen Stand der Quellen bringen
-    (Zusammenfassung nach Sprache, geschützt/gelöscht neu prüfen), Web-Links im Text zu "Text [n]"."""
+    (Titel, Link, Sprache, Zusammenfassung nach Oberflächensprache, geschützt/gelöscht neu prüfen), Web-Links im Text zu "Text [n]"."""
     current = main._load_sources()
     lang = lang if lang in ("de", "en") else i18n.DEFAULT_LANG
     for turn in view["turns"]:

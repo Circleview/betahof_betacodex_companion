@@ -372,11 +372,6 @@ function buildCard(answer, index, fb) {
     box.appendChild(text);
     body.appendChild(box);
   });
-  body.querySelectorAll('a').forEach((a) => {
-    a.target = '_blank';
-    a.rel = 'noopener noreferrer';
-  });
-
   const foot = document.createElement('div');
   foot.className = 'review-card-foot';
   const stateEl = document.createElement('span');

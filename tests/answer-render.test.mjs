@@ -29,7 +29,7 @@ test('ohne Quellen: nur Text, [n] bleibt Text, keine Überschrift, Chat-Modus oh
   const el = makeEl();
   renderAnswer(el, 'Antwort [1]');
   assert.equal(el.innerHTML, '<p>Antwort [1]</p>');
-  assert.deepEqual(calls.markdown[0].opts, { external: false });
+  assert.deepEqual(calls.markdown[0].opts, { external: false, links: true });
   assert.equal(calls.clickable.length, 0);
   assert.equal(descendants(el).length, 0);
   renderAnswer(el, 'Antwort [1]', []);
@@ -66,11 +66,16 @@ test('HTML im Antworttext erscheint als Text; javascript:-Adressen werden nie Li
 
 const LINKS = '<p>A <a href="/admin">intern</a> B <a href="https://x.example">extern</a> [1]</p>';
 
-test('links: false macht alle Links des Antworttexts (auch interne) zu Text', async () => {
-  const { renderAnswer } = await boot({ html: LINKS });
-  const el = makeEl();
-  renderAnswer(el, 'x', [], { links: false });
-  assert.equal(el.innerHTML, '<p>A intern B extern [1]</p>');
+test('links: false macht alle Links des Antworttexts (auch interne) zu Text, auch mit Sonderzeichen im Linktext', async () => {
+  const { renderAnswer, calls } = await boot();
+  renderAnswer(makeEl(), 'x', [], { links: false });
+  assert.equal(calls.markdown[0].opts.links, false);
+  for (const sep of ['', '\r', '\u2028', '\u2029', '**']) {
+    for (const url of ['/api/auth/verify?token=x', 'https://x.example', '//x.example']) {
+      const html = renderMarkdown(`[a${sep}b](${url})`, { external: false, links: false });
+      assert.ok(!html.includes('<a') && !html.includes(url), JSON.stringify(html));
+    }
+  }
 });
 
 test('ohne links-Option bleiben Links erhalten (Expertenbewertung wie Chat)', async () => {
