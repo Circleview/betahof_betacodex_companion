@@ -260,6 +260,33 @@ def review_view(view: dict, lang: str) -> dict:
     return view
 
 
+def log_detail_view(entry: dict, lang: str) -> dict:
+    """Fragen-Log-Detail (Idee bb299e7a): Antwort, Varianten und Quellen je Variante wie in der
+    blinden Bewertung aufbereitet (review_view). Arbeitet auf Kopien, nichts Gespeichertes ändert sich;
+    bei einem Fehler bleiben die Texte lesbar und es gehen keine Rohdaten raus."""
+    stored = entry.get("variant_sources") or {}
+    played = str(entry.get("variant") or "a").lower()
+    letters = [k for k in "abc" if k in (entry.get("variants") or {})]
+    texts = {k: entry["variants"][k] for k in letters}
+    answers = [{"text": texts[k], "sources": stored.get(k) or []} for k in letters]
+    if entry.get("answer"):
+        answers.append({"text": entry["answer"], "sources": stored.get(played) or []})
+    try:
+        view = review_view({"turns": [{"answers": answers}]}, lang)
+        answers = view["turns"][0]["answers"]
+    except Exception:
+        logging.getLogger("app.main").exception("Quellen des Fragen-Logs nicht aufbereitet")
+        answers = [{"text": a["text"], "sources": []} for a in answers]
+    out = {"variant_sources": {k: a["sources"] for k, a in zip(letters, answers)}}
+    if letters:
+        out["variants"] = {k: a["text"] for k, a in zip(letters, answers)}
+    if entry.get("answer"):
+        out["answer"] = answers[-1]["text"]
+    if not stored:  # Altbestand
+        out.pop("variant_sources")
+    return out
+
+
 def _failure(variant: str, model: str, started: float, exc: Exception, prompt_version=None) -> dict:
     logging.getLogger("app.main").exception("Variante %s fehlgeschlagen", variant)
     cost = _with_cost(getattr(exc, "usage_dict", None))  # Verbrauch vor dem Abbruch (_call_claude) zählt

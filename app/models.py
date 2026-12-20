@@ -219,6 +219,11 @@ class QuestionLogEntryOut(BaseModel):
     timestamp: str
 
 
+class QuestionLogDetailOut(QuestionLogEntryOut):
+    # Idee bb299e7a: nur am Detail; Quellen je Variante, aufbereitet (routes_varianten.log_detail_view).
+    variant_sources: dict[str, list[dict]] | None = None
+
+
 class AnswerRatingIn(BaseModel):
     log_id: str = Field(pattern="^[0-9a-f]{32}$")
     rating: StrictInt = Field(ge=1, le=5)  # StrictInt: true/"3" -> 422

@@ -15,6 +15,7 @@ from app import (
     mcp_server,
     question_log,
     prompt_tuning,
+    routes_varianten,
     ratelimit,
     source_suggestions,
     summarization,
@@ -30,6 +31,7 @@ from app.models import (
     AuditLogEntryOut,
     InviteIn,
     MessageOut,
+    QuestionLogDetailOut,
     QuestionLogEntryOut,
     RequestLinkIn,
     TermMergeIn,
@@ -390,14 +392,17 @@ def get_question_log(
     ]
 
 
-@router.get("/api/question-log/{entry_id}", response_model=QuestionLogEntryOut)
+@router.get("/api/question-log/{entry_id}", response_model=QuestionLogDetailOut)
 def get_question_log_entry(
     entry_id: str, x_lang: str = Header(default=i18n.DEFAULT_LANG), _user: str = Depends(main.require_role(users.SYSTEM_ADMIN))
 ):
     entry = question_log.get_entry(entry_id)
     if entry is None:
         raise HTTPException(404, i18n.get_message("question_log_entry_not_found", x_lang))
-    return {**varianten_rollout.with_effective_status(entry), "has_answer": bool(entry.get("answer"))}
+    # Idee bb299e7a: Quellen je Variante nur hier (nie in der Liste), aufbereitet wie in der
+    # blinden Bewertung - nie die gespeicherten Rohdaten (ohne Reviews/Prüfer-Mails, die das Modell nicht kennt).
+    base = {k: v for k, v in varianten_rollout.with_effective_status(entry).items() if k != "variant_sources"}
+    return {**base, **routes_varianten.log_detail_view(entry, x_lang), "has_answer": bool(entry.get("answer"))}
 
 
 # Nutzerwunsch (Livegang-Vorbereitung, 2026-09-10): löscht einen einzelnen

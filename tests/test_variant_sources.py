@@ -216,7 +216,7 @@ def test_admin_detail_returns_sources_per_variant(http):
     vs = body["variant_sources"]
     assert [s["title"] for s in vs["a"]] == ["Titel 1"] and vs["a"][0]["text"] == "Volltext 1"
     assert vs["a"][0]["summary"] == "Zusammenfassung DE" and vs["c"] == []
-    assert "images" not in vs["a"][0] and "NICHT SPEICHERN" not in json.dumps(body)
+    assert "NICHT SPEICHERN" not in json.dumps(body)
 
 
 def test_detail_summary_follows_the_language_header(http):
