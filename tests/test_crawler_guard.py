@@ -2,6 +2,9 @@
 Gäste, kein Volltext für Gäste, serverseitige Gäste-Suche."""
 
 import logging
+import re
+import struct
+from urllib.robotparser import RobotFileParser
 
 import pytest
 from fastapi.testclient import TestClient
@@ -89,6 +92,46 @@ def test_loader_parsing(tmp_path):
     )
     assert main_module.load_blocked_agents(f) == ("gptbot", "neuerbot")
     assert main_module.load_blocked_agents(tmp_path / "fehlt.txt") == ()
+
+
+# --- Link-Vorschau (Idee 1aa948bc) --------------------------------------------
+
+PREVIEW_BOTS = ("LinkedInBot", "Twitterbot", "facebookexternalhit", "WhatsApp", "Slackbot-LinkExpanding")
+
+
+@pytest.mark.parametrize("bot", PREVIEW_BOTS)
+def test_preview_bots_allowed_by_robots_and_guard(env, bot):
+    c = client(env, ua=f"{bot}/1.0")
+    robots = RobotFileParser()
+    robots.parse(c.get("/robots.txt").text.splitlines())
+    assert robots.can_fetch(bot, "/") and robots.can_fetch(bot, "/icons/link-preview.png")
+    assert not robots.can_fetch(bot, "/api/sources")
+    assert not robots.can_fetch("Googlebot", "/") and not robots.can_fetch("GPTBot", "/")
+    assert c.get("/").status_code == 200
+
+
+def test_loader_skips_only_groups_with_allow(tmp_path):
+    f = tmp_path / "robots.txt"
+    f.write_text("User-agent: BadBot\nDisallow: /\n\nUser-agent: GoodBot\nUser-agent: NiceBot\n"
+                 "Disallow: /api/\nAllow: /\n\nUser-agent: LastBot\nDisallow: /\n")
+    assert main_module.load_blocked_agents(f) == ("badbot", "lastbot")
+
+
+@pytest.mark.parametrize("page", ["", "creative.html", "explore.html", "import.html"])
+def test_link_preview_tags(env, page):
+    base = "https://companion.betahof.com/"
+    c = client(env)
+    html = c.get(f"/{page}").text
+    meta = dict(re.findall(r'<meta (?:property|name)="((?:og|twitter):[^"]+)" content="([^"]*)"', html))
+    assert meta["og:url"] == base + page
+    assert meta["twitter:card"] == "summary_large_image"
+    assert meta["og:title"] and meta["og:description"] and meta["og:image:alt"]
+    assert meta["og:image"].startswith(base)
+    img = c.get("/" + meta["og:image"].removeprefix(base))
+    assert img.status_code == 200 and img.headers["content-type"] == "image/png"
+    assert len(img.content) < 600_000  # WhatsApp zeigt größere Bilder nicht zuverlässig
+    size = struct.unpack(">II", img.content[16:24])
+    assert size == (1200, 630) == (int(meta["og:image:width"]), int(meta["og:image:height"]))
 
 
 def test_new_name_takes_effect_without_code_change(env, monkeypatch, tmp_path):

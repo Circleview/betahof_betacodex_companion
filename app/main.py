@@ -249,19 +249,27 @@ _EMBED_FRAMEABLE_PATHS = {"/embed.html"}
 
 # Idee 669405f0: Crawler-Schutz. Die Sperrliste ist robots.txt (eine Liste,
 # keine Ausnahmen im Code). Nur Trainings-/Index-Crawler; Assistenten wie
-# ChatGPT-User stehen dort nicht.
+# ChatGPT-User stehen dort nicht. Gruppen mit "Allow: /" (Link-Vorschau, Idee
+# 1aa948bc) sind nicht gesperrt.
 def load_blocked_agents(path: Path) -> tuple[str, ...]:
     try:
         lines = Path(path).read_text(encoding="utf-8").splitlines()
     except OSError:
         return ()
     names = []
+    group_start, in_rules = 0, False
     for line in lines:
         key, sep, value = line.partition(":")
-        if sep and key.strip().lower() == "user-agent":
-            name = value.split("#", 1)[0].strip().lower()
-            if name != "*" and len(name) >= 4:
-                names.append(name)
+        key, value = key.strip().lower(), value.split("#", 1)[0].strip().lower()
+        if sep and key == "user-agent":
+            if in_rules:
+                group_start, in_rules = len(names), False
+            if value != "*" and len(value) >= 4:
+                names.append(value)
+        elif sep and key in ("allow", "disallow"):
+            in_rules = True
+            if (key, value) == ("allow", "/"):
+                del names[group_start:]
     return tuple(names)
 
 
