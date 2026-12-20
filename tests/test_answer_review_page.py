@@ -53,19 +53,18 @@ def test_whole_conversation_per_variant_follow_ups_with_full_question():
 
 
 def test_sources_per_round_like_chat():
-    # Idee 01a4f0bd WP2: Quellen je Runde wie im Chat; Sprachwechsel baut Karten aus entry neu
+    # Idee 01a4f0bd WP2 / bb299e7a: Quellen je Runde wie im Chat über den gemeinsamen Baustein renderAnswer;
+    # Sprachwechsel baut Karten aus entry neu
     js = (STATIC / "answer-review.js").read_text(encoding="utf-8")
-    assert re.search(r"import \{[^}]*\bmakeCitationsClickable\b[^}]*\} from '/question-sources.js", js)
-    assert re.search(r"import \{[^}]*\bbuildSourcesList\b[^}]*\} from '/question-sources.js", js)
-    assert re.search(r"import \{[^}]*\bextractCitedSources\b[^}]*\} from '/question-sources.js", js)
+    assert "import { renderAnswer } from '/answer-render.js?v=bb299e7a'" in js
+    assert "renderAnswer(text, turn.text, turn.sources || [])" in js
+    assert "buildSourcesList" not in js and "makeCitationsClickable" not in js
     assert "sources: turn.answers[i].sources" in js
-    assert "t('index.usedSourcesHeading')" in js
-    assert "makeCitationsClickable(text, sources)" in js
-    assert "buildSourcesList(cited)" in js
     assert "bindChatState" not in js
     assert "addEventListener('i18n:changed', onLangChange)" in js
     css = (STATIC / "style.css").read_text(encoding="utf-8")
     assert ".review-card-body .citation-card .citation-author-link" in css
+    assert "review-turn-sources" not in css and "review-turn-sources" not in js
 
 
 # --- Idee f92ffd8c: Feedback je Variante ---

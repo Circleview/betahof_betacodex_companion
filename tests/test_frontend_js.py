@@ -4430,10 +4430,19 @@ def test_question_log_renders_answers_and_variants_through_render_answer():
     js_source, load_answer = _question_log_func("loadAnswer")
     _, variants = _question_log_func("renderVariants")
     assert "from '/answer-render.js?v=bb299e7a'" in js_source
-    assert "renderAnswer(answerEl, answer, sources)" in load_answer
-    assert "renderAnswer(text, row.text, row.sources)" in variants
+    assert "renderAnswer(answerEl, answer, sources, LOG_ANSWER_OPTS)" in load_answer
+    assert "renderAnswer(text, row.text, row.sources, LOG_ANSWER_OPTS)" in variants
+    assert "const LOG_ANSWER_OPTS = { links: false }" in js_source  # Admin klickt nie auf Links aus Antworttexten
     assert "answerEl.textContent = answer" not in load_answer  # sonst Sternchen statt Formatierung
     assert "text.textContent = row.text" not in variants
+
+
+def test_question_log_language_switch_before_list_loaded_keeps_list():
+    js_source = (STATIC_DIR / "question-log.js").read_text()
+    handler = re.search(r"addEventListener\('i18n:changed', \(\) => \{.*?\n\}\);", js_source, re.S).group(0)
+    assert "if (listLoaded) render()" in handler  # sonst zeigt die noch leere Liste "leer"
+    load = _question_log_func("loadQuestionLog")[1]
+    assert "lang !== getLang()" in load and "return loadQuestionLog()" in load  # Liste in alter Sprache nicht anzeigen
 
 
 def test_question_log_answer_containers_are_divs_because_markdown_yields_paragraphs():
@@ -4454,7 +4463,7 @@ def test_question_log_does_not_prefill_answer_from_cache_and_reacts_to_language_
     js_source = (STATIC_DIR / "question-log.js").read_text()
     assert "answerCache.has(entry.id) ? answerCache.get(entry.id).answer" not in js_source
     assert "if (answerCache.has(entry.id)) renderVariants" not in js_source
-    assert re.search(r"addEventListener\('i18n:changed', \(\) => \{\s*answerCache\.clear\(\);\s*render\(\);", js_source)
+    assert re.search(r"addEventListener\('i18n:changed', \(\) => \{\s*answerCache\.clear\(\);\s*if \(listLoaded\) render\(\);", js_source)
 
 
 def test_question_log_render_restores_only_answer_details_not_source_lists():

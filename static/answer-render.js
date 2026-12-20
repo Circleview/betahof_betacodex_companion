@@ -6,8 +6,12 @@ import { makeCitationsClickable, buildSourcesList, extractCitedSources } from '/
 // Idee bb299e7a: eine Antwort wie im Chat darstellen - formatierter Text, [n] als Knopf mit Quellenkarte,
 // darunter "Verwendete Quellen". Ohne sources (Altbestand, Kreativ, MCP) bleibt es formatierter Text.
 // container ist ein <div> (renderMarkdown liefert <p>). Fremde Links werden zu Text (external: false, wie im Chat).
-export function renderAnswer(container, text, sources = []) {
-  container.innerHTML = renderMarkdown(text || '', { external: false });
+// links: false (Fragen-Log): ALLE Links des Antworttexts, auch interne /..., werden Text, bevor Zitate und Quellenliste
+// entstehen. Die Links der Quellenkarten bleiben. Der HTML-Text ist schon escaped, die Ersetzung ist darum sicher.
+export function renderAnswer(container, text, sources = [], { links = true } = {}) {
+  let html = renderMarkdown(text || '', { external: false });
+  if (!links) html = html.replace(/<a href="[^"]*">(.*?)<\/a>/g, '$1');
+  container.innerHTML = html;
   container.querySelectorAll('a').forEach((a) => {
     a.target = '_blank';
     a.rel = 'noopener noreferrer';

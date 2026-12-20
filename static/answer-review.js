@@ -1,7 +1,6 @@
 import { initI18n, t, getLang } from '/i18n.js';
 import { initAuth } from '/auth.js';
-import { renderMarkdown } from '/markdown.js';
-import { makeCitationsClickable, buildSourcesList, extractCitedSources } from '/question-sources.js';
+import { renderAnswer } from '/answer-render.js?v=bb299e7a';
 import { createSpeechController } from '/speech.js';
 import { autoGrowTextarea } from '/autosize-input.js';
 import { clipFeedback, joinDictation, createFeedbackSaver, FEEDBACK_MAX } from '/answer-review-feedback.js';
@@ -354,23 +353,9 @@ function buildCard(answer, index, fb) {
   turns.forEach((turn, i) => {
     const text = document.createElement('div');
     text.className = 'review-turn-text';
-    text.innerHTML = renderMarkdown(turn.text || '');
-    // Idee 01a4f0bd: Quellen je Runde wie im Chat; ohne Quellen (Altdaten) bleibt [n] Text.
-    const sources = turn.sources || [];
-    let list = null;
-    if (sources.length) {
-      makeCitationsClickable(text, sources);
-      const cited = extractCitedSources(text, sources);
-      if (cited.length) {
-        list = document.createElement('div');
-        list.className = 'review-turn-sources';
-        const h = document.createElement('p');
-        h.className = 'review-turn-sources-heading';
-        h.textContent = t('index.usedSourcesHeading');
-        list.append(h, buildSourcesList(cited));
-      }
-    }
-    if (turns.length === 1) { body.appendChild(text); if (list) body.appendChild(list); return; }
+    // Idee bb299e7a: Text, [n]-Knöpfe und "Verwendete Quellen" wie im Chat (gemeinsamer Baustein).
+    renderAnswer(text, turn.text, turn.sources || []);
+    if (turns.length === 1) { body.appendChild(text); return; }
     const box = document.createElement('section');
     box.className = 'review-turn';
     box.setAttribute('data-testid', 'review-turn');
@@ -385,7 +370,6 @@ function buildCard(answer, index, fb) {
       box.appendChild(q);
     }
     box.appendChild(text);
-    if (list) box.appendChild(list);
     body.appendChild(box);
   });
   body.querySelectorAll('a').forEach((a) => {

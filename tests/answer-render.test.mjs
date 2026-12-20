@@ -6,12 +6,12 @@ import { descendants, installDom, makeEl } from './helpers/fake-dom.mjs';
 import { importStatic } from './helpers/load-static.mjs';
 import { renderMarkdown } from '../static/markdown.js';
 
-async function boot({ cited = [] } = {}) {
+async function boot({ cited = [], html } = {}) {
   installDom();
   const calls = { markdown: [], clickable: [], cited: [] };
   globalThis.__stubs = {
     'i18n.js': { t: (k) => k },
-    'markdown.js': { renderMarkdown: (text, opts) => { calls.markdown.push({ text, opts }); return `<p>${text}</p>`; } },
+    'markdown.js': { renderMarkdown: (text, opts) => { calls.markdown.push({ text, opts }); return html ?? `<p>${text}</p>`; } },
     'question-sources.js': {
       makeCitationsClickable: (c, s) => calls.clickable.push(s),
       extractCitedSources: (c, s) => { calls.cited.push(s); return cited; },
@@ -62,4 +62,20 @@ test('HTML im Antworttext erscheint als Text; javascript:-Adressen werden nie Li
   for (const url of ['javascript:alert(1)', 'JaVaScRiPt:alert(1)', 'data:text/html,x']) {
     assert.ok(!renderMarkdown(`[x](${url})`, { external: false }).includes('<a '), url);
   }
+});
+
+const LINKS = '<p>A <a href="/admin">intern</a> B <a href="https://x.example">extern</a> [1]</p>';
+
+test('links: false macht alle Links des Antworttexts (auch interne) zu Text', async () => {
+  const { renderAnswer } = await boot({ html: LINKS });
+  const el = makeEl();
+  renderAnswer(el, 'x', [], { links: false });
+  assert.equal(el.innerHTML, '<p>A intern B extern [1]</p>');
+});
+
+test('ohne links-Option bleiben Links erhalten (Expertenbewertung wie Chat)', async () => {
+  const { renderAnswer } = await boot({ html: LINKS });
+  const el = makeEl();
+  renderAnswer(el, 'x', []);
+  assert.equal(el.innerHTML, LINKS);
 });

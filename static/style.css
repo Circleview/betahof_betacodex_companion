@@ -7640,18 +7640,6 @@ html:has(.source-edit-dialog[open]) {
   color: var(--color-text-muted);
 }
 
-/* Quellen je Runde (Idee 01a4f0bd): gleiche Liste wie im Chat, in der Karte begrenzt. */
-.review-turn-sources {
-  margin-top: 1rem;
-  min-width: 0;
-}
-
-.review-turn-sources-heading {
-  margin: 0 0 0.25rem;
-  font-size: 0.875rem;
-  font-weight: 600;
-}
-
 /* Karten-Links wie im Chat: Tinte unterstrichen, Rot nur beim Hover. */
 .review-card-body .citation-card .citation-author-link,
 .review-card-body .citation-card .external-link {

@@ -3,6 +3,9 @@ import { initAuth } from '/auth.js';
 import { renderAnswer } from '/answer-render.js?v=bb299e7a';
 import { buildBlocks, hasDetails, pageBlocks, rowsSettled, servedRow, shortId, variantRows } from '/question-log-blocks.js?v=f3899f2d';
 
+// Fragen-Log: Links aus Antworttexten nie klickbar (eingeschleuste Adressen); Quellenkarten bleiben.
+const LOG_ANSWER_OPTS = { links: false };
+
 // Backlog #97, erweitert 2026-09-01: zeigt GET /api/question-log
 // chronologisch (neueste zuerst), nach Kalendertag gruppiert - gleiches
 // Zeitstrahl-Grid wie changelog.html/js (siehe #changelog-list.timeline-mode
@@ -39,6 +42,7 @@ const filterButtons = Array.from(document.querySelectorAll('.question-log-filter
 // Eintrags wird erst beim Aufklappen einzeln nachgeladen und dann gemerkt.
 const LOG_PAGE_SIZE = 30;
 let allEntries = [];
+let listLoaded = false;
 let filteredBlocks = [];
 // Chat-Filter (Klick auf den Chip) und zweistufiges "Ganzes Gespräch löschen".
 let activeConversationId = null;
@@ -241,7 +245,7 @@ function renderVariants(container, rows) {
     if (row.text) {
       const text = document.createElement('div');
       text.className = 'question-log-answer';
-      renderAnswer(text, row.text, row.sources);
+      renderAnswer(text, row.text, row.sources, LOG_ANSWER_OPTS);
       block.appendChild(text);
     }
     container.appendChild(block);
@@ -250,7 +254,7 @@ function renderVariants(container, rows) {
 
 async function loadAnswer(entry, answerEl, variantsEl) {
   const show = ({ answer, sources, rows }) => {
-    renderAnswer(answerEl, answer, sources);
+    renderAnswer(answerEl, answer, sources, LOG_ANSWER_OPTS);
     renderVariants(variantsEl, rows);
   };
   if (answerCache.has(entry.id)) {
@@ -579,8 +583,9 @@ filterButtons.forEach((btn) => {
 async function loadQuestionLog() {
   statusEl.textContent = t('questionLog.loading');
   statusEl.classList.remove('hidden');
+  const lang = getLang();
   try {
-    const res = await fetch('/api/question-log?include_answers=false', { headers: { 'X-Lang': getLang() } });
+    const res = await fetch('/api/question-log?include_answers=false', { headers: { 'X-Lang': lang } });
     if (res.status === 403) {
       listEl.replaceChildren();
       statusEl.textContent = t('questionLog.noAccess');
@@ -588,7 +593,10 @@ async function loadQuestionLog() {
       return;
     }
     if (!res.ok) throw new Error();
-    allEntries = await res.json();
+    const entries = await res.json();
+    if (lang !== getLang()) return loadQuestionLog(); // Sprache gewechselt: Liste in alter Sprache nicht anzeigen
+    allEntries = entries;
+    listLoaded = true;
     // Filter "Bewertung" nur zeigen, wenn überhaupt ein Eintrag bewertet ist.
     const ratingFilter = filterButtons.find((b) => b.dataset.eventType === 'rating');
     if (ratingFilter) ratingFilter.hidden = !allEntries.some((e) => e.rating || e.conversation_rating);
@@ -602,7 +610,7 @@ async function loadQuestionLog() {
 // Feste Texte stehen in den Antworten (Quellenliste, Überschrift): Cache leeren, offene Antworten neu laden.
 document.addEventListener('i18n:changed', () => {
   answerCache.clear();
-  render();
+  if (listLoaded) render();
 });
 
 // Quelle im Bearbeiten-Dialog geändert: offene Antworten aktualisiert question-sources.js selbst,
