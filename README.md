@@ -801,6 +801,12 @@ Warnung in die Logs (`journalctl -u betacodex-blue`/`-green`).
   403 (außer auf `/robots.txt` und `/mcp`). Nur Trainings-/Index-Crawler;
   Assistenten wie ChatGPT-User, Claude-User, Perplexity-User bleiben frei.
   Neuer Crawler = neue Zeile in `robots.txt`, keine Codeänderung.
+- **Link-Vorschau erlaubt:** Vorschau-Agenten (LinkedIn, X, Facebook,
+  WhatsApp, Slack, Telegram, Discord) stehen in einer eigenen Gruppe mit
+  `Allow: /`; solche Gruppen sperrt `guard_crawlers` nicht. `/api/` bleibt
+  für sie aus, `noindex` bleibt auf allen Seiten. Vorschaubild:
+  `static/icons/link-preview.png` (1200 × 630, Startseite bei 1024 px
+  Breite). Neues Bild = neuer Dateiname, sonst zeigen die Netzwerke das alte.
 - **Bremsen nur für Gäste, je IP** (IPv6 je /64, nur im Speicher):
   Inhalte (`/api/sources`, `/api/authors`, `/api/knowledge-graph`,
   `/api/terms`) 400 je 5 Min., einzelne Quelle 150 je 10 Min., Suche 150 je
@@ -856,7 +862,8 @@ Commit-/Tag-Nachrichten in Git.
 
 | Version | Wesentliche Änderungen |
 |---|---|
-| v0.127.3 | **Fix: sieben Funde aus dem Sicherheits-Audit**: MCP-Limits gelten für das Konto (Verbrauch aller Schlüssel, auch widerrufener; neue Schlüssel erben das niedrigste Limit), parallele Aufrufe zählen sofort mit. Der Kreativ-Modus begrenzt auch den Abschnitt auf 20.000 Zeichen. PDF- und Audio-Downloads enden bei 200 MB, Autorenfotos bei 20 MB; die Texterkennung verarbeitet höchstens 1.000 Seiten und rendert Seite für Seite. Änderungen an Konten sind gegen gleichzeitige Logins gesperrt. Eine Konversation wird nur noch aus einem Link übernommen, den derselbe Browser erzeugt hat. **Warum:** Limits ließen sich mit einem neuen Schlüssel umgehen, und ein fremder Link konnte erfundene Antworten als eigene zeigen. |
+| v0.128.1 | **Fix: sieben Funde aus dem Sicherheits-Audit**: MCP-Limits gelten für das Konto (Verbrauch aller Schlüssel, auch widerrufener; neue Schlüssel erben das niedrigste Limit), parallele Aufrufe zählen sofort mit. Der Kreativ-Modus begrenzt auch den Abschnitt auf 20.000 Zeichen. PDF- und Audio-Downloads enden bei 200 MB, Autorenfotos bei 20 MB; die Texterkennung verarbeitet höchstens 1.000 Seiten und rendert Seite für Seite. Änderungen an Konten sind gegen gleichzeitige Logins gesperrt. Eine Konversation wird nur noch aus einem Link übernommen, den derselbe Browser erzeugt hat. **Warum:** Limits ließen sich mit einem neuen Schlüssel umgehen, und ein fremder Link konnte erfundene Antworten als eigene zeigen. |
+| v0.128.0 | **Link-Vorschau für Social Media** (Idee 1aa948bc): Geteilte Links auf Startseite, Kreativ-Modus, Explore und Quellen zeigen jetzt ein großes Vorschaubild (Startseite mit Eingabefeld, 1200 × 630) statt des App-Symbols. Vorschau-Agenten (LinkedIn, X, Facebook, WhatsApp, Slack, Telegram, Discord) dürfen laut `robots.txt` die Seiten lesen, nicht `/api/`; `noindex` und die Sperre der KI-Crawler bleiben. **Warum:** Die Bildadresse war relativ, und `robots.txt` sperrte auch Vorschau-Agenten. 3279 pytest, 211 Node-Tests. |
 | v0.127.2 | **Fix: Hinweis zum Volltext für Gäste**: In der Leseansicht (Auge) lesen Gäste jetzt „Den Volltext sehen nur angemeldete Nutzer:innen“ statt „kein Volltext hinterlegt“. Wer den Volltext sieht, ist unverändert. **Warum:** Der Volltext ist vorhanden, Gäste bekommen ihn nur wegen des Crawler-Schutzes nicht. |
 | v0.127.1 | **Fix: Auge in der Titelzeile**: Bei Quellen ohne Webadresse steht das Auge (Leseansicht) jetzt neben dem Titel, dort wo andere Quellen ihr Link-Symbol haben; in Karte und Liste, auch für Quellen-Pfleger:innen. Vor dem wörtlichen Quellentext steht ein Anführungszeichen-Symbol, zur Unterscheidung von der KI-Zusammenfassung. Überschriften mitten im Ausschnitt erscheinen als Kapitelzeile statt als „## …“. **Warum:** Das Auge stand erst unter dem Ausschnitt und wurde nicht gefunden; Pfleger:innen sahen nur den Stift. |
 | v0.127.0 | **Kürzere Quellentexte in der Quellenkarte** (Idee 2bbcdbba): Die Karte zu [n] zeigt rund 300 Tokens (1.250 Zeichen) statt des ganzen Ausschnitts mit bis zu 900. Das markierte Zitat steht in der Mitte und wird nie gekürzt; geschnitten wird möglichst an Satzgrenzen, mit „…“. Ohne Zitat erscheint der Anfang. Die KI-Übersetzung zeigt dieselbe Stelle, geschätzt. Suche, Antworten und Zerlegung der Quellen bleiben unverändert. **Warum:** Am Handy waren die Ausschnitte zu lang. |

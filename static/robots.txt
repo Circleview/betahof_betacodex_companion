@@ -5,6 +5,19 @@
 User-agent: *
 Disallow: /
 
+# Link-Vorschau: diese Agenten holen nur Titel, Text und Bild eines geteilten
+# Links. "Allow: /" nimmt die Gruppe auch aus der technischen Sperre aus;
+# noindex in den Seiten bleibt.
+User-agent: LinkedInBot
+User-agent: Twitterbot
+User-agent: facebookexternalhit
+User-agent: WhatsApp
+User-agent: Slackbot-LinkExpanding
+User-agent: TelegramBot
+User-agent: Discordbot
+Disallow: /api/
+Allow: /
+
 # Bekannte KI-/LLM-Crawler explizit benannt, falls sie den generellen
 # User-agent:*-Block ignorieren oder nur ihre eigene Regel respektieren.
 User-agent: GPTBot
