@@ -1,5 +1,6 @@
 import { initI18n, t, getLang } from '/i18n.js';
 import { initAuth } from '/auth.js';
+import { renderAnswer } from '/answer-render.js?v=bb299e7a';
 import { buildBlocks, hasDetails, pageBlocks, rowsSettled, servedRow, shortId, variantRows } from '/question-log-blocks.js?v=f3899f2d';
 
 // Backlog #97, erweitert 2026-09-01: zeigt GET /api/question-log
@@ -238,9 +239,9 @@ function renderVariants(container, rows) {
     head.textContent = variantHead(row.key.toUpperCase(), row);
     block.appendChild(head);
     if (row.text) {
-      const text = document.createElement('p');
+      const text = document.createElement('div');
       text.className = 'question-log-answer';
-      text.textContent = row.text;
+      renderAnswer(text, row.text, row.sources);
       block.appendChild(text);
     }
     container.appendChild(block);
@@ -248,24 +249,33 @@ function renderVariants(container, rows) {
 }
 
 async function loadAnswer(entry, answerEl, variantsEl) {
-  const show = ({ answer, rows }) => {
-    answerEl.textContent = answer;
+  const show = ({ answer, sources, rows }) => {
+    renderAnswer(answerEl, answer, sources);
     renderVariants(variantsEl, rows);
   };
   if (answerCache.has(entry.id)) {
     show(answerCache.get(entry.id));
     return;
   }
+  const lang = getLang();
   answerEl.textContent = t('questionLog.loading');
   try {
-    const res = await fetch(`/api/question-log/${entry.id}`, { headers: { 'X-Lang': getLang() } });
+    const res = await fetch(`/api/question-log/${entry.id}`, { headers: { 'X-Lang': lang } });
     if (!res.ok) throw new Error();
     const full = await res.json();
-    const loaded = { answer: full.answer || '', rows: variantRows(full) };
+    if (lang !== getLang()) return; // Sprache gewechselt: Texte stammen aus der alten Sprache, das neue render() lädt neu
+    // Quellen je Variante (a|b|c); die ausgespielte Antwort trägt die Quellen ihrer Variante (fehlend = A).
+    const bySource = full.variant_sources || {};
+    const served = (full.variant || 'A').toLowerCase();
+    const loaded = {
+      answer: full.answer || '',
+      sources: bySource[served] || [],
+      rows: variantRows(full).map((row) => ({ ...row, sources: bySource[row.key] || [] })),
+    };
     if (rowsSettled(loaded.rows)) answerCache.set(entry.id, loaded);
     show(loaded);
   } catch (err) {
-    answerEl.textContent = t('questionLog.loadFailed');
+    if (lang === getLang()) answerEl.textContent = t('questionLog.loadFailed');
   }
 }
 
@@ -370,13 +380,11 @@ function buildEntryElement(entry, k, n, blockStart) {
     servedHead.textContent = variantHead(servedLabel(entry), servedRow(entry));
     servedHead.title = t('questionLog.servedTitle');
     details.appendChild(servedHead);
-    const answer = document.createElement('p');
+    const answer = document.createElement('div');
     answer.className = 'question-log-answer';
-    answer.textContent = answerCache.has(entry.id) ? answerCache.get(entry.id).answer : '';
     details.appendChild(answer);
     const variantsEl = document.createElement('div');
     variantsEl.className = 'question-log-variants';
-    if (answerCache.has(entry.id)) renderVariants(variantsEl, answerCache.get(entry.id).rows);
     details.appendChild(variantsEl);
     details.addEventListener('toggle', () => {
       if (details.open) loadAnswer(entry, answer, variantsEl);
@@ -471,7 +479,7 @@ function render() {
   // Bleibt über ein erneutes render() hinweg erhalten (z.B. beim Filtern) -
   // siehe Kommentar bei buildEntryElement/details.dataset.timestamp.
   const openTimestamps = new Set(
-    Array.from(listEl.querySelectorAll('details[open]')).map((d) => d.dataset.timestamp)
+    Array.from(listEl.querySelectorAll('details.question-log-answer-details[open]')).map((d) => d.dataset.timestamp)
   );
   logObserver?.disconnect();
   listEl.replaceChildren();
@@ -510,7 +518,7 @@ function render() {
     // Abstand zwischen Blöcken (nicht vor dem ersten).
     if (blockIndex > 0) first.classList.add('question-log-block-start');
   });
-  listEl.querySelectorAll('details').forEach((d) => {
+  listEl.querySelectorAll('details.question-log-answer-details').forEach((d) => {
     if (openTimestamps.has(d.dataset.timestamp)) d.open = true;
   });
   listEl.style.setProperty('--timeline-row-end', String(gridRow + 1));
@@ -590,5 +598,11 @@ async function loadQuestionLog() {
     statusEl.classList.remove('hidden');
   }
 }
+
+// Feste Texte stehen in den Antworten (Quellenliste, Überschrift): Cache leeren, offene Antworten neu laden.
+document.addEventListener('i18n:changed', () => {
+  answerCache.clear();
+  render();
+});
 
 loadQuestionLog();

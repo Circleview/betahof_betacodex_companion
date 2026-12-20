@@ -3244,14 +3244,14 @@ button.send-button {
   font-weight: 400;
 }
 
-.question-log-answer-details summary {
+.question-log-answer-details > summary {
   cursor: pointer;
   font-size: 0.8rem;
   color: var(--color-text-muted);
   user-select: none;
 }
 
-.question-log-answer-details summary:hover {
+.question-log-answer-details > summary:hover {
   color: var(--color-accent);
 }
 
@@ -3261,6 +3261,54 @@ button.send-button {
   border-left: 2px solid var(--color-border);
   color: var(--color-text-muted);
   font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+/* Idee bb299e7a: Antwort wie im Chat. renderMarkdown liefert <p>-Absätze im <div>; die Antwort bleibt dezent (Muted),
+   die Quellenkarten tragen ihre eigene Fläche und Tintenfarbe (wie #chat-messages / .review-card-body). */
+.question-log-answer p {
+  margin: 0 0 0.6rem;
+  line-height: 1.55;
+}
+
+.question-log-answer > p:last-child {
+  margin-bottom: 0;
+}
+
+.question-log-answer a {
+  color: var(--color-accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.question-log-answer .citation-card {
+  color: var(--color-text);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.question-log-answer .citation-card a {
+  color: var(--color-text);
+}
+
+.question-log-answer .citation-card a:hover {
+  color: var(--color-accent-hover);
+}
+
+/* Quellenblock unter einer Antwort (renderAnswer): Überschrift + Liste wie im Chat. */
+.answer-sources {
+  margin-top: 1rem;
+  min-width: 0;
+}
+
+.answer-sources-heading {
+  margin: 0 0 0.25rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.answer-sources .chat-sources-list {
+  max-width: 100%;
   overflow-wrap: anywhere;
 }
 
@@ -3448,7 +3496,7 @@ button.send-button {
     white-space: nowrap;
   }
 
-  .question-log-answer-details summary {
+  .question-log-answer-details > summary {
     padding-block: 0.8rem;
   }
 
