@@ -222,6 +222,9 @@ def save_sources(log_id: str, key: str, dicts, answer_text: str) -> None:
         logging.getLogger("app.main").exception("Quellen von Variante %s nicht gespeichert", key)
 
 
+_CURRENT_KEYS = ("title", "authors", "date", "url", "listen_url", "url_reachable", "text_lang", "title_en")
+
+
 def _review_answer(answer: dict, current: dict, lang: str) -> None:
     stored = [dict(s) for s in answer["sources"]]
     for s in stored:
@@ -233,6 +236,7 @@ def _review_answer(answer: dict, current: dict, lang: str) -> None:
         if entry is None:
             s["text"], s["highlighted_texts"], s["deleted"] = "", [], True
             continue
+        s.update({k: entry[k] for k in _CURRENT_KEYS if k in entry})  # Idee bb299e7a: bearbeiteter Titel/Link gilt
         s["restricted"] = bool(entry.get("restricted"))
         s["summary"] = entry.get(f"summary_{lang}") or None
         s["summary_ai_generated"] = entry.get(f"summary_ai_generated_{lang}", True)

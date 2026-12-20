@@ -237,6 +237,17 @@ def test_detail_forbidden_for_guest(http):
     assert detail(http, eid).status_code in (401, 403)
 
 
+def test_detail_shows_the_edited_title_and_link_of_the_current_source(http, monkeypatch):
+    """Nach dem Bearbeiten aus dem Fragen-Log bleibt der neue Titel auch nach dem Neuladen stehen."""
+    monkeypatch.setattr(main_module, "_load_sources", lambda: {"s1": {
+        "title": "Neuer Titel", "authors": ["B"], "url": None, "title_en": "New title"}})
+    as_admin(http)
+    eid = seed(sources={k: [src(1)] for k in "abc"})
+    s = detail(http, eid).json()["variant_sources"]["a"][0]
+    assert (s["title"], s["authors"], s["url"], s["title_en"]) == ("Neuer Titel", ["B"], None, "New title")
+    assert s["date"] == "2020" and s["text"] == "Volltext 1"  # fehlt im Eintrag: Stand im Log
+
+
 def test_detail_deleted_source_has_no_text_and_is_marked(http):
     as_admin(http)
     eid = seed(sources={k: [src(9, source_id="weg", text="alter Text", highlighted_texts=["GEHEIME-PASSAGE"])] for k in "abc"})
