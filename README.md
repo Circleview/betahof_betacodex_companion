@@ -814,8 +814,9 @@ Warnung in die Logs (`journalctl -u betacodex-blue`/`-green`).
   WhatsApp, Slack, Telegram, Discord) stehen in einer eigenen Gruppe mit
   `Allow: /`; solche Gruppen sperrt `guard_crawlers` nicht. `/api/` bleibt
   für sie aus, `noindex` bleibt auf allen Seiten. Vorschaubild:
-  `static/icons/link-preview.png` (1200 × 630, Startseite bei 1024 px
-  Breite). Neues Bild = neuer Dateiname, sonst zeigen die Netzwerke das alte.
+  `static/icons/link-preview-en.png` für die Startseite (Vorschau auf
+  Englisch), `link-preview.png` für die übrigen Seiten (1200 × 630,
+  Startseite bei 1024 px Breite, heller Modus). Neues Bild = neuer Dateiname, sonst zeigen die Netzwerke das alte.
 - **Bremsen nur für Gäste, je IP** (IPv6 je /64, nur im Speicher):
   Inhalte (`/api/sources`, `/api/authors`, `/api/knowledge-graph`,
   `/api/terms`) 400 je 5 Min., einzelne Quelle 150 je 10 Min., Suche 150 je
@@ -871,6 +872,7 @@ Commit-/Tag-Nachrichten in Git.
 
 | Version | Wesentliche Änderungen |
 |---|---|
+| v0.129.2 | **Fix: Link-Vorschau der Startseite auf Englisch**: neuer, einladenderer Teaser-Text („How do you organize a company when the world changes faster than any hierarchy can? Ask the BetaCodex.“) und englisches Vorschaubild. **Warum:** Englisch ist die Standardsprache. |
 | v0.129.1 | **Werkzeug: echte App mit erfundenen Daten** (Idee bb299e7a): `tools/testdaten_server.py --port <frei>` startet die App, ohne `data/` zu berühren, mit allen Rollen und einem bewertbaren Gespräch samt Quellen. **Warum:** Erst die echte App zeigte zwei Fehler, die Tests und Klickdummy nicht fanden. 3326 pytest, 223 Node-Tests. |
 | v0.129.0 | **Fragen-Log zeigt Antworten wie der Chat** (Idee bb299e7a): Eine geöffnete Antwort erscheint formatiert, mit anklickbaren Quellennummern [n], Quellenkarte und „Verwendete Quellen“, auch für die Varianten A, B und C. Fragen-Log und Expertenbewertung nutzen dafür denselben Baustein (`static/answer-render.js`). Der Stift an der Quelle öffnet das Bearbeiten-Menü direkt aus dem Log; Titel und Link gelten danach überall. Links im Antworttext sind im Log nur Text. Einträge ohne gespeicherte Quellen zeigen nur den formatierten Text. Das Log bleibt System-Admins vorbehalten. Fix: Gelöschte Quellen zeigen im Log und in der Expertenbewertung keinen Text mehr. Datenschutzerklärung angepasst. **Warum:** Beide Ansichten sollen gleich aussehen und nur einmal gepflegt werden. 3322 pytest, 223 Node-Tests. |
 | v0.128.2 | **Fix: deutsche Quellen sofort auf Englisch**: In der englischen Oberfläche übersetzt schon das Öffnen der Quellenkarte [n] den Quellentext, mit markierter Belegstelle, Anführungszeichen und „…“ wie im Original; „Show original (German)“ zeigt das Original, ebenso jeder Fehler. Übersetzt wird nur die gezeigte Stelle (rund 3 statt 7 Sekunden). Der KI-Hinweis steht direkt unter dem Text, die Quellen-Links in eigener Zeile darunter; „translated“ trägt das KI-Icon. Grenzen: 60 neue Übersetzungen je Stunde und IP, 600 am Tag. Der Hinweis „AI translation“ erscheint nicht mehr unter dem deutschen Original. Datenschutzerklärung angepasst. **Warum:** Wer kein Deutsch kann, soll den Beleg ohne Zusatzklick lesen. |
