@@ -4735,8 +4735,8 @@ def test_question_log_text_wraps_long_words_and_clamps():
 
 def test_question_log_filter_buttons_start_with_aria_pressed_true():
     html = (STATIC_DIR / "question-log.html").read_text()
-    buttons = re.findall(r"<button[^>]*question-log-filter-btn[^>]*>", html)
-    assert len(buttons) == 7  # inkl. Folgefrage (Idee 56580b6e) und Bewertung (Idee 918e687b)
+    buttons = re.findall(r"<button[^>]*question-log-filter-btn[^>]*data-event-type[^>]*>", html)
+    assert len(buttons) == 7  # inkl. Folgefrage (Idee 56580b6e) und Bewertung (Idee 918e687b); Expertenfilter: Idee be8e40ba
     assert all('aria-pressed="true"' in b for b in buttons)
 
 
@@ -6852,7 +6852,7 @@ def test_question_log_shows_rating_mark_via_text_content_and_hidden_filter():
 def test_question_log_shows_served_variant_with_textcontent_and_cache_bust():
     # Idee 6293338a: Marke "Ausgespielt: X" in Zeile und Details, fehlend = A.
     js_source = (STATIC_DIR / "question-log.js").read_text()
-    assert "question-log-blocks.js?v=f3899f2d" in js_source
+    assert "question-log-blocks.js?v=be8e40ba" in js_source
     assert "String(entry.variant || 'A').toUpperCase()" in js_source
     assert js_source.count("servedLabel(entry)") == 2
 

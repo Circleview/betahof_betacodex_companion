@@ -75,3 +75,38 @@ test('Paging zählt Blöcke', () => {
 test('shortId: erste 4 Zeichen', () => {
   assert.equal(shortId('3f2a1b4c-0000-4000-8000-000000000000'), '3f2a');
 });
+
+// Idee be8e40ba: Filter "Expertenbewertung" (null = Alle, sonst 2/1/0) prüft den ganzen Chat vor dem Typfilter.
+const withMark = (entry, expert_done) => ({ ...entry, expert_done });
+
+test('Expertenfilter: nur Chats, deren erste Frage die gewählte Zahl trägt', () => {
+  const entries = [
+    withMark(e('a1', '2026-10-01T10:00:00Z', A), 2),
+    withMark(e('b1', '2026-10-01T11:00:00Z', B), 0),
+    e('x', '2026-10-01T12:00:00Z', null), // ohne Marke (nicht bewertbar)
+  ];
+  const ids = (expert) => buildBlocks(entries, ALL, null, expert).map((b) => b.items[0].entry.id);
+  assert.deepEqual(ids(null), ['x', 'b1', 'a1']);
+  assert.deepEqual(ids(2), ['a1']);
+  assert.deepEqual(ids(1), []);
+  assert.deepEqual(ids(0), ['b1']);
+});
+
+test('Expertenfilter findet den Chat auch, wenn "1. Frage" ausgeblendet ist', () => {
+  const entries = [
+    withMark(e('a1', '2026-10-01T10:00:00Z', A), 1),
+    e('a2', '2026-10-01T10:05:00Z', A, ['follow_up']),
+  ];
+  const blocks = buildBlocks(entries, new Set(['follow_up']), null, 1);
+  assert.equal(blocks.length, 1);
+  assert.deepEqual(blocks[0].items.map((i) => [i.entry.id, i.k, i.n]), [['a2', 2, 2]]);
+});
+
+test('Expertenfilter wirkt zusammen mit dem Chat-Filter', () => {
+  const entries = [
+    withMark(e('a1', '2026-10-01T10:00:00Z', A), 2),
+    withMark(e('b1', '2026-10-01T11:00:00Z', B), 2),
+  ];
+  assert.deepEqual(buildBlocks(entries, ALL, A, 2).map((b) => b.conversationId), [A]);
+  assert.deepEqual(buildBlocks(entries, ALL, A, 0), []);
+});
