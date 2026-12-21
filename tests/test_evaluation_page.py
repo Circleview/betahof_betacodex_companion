@@ -199,3 +199,16 @@ def test_tracking_label_is_button_with_tooltip_for_mouse_focus_and_tap():
         assert f"'{ev}'" in js[js.index("// ---- Quellen-Nutzung"):], ev
     assert "'Escape'" in js and "pointerdown" in js
     assert "textContent" in body and "innerHTML" not in body
+
+
+def test_mobile_charts_fit_width_and_filters_align():
+    """Handy: Diagramme ohne seitliches Scrollen (schmale Zeichenfläche), Filterfelder bündig und gleich breit."""
+    js = (STATIC / "evaluation.js").read_text(encoding="utf-8")
+    assert "matchMedia('(max-width: 600px)')" in js and "narrow.matches ? 420 : 820" in js
+    assert "setWidth();" in js[js.index("function renderCharts"):]
+    css = (STATIC / "style.css").read_text(encoding="utf-8")
+    mobile = css[css.index("Handy: Filter als Raster"):]
+    mobile = mobile[:mobile.index(".eval-table {")]
+    assert "grid-template-columns: subgrid" in mobile
+    assert re.search(r"\.eval-svg \{\s*min-width: 0;", mobile)
+    assert re.search(r"\.eval-filter select \{\s*width: 9\.5rem;", css)

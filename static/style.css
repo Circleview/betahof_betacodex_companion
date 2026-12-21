@@ -7602,6 +7602,7 @@ html:has(.source-edit-dialog[open]) {
   border-left: 4px solid var(--eval-color);
   padding-left: 0.5rem;
   max-width: 100%;
+  white-space: nowrap;
 }
 
 .eval-tracking-range {
@@ -7621,6 +7622,11 @@ html:has(.source-edit-dialog[open]) {
   margin-top: 0;
   font-size: 0.9rem;
   padding: 0.35rem 0.6rem;
+}
+
+/* Gleich breite Filter: native select wäre so breit wie die längste Option („v3 (entfernt)“). */
+.eval-filter select {
+  width: 9.5rem;
 }
 
 .eval-legend {
@@ -7793,6 +7799,24 @@ html:has(.source-edit-dialog[open]) {
 }
 
 @media (max-width: 600px) {
+  /* Handy: Filter als Raster, damit die Auswahlfelder bündig untereinander stehen */
+  .eval-filters {
+    display: grid;
+    grid-template-columns: max-content max-content;
+    justify-content: start;
+  }
+
+  .eval-filter {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+  }
+
+  /* Handy: evaluation.js zeichnet 420 breit, das passt ohne seitliches Scrollen */
+  .eval-svg {
+    min-width: 0;
+  }
+
   .eval-table {
     font-size: 0.8rem;
   }

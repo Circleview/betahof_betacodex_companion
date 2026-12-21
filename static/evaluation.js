@@ -39,9 +39,11 @@ function setStatus(key) {
 }
 
 // ---- Skalen -------------------------------------------------------------
-const W = 820;
+// Handy: schmalere Zeichenfläche statt das 820er-Bild auf ~45 % zu verkleinern (Schrift bliebe sonst winzig).
+const narrow = matchMedia('(max-width: 600px)');
 const M = { l: 64, r: 24, t: 24, b: 56 };
-const PW = W - M.l - M.r;
+let W, PW;
+const setWidth = () => { W = narrow.matches ? 420 : 820; PW = W - M.l - M.r; };
 // Nützlichkeit 1–5 links → rechts; Rang 4 → 1 (Rang 1 = beste = oben bzw. rechts).
 const xUse = (u) => M.l + ((u - 1) / 4) * PW;
 const xRank = (r) => M.l + ((4 - r) / 3) * PW;
@@ -224,6 +226,7 @@ function renderLegend() {
 
 function renderCharts() {
   hideTip();
+  setWidth();
   renderBubbles();
   renderBars('usefulness', xUse, 1, 5, [[1], [2], [3], [4], [5]], t('evaluation.axisUsefulness'), 'evaluation.barAria');
   renderBars('rank', xRank, 1, 4, [[4, t('evaluation.rankTickTrash')], [3], [2], [1, t('evaluation.rankTickBest'), 'end', 20]],
@@ -401,6 +404,7 @@ document.addEventListener('i18n:changed', () => {
   renderTracking();
 });
 
+narrow.addEventListener('change', () => { if (data && hasData(data)) renderCharts(); });
 $('eval-tracking-days').addEventListener('change', loadTracking);
 
 await Promise.all([load(), loadTracking()]);
