@@ -375,6 +375,15 @@ def test_budget_reached_falls_back_to_a_without_a_model_call(env):
     assert env.client.calls == [] and entry()["variant_meta"]["b"]["status"] == "skipped_budget"
 
 
+@pytest.mark.parametrize("value,expected", [(None, 10), ("", 10), ("4", 4), ("0", 1), ("viele", 10)])
+def test_chat_parallel_has_its_own_setting(monkeypatch, value, expected):
+    monkeypatch.setenv("VARIANTEN_MAX_PARALLEL", "2")  # gilt nur für den Hintergrund
+    monkeypatch.delenv("VARIANTEN_CHAT_PARALLEL", raising=False)
+    if value is not None:
+        monkeypatch.setenv("VARIANTEN_CHAT_PARALLEL", value)
+    assert varianten_stream._chat_parallel() == expected
+
+
 def test_all_slots_busy_falls_back_to_a_without_a_model_call(env):
     slots = threading.BoundedSemaphore(1)
     slots.acquire()

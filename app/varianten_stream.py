@@ -31,12 +31,17 @@ logger = logging.getLogger("app.main")
 
 VARIANT_STREAM_MIN_LEN = 300  # erstes delta erst ab so viel sichtbarem Text (Ankündigungen vor der Suche)
 RESERVE_SECONDS = 30  # Brücke wartet höchstens DEADLINE_BC + Reserve auf den Thread
-# Gleichzeitige B/C im Chat (VARIANTEN_MAX_PARALLEL wie der Hintergrund). Nicht über varianten_rollout:
-# das Modul ist beim Import hier evtl. noch nicht fertig (Importreihenfolge).
-try:
-    _slots = threading.BoundedSemaphore(max(1, int(float(os.environ.get("VARIANTEN_MAX_PARALLEL", "") or 2))))
-except ValueError:
-    _slots = threading.BoundedSemaphore(2)
+
+
+def _chat_parallel() -> int:
+    """Gleichzeitige B/C im Chat; eigener Wert, denn hier wartet jemand (Hintergrund: VARIANTEN_MAX_PARALLEL)."""
+    try:
+        return max(1, int(float(os.environ.get("VARIANTEN_CHAT_PARALLEL", "") or 10)))
+    except ValueError:
+        return 10
+
+
+_slots = threading.BoundedSemaphore(_chat_parallel())
 
 # Zurückgehalten am Ende: halber Bildmarker ("[bi"), offener Markdown-Link und der Anfang von [[KEIN_BEZUG]].
 _LINK_TAIL_RE = re.compile(r"\[\[[^\[\]]{0,40}\]{0,2}\Z|\[[^\[\]]{0,200}\Z|\[[^\[\]]{0,200}\]\Z|\[[^\[\]]{0,200}\]\([^\s]{0,500}\Z")

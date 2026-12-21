@@ -106,7 +106,7 @@ def resume_orphans() -> None:
 
 
 def _budget_ok(now: datetime | None = None) -> bool:
-    # ponytail: laufende Läufe zählen nicht mit; Überschreitung höchstens 2 x ca. 0,30 EUR.
+    # ponytail: laufende Läufe zählen nicht mit; Überschreitung höchstens etwa 12 x 0,30 EUR (10 im Chat, 2 im Hintergrund).
     now = now or datetime.now(timezone.utc)
     day_start = now.replace(hour=0, minute=0, second=0, microsecond=0).isoformat()
     month = now.strftime("%Y-%m")

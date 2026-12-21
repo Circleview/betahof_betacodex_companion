@@ -476,12 +476,13 @@ Andere MCP-Clients brauchen die Adresse `https://companion.betahof.com/mcp`
   Web-Bilder wie im Chat (Vorschaubild der Seite, kein Modellaufruf), keine E-Mail im Verbrauch.
   Dev und System-Admins erzeugen nichts. Die Läufe stehen in einer Schlange
   (höchstens 20 wartende Fragen, `VARIANTEN_MAX_PARALLEL` = 2 gleichzeitige;
-  voll = „übersprungen (ausgelastet)“). Kostenbremse über die Kanäle
+  voll = „übersprungen (ausgelastet)“). Im Chat laufen höchstens 10 Antworten von B und C gleichzeitig
+  (`VARIANTEN_CHAT_PARALLEL`), darüber antwortet A. Kostenbremse über die Kanäle
   `varianten_b`/`varianten_c` (Testläufe der Seite `/varianten` zählen mit):
   `VARIANTEN_EUR_TAG` (20) und `VARIANTEN_EUR_MONAT` (150) in EUR, UTC;
   erreicht = „übersprungen (Kosten)“, und im Chat antwortet nur noch A. Bei 50, 80 und 95 % des
   Monatslimits geht je eine Mail an `SYSTEM_ADMIN_EMAIL` (gemerkt in `data/variant_budget_alerts.json`). Laufende Läufe zählen nicht mit
-  (Überschreitung höchstens etwa 2 × 0,30 €). Der Rollout wirft nie: Fehler
+  (Überschreitung höchstens etwa 12 × 0,30 €). Der Rollout wirft nie: Fehler
   stehen nur im Log, der Chat antwortet normal. Kosten je Variante (Idee c17c5b0f): `variant_meta`
   hat für A, B und C Modell, Kosten USD/EUR mit Kurs, Tokens, Suchen, Sekunden, unvollständig
   (unbekannt = `null`, nie 0; A nur der Antwort-Aufruf ohne Umformulierung). System-Admins sehen
@@ -875,6 +876,7 @@ Commit-/Tag-Nachrichten in Git.
 
 | Version | Wesentliche Änderungen |
 |---|---|
+| v0.131.0 | **Bis zu 10 Antworten von B und C gleichzeitig im Chat** (bisher 2), eigene Einstellung `VARIANTEN_CHAT_PARALLEL`; der Hintergrund bleibt bei 2. **Warum:** Fragen mehrere Leute gleichzeitig (z. B. im Workshop), sprang ab der dritten Antwort A ein und verfälschte den Vergleich. |
 | v0.130.0 | **Mail bei 50, 80 und 95 % des Monatsbudgets der Antwort-Varianten**: je Schwelle einmal im Monat an `SYSTEM_ADMIN_EMAIL`. **Warum:** Ist das Limit erreicht, antwortet im Chat bis Monatsende nur noch A; das soll niemanden überraschen. Der Mailversand bricht jetzt nach 20 s ohne Antwort des Mailservers ab. |
 | v0.129.11 | **Tageslimit der Antwort-Varianten 20 € statt 10 €** (`VARIANTEN_EUR_TAG`, Kosten von B und C zusammen); das Monatslimit bleibt bei 150 €. **Warum:** B kostet mit Sonnet mehr je Antwort. |
 | v0.129.9 | **Fix: Variante B sucht wieder im Netz**: B läuft mit `claude-sonnet-5-5` statt Haiku 4.5 (Varianten-Seite, Hintergrund-Rollout, Chat). **Warum:** B soll Quellen und Websuche verbinden. Haiku lehnte Fragen im Thema ab („einem Kind erklären“, „Unterschied zu Holacracy“) und suchte auch mit klarerer Anweisung (B v10) oft nicht. Sonnet suchte in 12 von 12 Testläufen, die eine Suche brauchen. Eine Antwort kostet mit Suche etwa 10 Cent, ohne etwa 5 Cent (Haiku: 4 bis 8 und gut 1 Cent). |
