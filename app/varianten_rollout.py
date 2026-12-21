@@ -16,7 +16,7 @@ drain() am Ende des Lifespans auf alle Varianten. Was trotzdem liegen bleibt
 Idee 6293338a: pick() lost die ausgespielte Variante je Konversation; start(todo=...) rollt nur die
 übrigen Varianten aus (z. B. "ac", wenn B ausgespielt wurde). Kanäle: varianten_a/_b/_c.
 
-Kostenbremse: VARIANTEN_EUR_TAG / VARIANTEN_EUR_MONAT (Standard 10 / 150 EUR)
+Kostenbremse: VARIANTEN_EUR_TAG / VARIANTEN_EUR_MONAT (Standard 20 / 150 EUR)
 über die usage-Einträge der Kanäle varianten_b/varianten_c (UTC)."""
 import hashlib
 import hmac
@@ -35,7 +35,7 @@ from app.retrieval import _valid_conversation_id
 logger = logging.getLogger("app.main")
 
 QUEUE_MAX = 20
-DEFAULT_EUR_DAY = 10.0
+DEFAULT_EUR_DAY = 20.0
 DEFAULT_EUR_MONTH = 150.0
 CHANNELS = ("varianten_a", "varianten_b", "varianten_c")
 

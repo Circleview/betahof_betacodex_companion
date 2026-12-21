@@ -249,9 +249,9 @@ def _usage_entries(*items):
 
 
 def test_budget_day_limit_reached_is_blocked_just_below_is_ok(env):
-    _usage_entries(("2026-03-15T01:00:00+00:00", "varianten_b", 6.0), ("2026-03-15T02:00:00+00:00", "varianten_c", 3.99))
+    _usage_entries(("2026-03-15T01:00:00+00:00", "varianten_b", 16.0), ("2026-03-15T02:00:00+00:00", "varianten_c", 3.99))
     assert rollout._budget_ok(NOW) is True
-    _usage_entries(("2026-03-15T01:00:00+00:00", "varianten_b", 6.0), ("2026-03-15T02:00:00+00:00", "varianten_c", 4.0))
+    _usage_entries(("2026-03-15T01:00:00+00:00", "varianten_b", 16.0), ("2026-03-15T02:00:00+00:00", "varianten_c", 4.0))
     assert rollout._budget_ok(NOW) is False
 
 
