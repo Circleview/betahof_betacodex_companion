@@ -73,6 +73,15 @@ def test_tooltip_is_clamped_to_viewport():
     assert "window.innerWidth" in js and "Math.max(" in js and re.search(r"Math\.min\(", js)
 
 
+def test_tracking_tooltip_is_not_clipped_by_scroll_container():
+    # Nur die Tabelle scrollt; der Tooltip liegt außerhalb, sonst wird er links abgeschnitten.
+    html = (STATIC / "evaluation.html").read_text(encoding="utf-8")
+    css = (STATIC / "style.css").read_text(encoding="utf-8")
+    assert html.index('id="eval-tracking-tip"') < html.index('class="eval-table-scroll"') < html.index('id="eval-tracking-rows"')
+    assert re.search(r"\.eval-table-scroll \{\s*overflow-x: auto", css)
+    assert not re.search(r"#eval-tracking \{[^}]*overflow", css)
+
+
 def test_distributions_explain_mean_and_sigma():
     # Nutzerwunsch 2026-12-09: Bedeutung der Linien; seit v0.132.0 Balken bei der Nützlichkeit, Kurve beim Rang
     html = (STATIC / "evaluation.html").read_text(encoding="utf-8")

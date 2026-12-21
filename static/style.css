@@ -7785,8 +7785,9 @@ html:has(.source-edit-dialog[open]) {
   background: var(--eval-color);
 }
 
-/* Idee ec21da55: Tabelle Quellen-Nutzung (Gäste). Handy: Tabelle scrollt im Rahmen. */
-#eval-tracking {
+/* Idee ec21da55: Tabelle Quellen-Nutzung (Gäste). Handy: Tabelle scrollt im Rahmen.
+   Nur die Tabelle, nicht der ganze Abschnitt: sonst schneidet er den Tooltip ab. */
+.eval-table-scroll {
   overflow-x: auto;
 }
 

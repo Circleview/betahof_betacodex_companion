@@ -361,9 +361,9 @@ function showTrackingTip(btn, text) {
   const section = trackingTip.parentElement.getBoundingClientRect();
   const r = btn.getBoundingClientRect();
   trackingTip.classList.remove('hidden');
-  // Mitte unter dem Label, aber links und rechts mindestens 8 px vom Fensterrand.
+  // Linksbündig unter dem Label, aber links und rechts mindestens 8 px vom Fensterrand.
   const w = trackingTip.offsetWidth;
-  const center = Math.min(Math.max(r.left + r.width / 2, 8 + w / 2), window.innerWidth - 8 - w / 2);
+  const center = Math.min(Math.max(r.left, 8), window.innerWidth - 8 - w) + w / 2; // CSS: translateX(-50%)
   trackingTip.style.left = `${center - section.left}px`;
   trackingTip.style.top = `${r.bottom - section.top + 6}px`;
 }
