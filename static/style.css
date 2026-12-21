@@ -2,6 +2,7 @@
 
 :root {
   --color-bg: #ffffff;
+  --color-drawing-bg: #ffffff; /* auch dunkel weiß: vom Modell gezeichnete Grafiken */
   --color-surface: #f7f5f1;
   --color-text: #1c1c1c;
   --color-text-muted: #4a4640;
@@ -6571,6 +6572,43 @@ html:has(.source-edit-dialog[open]) {
 }
 
 /* Idee ff895248: Bildleiste unter der Antwort (Bilder der zitierten Quellen). */
+/* Codeblock und Zeichnung aus Textzeichen (markdown.js): feste Breite, breite Zeichnungen scrollen in sich. */
+.md-code {
+  box-sizing: border-box;
+  max-width: 100%;
+  margin: 0.9rem 0;
+  padding: 0.75rem;
+  overflow-x: auto;
+  white-space: pre;
+  font-family: ui-monospace, Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  font-size: 0.8rem;
+  line-height: 1.2;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+.md-code:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* Vom Modell gezeichnetes SVG. Weißer Grund: die Farben sind für hellen Hintergrund gewählt. */
+.md-svg {
+  max-width: 32rem;
+  margin: 0.9rem 0;
+}
+
+.md-svg img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  background: var(--color-drawing-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
 .source-image-strip {
   display: flex;
   gap: 0.6rem;

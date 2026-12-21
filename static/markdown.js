@@ -11,7 +11,40 @@ function escapeHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
-export function renderMarkdown(text, { external = true, links = true } = {}) {
+// Codeblock ```…``` (Zeichnung aus Textzeichen, Code): feste Zeichenbreite, Leerzeichen und Umbrüche bleiben.
+// Ein noch offener Block (Stream) reicht bis zum Textende.
+const FENCE_RE = /^[ \t]*```[^\n`]*\n([\s\S]*?)(?:(?<=\n)[ \t]*```[ \t]*$|(?![\s\S]))/gm;
+
+// Vom Modell gezeichnetes SVG: nur als <img> (dort laufen keine Skripte, nichts wird nachgeladen), nie als Markup.
+// Der Link-Filter des Backends leert die xmlns-Adressen; ohne sie zeigt der Browser kein Bild.
+function svgFigure(code) {
+  const match = code.match(/^\s*(?:<\?xml[^>]*\?>\s*)?(<svg[\s>][\s\S]*<\/svg>)\s*$/);
+  if (!match) return null;
+  const svg = match[1]
+    .replace(/\s+xmlns(?::xlink)?=(?:""|'')/g, '')
+    .replace(/^<svg(?![^>]*\sxmlns=)/, '<svg xmlns="http://www.w3.org/2000/svg"')
+    .replace(/^<svg(?![^>]*\sxmlns:xlink=)/, '<svg xmlns:xlink="http://www.w3.org/1999/xlink"');
+  const alt = svg.replace(/<!--[\s\S]*?-->|<style[\s\S]*?<\/style>|<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 300);
+  return `<figure class="md-svg"><img src="data:image/svg+xml,${encodeURIComponent(svg)}" alt="${escapeHtml(alt)}"></figure>`;
+}
+
+function renderCodeBlock(code) {
+  return svgFigure(code) || `<pre class="md-code" tabindex="0">${escapeHtml(code.replace(/\s+$/, ''))}</pre>`;
+}
+
+export function renderMarkdown(text, opts = {}) {
+  const parts = [];
+  let last = 0;
+  for (const match of text.matchAll(FENCE_RE)) {
+    parts.push(text.slice(last, match.index).trim(), match[1]);
+    last = match.index + match[0].length;
+  }
+  if (!parts.length) return renderProse(text, opts);
+  parts.push(text.slice(last).trim());
+  return parts.map((part, i) => (i % 2 ? renderCodeBlock(part) : part && renderProse(part, opts))).join('');
+}
+
+function renderProse(text, { external = true, links = true } = {}) {
   let html = escapeHtml(text);
   // Nutzerwunsch (2026-08-28): der Konversationsmodus verweist bei
   // Generierungsanfragen per Markdown-Link auf den Kreativ-Modus (siehe
@@ -46,8 +79,23 @@ export function renderMarkdown(text, { external = true, links = true } = {}) {
   html = html.replace(/\*\*(beta-?[kc]odex)\*\*/gi, '$1');
   html = html.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
   html = html.replace(/(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)/g, '<em>$1</em>');
+  html = html.replace(/`([^`\n]+)`/g, '<code>$1</code>');
   html = html.replace(/^[-*] (.+)$/gm, '&bull;&nbsp;$1');
   html = html.replace(/\n{2,}/g, '</p><p>');
   html = html.replace(/\n/g, '<br>');
   return `<p>${html}</p>`;
+}
+
+// Fehlerhaftes SVG (kein gültiges XML): statt eines kaputten Bildes den Code zeigen.
+// error-Ereignisse steigen nicht auf, darum in der Capture-Phase; inline onerror verbietet die CSP.
+if (typeof document !== 'undefined') {
+  document.addEventListener?.('error', ({ target }) => {
+    const figure = target?.closest?.('.md-svg');
+    if (!figure) return;
+    const pre = document.createElement('pre');
+    pre.className = 'md-code';
+    pre.tabIndex = 0;
+    pre.textContent = decodeURIComponent(target.src.replace(/^[^,]*,/, ''));
+    figure.replaceWith(pre);
+  }, true);
 }

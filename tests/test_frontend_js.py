@@ -3402,13 +3402,18 @@ def test_splice_creative_section_replaces_only_section_in_single_section_documen
 def _run_render_markdown(text):
     js_source = (STATIC_DIR / "markdown.js").read_text()
     match = re.search(
-        r"function escapeHtml.*?\nexport function renderMarkdown\(text.*?\) \{.*?\n\}",
+        r"function escapeHtml.*?\nfunction renderProse\(text.*?\) \{.*?\n\}",
         js_source,
         re.S,
     )
     assert match, "renderMarkdown (+ escapeHtml) wurde in markdown.js nicht gefunden."
     script = f"{match.group(0)}\nconsole.log(JSON.stringify(renderMarkdown({json.dumps(text)})));"
     return _run_node(script)
+
+
+def test_strip_markdown_for_speech_skips_code_blocks_and_drawings():
+    assert _run_strip_markdown_for_speech("Vorher\n```svg\n<svg></svg>\n```\nNachher") == "Vorher Nachher"
+    assert _run_strip_markdown_for_speech("Vorher\n```\n┌──┐") == "Vorher"
 
 
 def test_render_markdown_escapes_html():

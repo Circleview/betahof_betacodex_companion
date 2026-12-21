@@ -72,6 +72,7 @@ function pickBestVoice(voices, lang) {
 // grobe Bereinigung reicht (keine korrekte HTML-Struktur nötig).
 export function stripMarkdownForSpeech(text) {
   return text
+    .replace(/^[ \t]*```[\s\S]*?(?:^[ \t]*```[ \t]*$|(?![\s\S]))/gm, '') // Zeichnungen und Code nie vorlesen
     .replace(/\[(\d+)\]/g, '')
     .replace(/\[bild:\d{1,2}\.\d{1,2}\]/g, '')
     .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')

@@ -104,7 +104,10 @@ def seed() -> str:
     texts = {"a": "Kurz: Rollen klären [1] und zurückschauen [2].",
              "b": "Ein Team entscheidet gut, wenn **Rollen klar** sind [1].\n\n[bild:1.1]\n\n- Rückschau [2]\n- Alte Notiz [3]\n\n"
                   "Mehr unter [diesem Link](/creative.html).",
-             "c": "Vertrauen und klare Rollen [1]."}
+             "c": "Vertrauen und klare Rollen [1].\n\n```\n┌────────┐      ┌────────┐\n│ Markt  │ ───► │ Team   │\n└────────┘      └────────┘"
+                  + "─" * 90 + "\n```\n\nAls Grafik:\n\n```svg\n<svg xmlns=\"\" width=\"500\" height=\"200\"><rect width=\"500\" "
+                  "height=\"200\" fill=\"#eef6ff\"/>\n\n<text x=\"200\" y=\"100\">MARKT</text></svg>\n```\n\nKaputt:\n\n"
+                  "```svg\n<svg><text>A & B</svg>\n```"}
     eid = uuid.uuid4().hex
     entry = {"id": eid, "timestamp": (now - timedelta(hours=2)).isoformat(), "event_types": ["first_question"],
              "text": "Wie trifft ein Team Entscheidungen ohne Chef?", "answer": texts["b"].replace("[bild:1.1]\n\n", ""), "variant": "b",
