@@ -119,8 +119,39 @@ def seed() -> str:
     old = {"id": uuid.uuid4().hex, "timestamp": (now - timedelta(days=90)).isoformat(),
            "event_types": ["first_question"], "text": OLD_QUESTION,
            "answer": "**Rollenklarheit** heißt: Jede Person weiß, wofür sie entscheidet [1].", "version": "v0.50.0"}
-    question_log.QUESTION_LOG_FILE.write_text(json.dumps([entry, old]), encoding="utf-8")
+    question_log.QUESTION_LOG_FILE.write_text(json.dumps([entry, old, *_rated_conversations(now)]), encoding="utf-8")
     return eid
+
+
+def _rated_conversations(now: datetime) -> list[dict]:
+    """Idee be8e40ba: drei Konversationen mit Expertenbewertung - 1/2 (bewertbar), 2/2 (Mülleimer, Feedback, eine Person
+    ohne Konto) und 1/2 nicht mehr bewertbar (Variante B abgebrochen). Die erste Konversation bleibt bei 0/2 und in /next vorn."""
+    from app import users
+
+    users.invite_user("erika@example.com", users.ANTWORT_PRUEFER, invited_by="testdaten", name="Erika Beispiel")
+    users.invite_user("max@example.com", users.ANTWORT_PRUEFER, invited_by="testdaten", name="Max Muster")
+
+    def review(order: str, ranks: dict, bad: list, day: int, feedback: dict | None = None) -> dict:
+        out = {"order": list(order), "ranks": {str(k): v for k, v in ranks.items()}, "bad": bad,
+               "updated_at": (now - timedelta(days=day)).isoformat()}
+        return {**out, "feedback": feedback} if feedback else out
+
+    def conversation(text: str, days: int, reviews: dict, status_b: str = "ok") -> dict:
+        variants = {k: f"Erfundene Antwort {k.upper()} zu: {text}" for k in "abc"}
+        meta = {k: {"status": status_b if k == "b" else "ok", "model": "testmodell", "cost_eur": 0.01} for k in "abc"}
+        return {"id": uuid.uuid4().hex, "timestamp": (now - timedelta(days=days)).isoformat(), "event_types": ["first_question"],
+                "text": text, "answer": variants["a"], "variant": "a", "conversation_id": uuid.uuid4().hex,
+                "version": "v0.0.0-testdaten", "variants": variants, "variant_meta": meta, "reviews": reviews}
+
+    return [
+        conversation("Wie läuft eine Konsentmoderation ab?", 9, {
+            "erika@example.com": review("bca", {1: 1, 2: 2, 3: 3}, [], 8, {"b": "Klar gegliedert, passende Quelle.", "c": "Tabelle ist unübersichtlich."})}),
+        conversation("Was bedeutet Subsidiarität im Beta-Kodex?", 6, {
+            "erika@example.com": review("abc", {1: 1, 2: 2, 3: 3}, [], 5, {"a": "Beste Erklärung, wörtliche Zitate helfen."}),
+            "kim@example.com": review("cab", {1: 1, 3: 2}, [2], 4, {"a": "Ohne Beleg für die zweite Aussage."})}),
+        conversation("Wer entscheidet über Budgets?", 4, {
+            "max@example.com": review("acb", {1: 2, 2: 1, 3: 3}, [], 3)}, status_b="timeout"),
+    ]
 
 
 def parse_args(argv=None):
