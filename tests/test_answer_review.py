@@ -331,7 +331,9 @@ def test_routes_forbidden_without_login_and_for_other_roles(http, method, path, 
 
 def test_status_and_disabled_switch(http, monkeypatch):
     admin(http)
-    assert http.get("/api/answer-review/status").json() == {"enabled": True}
+    # Idee be8e40ba: System-Admins bekommen zusätzlich den Rückstau (leeres Log = alles 0).
+    assert http.get("/api/answer-review/status").json() == {"enabled": True, "backlog": {
+        "waiting": 0, "none": 0, "partial": 0, "done": 0, "active_reviewers": 0, "reviews_per_week": 0.0, "weeks": 0}}
     monkeypatch.setenv("ANSWER_VARIANTS_ENABLED", "")
     assert http.get("/api/answer-review/status").json() == {"enabled": False}
     for method, path, body in ROUTES[1:]:
