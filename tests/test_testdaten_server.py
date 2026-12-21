@@ -53,3 +53,26 @@ def test_port_of_the_real_instances_is_refused():
             continue
         raise AssertionError(port)
     assert ts.parse_args(["--port", "8812"]).port == 8812
+
+
+def test_seed_has_expert_ratings_for_the_overview(tmp_path, monkeypatch):
+    # Idee be8e40ba: 1/2, 2/2 (Mülleimer, Feedback, Person ohne Konto) und eine nicht mehr bewertbare Konversation.
+    eid = _setup(tmp_path, monkeypatch)
+    http = TestClient(main.app)
+    entries = {e["text"]: e for e in http.get("/api/question-log").json()}
+    marks = {text: e["expert_done"] for text, e in entries.items()}
+    assert marks["Wie trifft ein Team Entscheidungen ohne Chef?"] == 0
+    assert marks["Wie läuft eine Konsentmoderation ab?"] == 1
+    assert marks["Was bedeutet Subsidiarität im Beta-Kodex?"] == 2
+    assert marks["Wer entscheidet über Budgets?"] == 1  # nicht mehr bewertbar (fehlerhafte Variante), Marke bleibt
+    assert marks[ts.OLD_QUESTION] is None
+    done = http.get(f"/api/question-log/{entries['Was bedeutet Subsidiarität im Beta-Kodex?']['id']}").json()["expert_ratings"]
+    assert len(done) == 2
+    assert any(r["name"] == r["email"] for r in done)  # Person ohne Konto: E-Mail statt Name
+    assert any(r["name"] != r["email"] for r in done)
+    ranks = [v["rank"] for r in done for v in r["variants"].values()]
+    assert None in ranks and any(v["feedback"] for r in done for v in r["variants"].values())
+    assert http.get("/api/answer-review/status").json()["backlog"] == {
+        "waiting": 2, "none": 1, "partial": 1, "done": 1, "active_reviewers": 3, "reviews_per_week": 0.9, "weeks": 4,
+    }
+    assert http.post("/api/answer-review/next").json()["entry_id"] == eid  # die bisherige bleibt zuerst dran
