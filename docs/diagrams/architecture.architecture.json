@@ -300,8 +300,9 @@
       "items": [
         "Datenfluss: Fragen-Log (shared/data) -> /api/answer-review/next -> blinde Bewertung (Rang, Mülleimer) -> PUT /api/answer-review/{id} zurück ins Fragen-Log",
         "Bewertet werden ganze Konversationen (alle Runden je Variante, erst 30 Min. nach der letzten Frage); höchstens 2 Bewertungen je Konversation; Zurückstellen 3 Tage, höchstens 2-mal; Reservierung 7 Tage",
-        "Blindheit nicht vollständig: Admins sehen im Fragen-Log die ausgespielte Antwort",
-        "Freiwilliges Feedback je Variante: PUT /api/answer-review/{id}/feedback (Freitext, höchstens 2000 Zeichen) -> reviews[email].feedback im Fragen-Log; nur gespeichert, nicht ausgewertet"
+        "Blindheit nicht vollständig: Admins sehen im Fragen-Log die ausgespielte Antwort und Expertenbewertungen",
+        "GET /api/answer-review/status liefert System-Admins zusätzlich den Rückstau (backlog); Fragen-Log: Marke expert_done je erster Frage",
+        "Freiwilliges Feedback je Variante: PUT /api/answer-review/{id}/feedback (Freitext, höchstens 2000 Zeichen) -> reviews[email].feedback im Fragen-Log; die zweite Prüfer:in sieht es nie, System-Admins sehen das Feedback vollständiger Bewertungen mit Namen im Fragen-Log (expert_ratings)"
       ]
     },
     {

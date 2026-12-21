@@ -236,7 +236,11 @@ strikt belegte Antworten braucht, nutzt den Konversationsmodus.
   bei B/C: Texte aus Webseiten können die Antwort lenken (Prompt-Injection).
   System-Admins sehen im Fragen-Log je Variante die gespeicherten Quellen wie im Chat
   (nur am Detail, aufbereitet auf den aktuellen Stand der Quellen; gelöschte ohne Text,
-  geschützte nur als Ausschnitt; ältere Einträge ohne Quellen).
+  geschützte nur als Ausschnitt; ältere Einträge ohne Quellen). Dort sehen sie auch die
+  Expertenbewertung: eine Marke „Expert:innen n/2“ an der ersten Frage, einen Filter und
+  je Prüfer:in Name, Rang oder Mülleimer je Variante und das Feedback. Auf der Seite
+  Antwortbewertung zeigt ein Kasten den Rückstau (wie viele Konversationen noch auf
+  Bewertung warten und wie lange es bei dem Tempo der letzten 30 Tage dauert).
 - Die Kostenübersicht zeigt, was welcher Modus kostet. Diese Zahlen bestimmen die
   Modellwahl (Abschnitt 6).
 

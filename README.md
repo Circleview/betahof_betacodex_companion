@@ -258,7 +258,14 @@ Assistent das offen, statt zu spekulieren.
   Scrollen), die Filter wirken trotzdem immer auf den gesamten Bestand.
   Einträge werden nach zwei Jahren automatisch gelöscht (täglicher
   Hintergrund-Job), das Feedback-API kürzt überlange Texte auf 2.000 Zeichen
-  Frage/Anweisung bzw. 20.000 Zeichen Antwort/Text.
+  Frage/Anweisung bzw. 20.000 Zeichen Antwort/Text. Bei eingeschalteter
+  Antwortbewertung (Idee be8e40ba) trägt die erste Frage jeder bewertbaren Konversation die Marke „Expert:innen n/2“
+  (n = vollständige Bewertungen, Feld `expert_done`, nur Zahl, nie Namen); eine Filterzeile „Expertenbewertung“
+  (Alle, Fertig bewertet, Teilweise, Noch offen) prüft den ganzen Chat, und ein zweites Aufklappfeld zeigt je
+  Prüfer:in Name (E-Mail als Tooltip), je Variante Rang oder Mülleimer und das Feedback
+  (`GET /api/question-log/{id}` liefert `expert_ratings`, nur vollständige Bewertungen; nur bei eingeschaltetem
+  Schalter). Hinweis: System-Admins sehen damit auch Bewertungen mit Variantenbuchstaben, bevor sie selbst bewerten;
+  die Blindheit der bewertenden Admins ist bewusst nicht vollständig.
 
 ### MCP-Zugang
 
@@ -442,8 +449,12 @@ Andere MCP-Clients brauchen die Adresse `https://companion.betahof.com/mcp`
   Antwort die zitierten Quellen und Bilder wie im Chat (nur neue Einträge; Einträge vor v0.129.3 laden die Bilder aus den Quellen nach, ohne Bild im Text und ohne Web-Bilder). System-Admins sehen dieselben Quellen je Variante im Fragen-Log (Detail `GET /api/question-log/{id}` liefert `variant_sources`, aufbereitet wie in der Bewertung; die Liste nie; Web-Links im Text werden zu [n]). Je Variante
   können sie freiwillig Feedback als Freitext geben (bis 2000 Zeichen, auch per
   Sprache, Autosave über `PUT /api/answer-review/{id}/feedback`, 120/min); es
-  steht je Variantenbuchstabe am Eintrag, wird nur gespeichert (keine Admin-Ansicht)
-  und bleibt beim Zurückstellen erhalten. Das Mehr-Menü der
+  steht je Variantenbuchstabe am Eintrag und bleibt beim Zurückstellen erhalten. Die zweite Prüfer:in sieht es nie;
+  System-Admins sehen das Feedback vollständiger Bewertungen im Fragen-Log mit dem Namen der Person (die Seite
+  weist die Prüfer:innen am Feld darauf hin). System-Admins sehen oben auf der Seite den Bewertungs-Rückstau
+  (`GET /api/answer-review/status`, Feld `backlog`: wartende Konversationen ohne/mit 1 von 2 Bewertungen, fertige,
+  aktive Prüfer:innen und Tempo der letzten 30 Tage, Hochrechnung in Wochen; Prüfer:innen bekommen exakt
+  `{"enabled": …}`). Das Mehr-Menü der
   Navigation greift, sobald die Leiste nicht in eine Zeile passt.
 - Auswertung (`evaluation.html`, nur System-Admins, gleicher Schalter
   `ANSWER_VARIANTS_ENABLED`; aus = 409): zeigt je Variante, wie die Admins die
@@ -726,7 +737,7 @@ fehl.
 `PYTHONPATH=. venv/bin/python tools/testdaten_server.py --port 8812`. Das Skript biegt
 jeden Pfad unter `data/` in einen Temp-Ordner um, meldet ein erfundenes Konto mit allen
 Rollen an und legt ein Gespräch mit A/B/C, gespeicherten Quellen (eine gelöscht) und
-einen Alteintrag ohne Quellen an. Kein Login, kein KI-Schlüssel, Ports 8000/8001 lehnt es ab.
+einen Alteintrag ohne Quellen an, dazu drei Konversationen mit Expertenbewertung (1/2, 2/2 mit Mülleimer, Feedback und einer Person ohne Konto, eine nicht mehr bewertbare) für Rückstau-Kasten und Fragen-Log. Kein Login, kein KI-Schlüssel, Ports 8000/8001 lehnt es ab.
 
 ### Zwei Instanzen: Dev, Produktion
 

@@ -224,7 +224,11 @@ If you need strictly evidenced answers, use conversation mode.
   answers. Residual risk with B/C: text on web pages can steer the answer (prompt
   injection). System admins see the stored sources of each variant in the question log
   as in the chat (detail view only, rebuilt against the current sources; deleted ones
-  without text, protected ones as an excerpt only; older entries have none).
+  without text, protected ones as an excerpt only; older entries have none). They also
+  see the expert rating there: a mark "Experts n/2" on the first question, a filter, and
+  per reviewer the name, the rank or trash can for each variant and the feedback. On the
+  answer review page a box shows the backlog (how many conversations still wait for a
+  review and how long it takes at the pace of the last 30 days).
 - The cost overview shows what each mode costs. Those numbers drive the choice of
   model (section 6).
 
