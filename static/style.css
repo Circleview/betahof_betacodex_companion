@@ -3174,6 +3174,11 @@ button.send-button {
   display: none;
 }
 
+/* Rasterspalte darf schmaler werden als ihr Inhalt: breite Zeichnungen (.md-code) scrollen in sich, nie die Seite. */
+#question-log-list .question-log-entry {
+  min-width: 0;
+}
+
 #question-log-list .question-log-entry::before {
   content: "";
   position: absolute;
@@ -6602,7 +6607,7 @@ html:has(.source-edit-dialog[open]) {
 
 .md-svg img {
   display: block;
-  max-width: 100%;
+  width: 100%; /* SVG nur mit viewBox hat keine eigene Breite */
   height: auto;
   background: var(--color-drawing-bg);
   border: 1px solid var(--color-border);
