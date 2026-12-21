@@ -20,6 +20,8 @@ def _isolate(tmp_path, monkeypatch):
     monkeypatch.setenv("ANSWER_VARIANTS_ENABLED", "true")
     monkeypatch.setattr(ratelimit, "_request_log", {})
     monkeypatch.setattr(question_log, "REVIEW_QUIET", timedelta.min)
+    for email in ("a@x", "b@x", "c@x"):
+        users.invite_user(email, users.ANTWORT_PRUEFER, invited_by="t")
 
 
 @pytest.fixture
@@ -114,6 +116,16 @@ def test_review_within_30_days_counts_for_the_pace():
     assert question_log.review_backlog(now=T0)["active_reviewers"] == 2
 
 
+def test_people_without_reviewer_role_do_not_count_for_the_pace():
+    # Entferntes Konto und entzogene Rolle: Die Bewertungen zählen als fertig, aber diese Personen bewerten nicht mehr.
+    users.invite_user("quelle@x", users.QUELLEN_PFLEGER, invited_by="t")
+    done_entry("weg@x", "quelle@x")
+    seed("offen")
+    result = question_log.review_backlog(now=T0)
+    assert result["done"] == 1 and result["active_reviewers"] == 0
+    assert result["reviews_per_week"] == 0.0 and result["weeks"] is None
+
+
 def test_reserved_incomplete_and_skipped_reviews_do_not_count():
     reserved, skipped = seed("reserviert"), seed("zurückgestellt")
     assert question_log.next_for_review("a@x", now=T0)["entry_id"] == reserved
@@ -178,6 +190,13 @@ def test_next_keeps_exactly_the_blind_fields(http):
 
 
 # --- Expertenbewertung im Fragen-Log ---
+
+
+def test_question_log_with_ratings_is_forbidden_for_reviewers(http):
+    entry_id = partial_entry("a@x")
+    as_user(http, "rev@test.local", users.ANTWORT_PRUEFER)
+    assert http.get("/api/question-log").status_code == 403
+    assert http.get(f"/api/question-log/{entry_id}").status_code == 403
 
 
 @pytest.fixture
