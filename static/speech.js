@@ -73,6 +73,9 @@ function pickBestVoice(voices, lang) {
 export function stripMarkdownForSpeech(text) {
   return text
     .replace(/^[ \t]*```[\s\S]*?(?:^[ \t]*```[ \t]*$|(?![\s\S]))/gm, '') // Zeichnungen und Code nie vorlesen
+    .replace(/^(?=.*\|)[ \t]*(?:\|[ \t]*)?:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)*(?:\|[ \t]*)?$/gm, '') // Trennzeile einer Tabelle
+    .replace(/^[ \t]*\|(.*)\|[ \t]*$/gm, (_, row) => `${row.split('|').map((c) => c.trim()).filter(Boolean).join(', ')}.`)
+    .replace(/^[ \t]*(?:>[ \t]?)+/gm, '')
     .replace(/\[(\d+)\]/g, '')
     .replace(/\[bild:\d{1,2}\.\d{1,2}\]/g, '')
     .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')

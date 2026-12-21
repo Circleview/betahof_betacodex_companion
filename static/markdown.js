@@ -32,16 +32,45 @@ function renderCodeBlock(code) {
   return svgFigure(code) || `<pre class="md-code" tabindex="0">${escapeHtml(code.replace(/\s+$/, ''))}</pre>`;
 }
 
-export function renderMarkdown(text, opts = {}) {
-  const parts = [];
+// Tabelle: Kopfzeile, Trennzeile |---|---|, danach alle Zeilen mit "|".
+const TABLE_RE = /^[^\n|]*\|[^\n]*\n(?=[^\n]*\|)[ \t]*(?:\|[ \t]*)?:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)*(?:\|[ \t]*)?(?:\n[^\n|]*\|[^\n]*)*$/gm;
+const QUOTE_RE = /^[ \t]*>[^\n]*(?:\n[ \t]*>[^\n]*)*$/gm;
+
+const tableCells = (line) =>
+  line.trim().replace(/^\|/, '').replace(/(?<!\\)\|$/, '').split(/(?<!\\)\|/).map((cell) => cell.trim().replace(/\\\|/g, '|'));
+
+function renderTable(block, opts) {
+  const lines = block.split('\n');
+  const head = tableCells(lines[0]);
+  const row = (cells, tag) =>
+    `<tr>${head.map((_, i) => `<${tag}>${renderProse(cells[i] || '', opts).slice(3, -4)}</${tag}>`).join('')}</tr>`; // ohne <p>…</p>
+  const body = lines.slice(2).map((line) => row(tableCells(line), 'td')).join('');
+  return `<div class="md-table" tabindex="0"><table><thead>${row(head, 'th')}</thead><tbody>${body}</tbody></table></div>`;
+}
+
+const renderQuote = (block, opts) =>
+  `<blockquote class="md-quote">${renderProse(block.replace(/^[ \t]*(?:>[ \t]?)+/gm, '').trim(), opts)}</blockquote>`;
+
+// Zerlegt text an den Treffern von re: Treffer an onMatch, Rest an onRest. Ohne Treffer bleibt der Text unangetastet.
+function splitBlocks(text, re, onMatch, onRest) {
+  const out = [];
   let last = 0;
-  for (const match of text.matchAll(FENCE_RE)) {
-    parts.push(text.slice(last, match.index).trim(), match[1]);
+  const rest = (part) => part.trim() && out.push(onRest(part.trim()));
+  for (const match of text.matchAll(re)) {
+    rest(text.slice(last, match.index));
+    out.push(onMatch(match));
     last = match.index + match[0].length;
   }
-  if (!parts.length) return renderProse(text, opts);
-  parts.push(text.slice(last).trim());
-  return parts.map((part, i) => (i % 2 ? renderCodeBlock(part) : part && renderProse(part, opts))).join('');
+  if (!last) return onRest(text);
+  rest(text.slice(last));
+  return out.join('');
+}
+
+export function renderMarkdown(text, opts = {}) {
+  const prose = (part) => renderProse(part, opts);
+  const quotes = (part) => splitBlocks(part, QUOTE_RE, (m) => renderQuote(m[0], opts), prose);
+  const tables = (part) => splitBlocks(part, TABLE_RE, (m) => renderTable(m[0], opts), quotes);
+  return splitBlocks(text, FENCE_RE, (m) => renderCodeBlock(m[1]), tables);
 }
 
 function renderProse(text, { external = true, links = true } = {}) {
@@ -80,7 +109,7 @@ function renderProse(text, { external = true, links = true } = {}) {
   html = html.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
   html = html.replace(/(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)/g, '<em>$1</em>');
   html = html.replace(/`([^`\n]+)`/g, '<code>$1</code>');
-  html = html.replace(/^[-*] (.+)$/gm, '&bull;&nbsp;$1');
+  html = html.replace(/^([ \t]*)[-*] (.+)$/gm, (_, indent, item) => `${'&nbsp;'.repeat(Math.min(indent.length, 8) * 2)}&bull;&nbsp;${item}`);
   html = html.replace(/\n{2,}/g, '</p><p>');
   html = html.replace(/\n/g, '<br>');
   return `<p>${html}</p>`;

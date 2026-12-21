@@ -106,7 +106,9 @@ def seed() -> str:
                   "Mehr unter [diesem Link](/creative.html).",
              "c": "Vertrauen und klare Rollen [1].\n\n```\n┌────────┐      ┌────────┐\n│ Markt  │ ───► │ Team   │\n└────────┘      └────────┘"
                   + "─" * 90 + "\n```\n\nAls Grafik:\n\n```svg\n<svg xmlns=\"\" viewBox=\"0 0 500 200\"><rect width=\"500\" "
-                  "height=\"200\" fill=\"#eef6ff\"/>\n\n<text x=\"200\" y=\"100\">MARKT</text></svg>\n```\n\nKaputt:\n\n"
+                  "height=\"200\" fill=\"#eef6ff\"/>\n\n<text x=\"200\" y=\"100\">MARKT</text></svg>\n```\n\n| Pyramide | Zellstruktur | Dritte Spalte | Vierte Spalte |\n|---|---|---|---|\n"
+                  "| Steuerung von oben nach unten (**Push**) [1] | Steuerung vom Markt nach innen (Pull) | c | d |\n\n"
+                  "> **Merksatz:** Zentrum dient der Peripherie.\n\n- Punkt\n  - Unterpunkt\n\nKaputt:\n\n"
                   "```svg\n<svg><text>A & B</svg>\n```"}
     eid = uuid.uuid4().hex
     entry = {"id": eid, "timestamp": (now - timedelta(hours=2)).isoformat(), "event_types": ["first_question"],

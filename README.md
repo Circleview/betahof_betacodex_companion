@@ -872,6 +872,7 @@ Commit-/Tag-Nachrichten in Git.
 
 | Version | Wesentliche Änderungen |
 |---|---|
+| v0.129.6 | **Fix: Tabellen, Zitatblöcke und eingerückte Listen in Antworten** erscheinen formatiert statt als Rohtext, in Chat, Fragen-Log und Expertenbewertung, auch für alte Einträge. Breite Tabellen scrollen in sich; Vorlesen liest Zellen ohne Striche. **Warum:** Vor allem Variante C antwortet mit Tabellen. |
 | v0.129.5 | **Fix: breite Zeichnungen im Fragen-Log** scrollen auch in mittleren Fenstern in sich statt die Seite zu verbreitern; Grafiken ohne feste Größe erscheinen in voller Breite. |
 | v0.129.4 | **Fix: Zeichnungen in Antworten**: Zeichnet das Modell mit Textzeichen, erscheint die Zeichnung mit fester Zeichenbreite und scrollt bei Bedarf in sich; schreibt es eine SVG-Grafik, erscheint das Bild statt des Codes. Gilt für Chat, Fragen-Log und Expertenbewertung, auch für alte Einträge. Vorlesen überspringt solche Blöcke. **Warum:** Zerfallene Zeichnungen und sichtbarer Code sind unbrauchbar. |
 | v0.129.3 | **Fix: Bilder im Fragen-Log und in der Expertenbewertung**: Beide zeigen das Bild im Text und die Bildleiste genau wie der Chat, auch für die Varianten A, B und C. Die Varianten im Hintergrund holen dafür auch die Web-Bilder. Ältere Einträge laden die Bilder aus den Quellen nach (als Bildleiste, ohne Web-Bilder). Datenschutzerklärung angepasst. **Warum:** Bilder gehören zur Antwort; ohne sie lässt sich die Qualität nicht bewerten. |

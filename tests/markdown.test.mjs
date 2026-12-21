@@ -76,3 +76,27 @@ test('SVG kommt nie als Markup in die Seite; unfertiges SVG bleibt Code', () => 
 test('Code im Satz', () => {
   assert.equal(renderMarkdown('als `a<b.svg` sichern'), '<p>als <code>a&lt;b.svg</code> sichern</p>');
 });
+
+test('Tabelle: Kopf, Zeilen, Fettdruck, fehlende Zellen, HTML bleibt Text', () => {
+  const html = renderMarkdown('**Vorher:**\n\n| Pyramide | Zelle |\n|---|:---:|\n| **Push** [1] | a \\| b |\n| <i>x</i> |\n\nDanach');
+  assert.equal(html, '<p><strong>Vorher:</strong></p><div class="md-table" tabindex="0"><table><thead><tr><th>Pyramide</th><th>Zelle</th></tr></thead>'
+    + '<tbody><tr><td><strong>Push</strong> [1]</td><td>a | b</td></tr><tr><td>&lt;i&gt;x&lt;/i&gt;</td><td></td></tr></tbody></table></div><p>Danach</p>');
+});
+
+test('Kein Tabellen-Fehlalarm: Strich im Satz, Trennlinie, Tabelle im Codeblock, Links-Regeln gelten in Zellen', () => {
+  assert.equal(renderMarkdown('A | B\nund weiter'), '<p>A | B<br>und weiter</p>');
+  assert.ok(!renderMarkdown('A | B\n---\nText').includes('<table'));
+  assert.ok(!renderMarkdown('```\n| a |\n|---|\n```').includes('<table'));
+  assert.ok(!renderMarkdown('| [x](https://e.example) |\n|---|', { external: false }).includes('<a '));
+});
+
+test('Zitatblock und eingerückte Liste', () => {
+  assert.equal(renderMarkdown('A\n\n> **B**\n> C\n\nD'), '<p>A</p><blockquote class="md-quote"><p><strong>B</strong><br>C</p></blockquote><p>D</p>');
+  assert.equal(renderMarkdown('- a\n  - b'), '<p>&bull;&nbsp;a<br>&nbsp;&nbsp;&nbsp;&nbsp;&bull;&nbsp;b</p>');
+});
+
+test('Lange Eingaben bleiben schnell', () => {
+  const start = performance.now();
+  for (const t of ['|'.repeat(20000), '-|'.repeat(10000), '>'.repeat(20000), 'a|\n'.repeat(7000), `x|\n${'-'.repeat(20000)}x`, `x|\n${' '.repeat(20000)}x`]) renderMarkdown(t);
+  assert.ok(performance.now() - start < 1500, `${performance.now() - start} ms`);
+});

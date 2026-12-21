@@ -3411,6 +3411,10 @@ def _run_render_markdown(text):
     return _run_node(script)
 
 
+def test_strip_markdown_for_speech_reads_tables_and_quotes_without_syntax():
+    assert _run_strip_markdown_for_speech("| A | B |\n|---|---|\n| **c** | d |\n\n> Zitat") == "A, B. c, d. Zitat"
+
+
 def test_strip_markdown_for_speech_skips_code_blocks_and_drawings():
     assert _run_strip_markdown_for_speech("Vorher\n```svg\n<svg></svg>\n```\nNachher") == "Vorher Nachher"
     assert _run_strip_markdown_for_speech("Vorher\n```\n┌──┐") == "Vorher"

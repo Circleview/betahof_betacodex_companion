@@ -6599,6 +6599,49 @@ html:has(.source-edit-dialog[open]) {
   outline-offset: 2px;
 }
 
+/* Tabelle und Zitatblock (markdown.js): breite Tabellen scrollen in sich, Spalten brechen nur an Wortgrenzen. */
+.md-table {
+  max-width: 100%;
+  margin: 0.9rem 0;
+  overflow-x: auto;
+}
+
+.md-table:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.md-table table {
+  border-collapse: collapse;
+  font-size: 0.95em;
+  line-height: 1.4;
+  overflow-wrap: break-word;
+}
+
+.md-table th,
+.md-table td {
+  min-width: 6rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--color-border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.md-table th {
+  background: var(--color-surface);
+  font-weight: 700;
+}
+
+.md-quote {
+  margin: 0.9rem 0;
+  padding-left: 0.9rem;
+  border-left: 3px solid var(--color-border);
+}
+
+.md-quote > p {
+  margin: 0;
+}
+
 /* Vom Modell gezeichnetes SVG. Weißer Grund: die Farben sind für hellen Hintergrund gewählt. */
 .md-svg {
   max-width: 32rem;

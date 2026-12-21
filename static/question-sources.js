@@ -831,7 +831,7 @@ export function insertCitationCard(btn, card, container) {
   let node = btn;
   while (paragraph && node.parentNode !== paragraph) node = node.parentNode;
   while (paragraph && node && node.nodeName !== 'BR') node = node.nextSibling;
-  (paragraph && node ? node : paragraph || container).after(card);
+  (paragraph && node ? node : paragraph || btn.closest('.md-table') || container).after(card);
   card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
