@@ -41,7 +41,7 @@ def test_send_mail_uses_smtp_when_configured(monkeypatch):
     with patch("app.mail.smtplib.SMTP", return_value=smtp_instance) as smtp_mock:
         mail.send_mail("to@test.local", "Betreff", "Inhalt")
 
-    smtp_mock.assert_called_once_with("smtp.example.org", 587)
+    smtp_mock.assert_called_once_with("smtp.example.org", 587, timeout=20)
     smtp_instance.starttls.assert_called_once()
     smtp_instance.login.assert_called_once_with("user", "pass")
     smtp_instance.send_message.assert_called_once()
@@ -68,7 +68,7 @@ def test_send_mail_uses_ssl_for_port_465(monkeypatch):
     ):
         mail.send_mail("to@test.local", "Betreff", "Inhalt")
 
-    smtp_ssl_mock.assert_called_once_with("smtp.example.org", 465)
+    smtp_ssl_mock.assert_called_once_with("smtp.example.org", 465, timeout=20)
     smtp_mock.assert_not_called()
     smtp_instance.starttls.assert_not_called()
     smtp_instance.login.assert_called_once_with("user", "pass")

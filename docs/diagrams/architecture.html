@@ -5541,7 +5541,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         </div>
         <ul>
           <li>Nach der gespeicherten Chat-Antwort reiht varianten_rollout.start B und C ein (nie Dev oder System-Admin); Schlange höchstens 20, 2 Worker, Runden einer Konversation nacheinander; jede Variante mit ihrem eigenen Verlauf aus dem Fragen-Log (variants, variant_meta, variant_sources: zitierte Quellen je Variante, für Antwortbewertung und Fragen-Log-Detail)</li>
-          <li>Kostenbremse über usage-Kanäle varianten_b/varianten_c: VARIANTEN_EUR_TAG 20, VARIANTEN_EUR_MONAT 150; sonst Status übersprungen</li>
+          <li>Kostenbremse über usage-Kanäle varianten_b/varianten_c: VARIANTEN_EUR_TAG 20, VARIANTEN_EUR_MONAT 150; sonst Status übersprungen; Mail an den Admin bei 50/80/95 % des Monatslimits</li>
           <li>Kosten je Variante (A, B, C) landen in variant_meta des Fragen-Log-Eintrags; /api/costs/variants und .csv (System-Admin) werten Kosten x blinde Bewertung aus, nur aus dem Fragen-Log</li>
           <li>Fragen-Log und Verbrauchsprotokoll mit Prozess-Sperre (flock auf *.lock)</li>
         </ul>

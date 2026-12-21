@@ -288,6 +288,58 @@ def test_budget_reached_gives_skipped_budget_meta_and_no_model_call(env, monkeyp
     assert "variants" not in e
 
 
+# --- Budget-Meldung 50/80/95 % ---
+
+@pytest.fixture
+def budget_mails(env, monkeypatch):
+    sent = []
+    monkeypatch.setenv("SYSTEM_ADMIN_EMAIL", "admin@test.local")
+    monkeypatch.setattr(rollout.mail, "send_mail", lambda to, subject, body: sent.append((to, subject, body)))
+    return sent
+
+
+def _spent(eur, now=NOW):
+    _usage_entries((now.replace(day=1).isoformat(), "varianten_c", eur))
+    rollout._budget_ok(now)
+    for t in threading.enumerate():
+        if t.name == "variante-budget":
+            t.join(10)
+
+
+def test_budget_mail_once_per_step(budget_mails):
+    for eur in (74.99, 75, 76, 119.99, 120, 121, 142.49, 142.5, 149, 151):
+        _spent(eur)
+    assert [s.split(": ")[1].split(" %")[0] for _, s, _ in budget_mails] == ["50", "80", "95"]
+    to, _, body = budget_mails[0]
+    assert to == "admin@test.local" and "75.00 € von 150.00 €" in body and "2026-03" in body
+
+
+def test_budget_mail_jump_sends_only_the_highest_step_and_new_month_or_limit_starts_over(budget_mails, monkeypatch):
+    _spent(130)
+    assert len(budget_mails) == 1 and "80 %" in budget_mails[0][1]
+    _spent(80, NOW.replace(month=4))
+    assert len(budget_mails) == 2 and "50 %" in budget_mails[1][1]
+    monkeypatch.setenv("VARIANTEN_EUR_MONAT", "100")
+    _spent(81, NOW.replace(month=4))
+    assert len(budget_mails) == 3 and "80 %" in budget_mails[2][1]
+
+
+def test_budget_mail_failure_never_blocks_and_is_retried(budget_mails, monkeypatch):
+    ok = rollout.mail.send_mail
+    monkeypatch.setattr(rollout.mail, "send_mail", lambda *a: (_ for _ in ()).throw(OSError("SMTP weg")))
+    _spent(80)
+    assert rollout._budget_ok(NOW) is True and budget_mails == []
+    monkeypatch.setattr(rollout.mail, "send_mail", ok)
+    _spent(80)
+    assert len(budget_mails) == 1
+
+
+def test_no_budget_mail_without_admin_address(budget_mails, monkeypatch):
+    monkeypatch.delenv("SYSTEM_ADMIN_EMAIL")
+    _spent(149)
+    assert budget_mails == []
+
+
 # --- F1: nie werfen ---
 
 def test_broken_usage_file_never_raises_and_does_not_touch_the_answer(env):

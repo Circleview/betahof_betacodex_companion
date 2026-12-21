@@ -17,7 +17,8 @@ Idee 6293338a: pick() lost die ausgespielte Variante je Konversation; start(todo
 übrigen Varianten aus (z. B. "ac", wenn B ausgespielt wurde). Kanäle: varianten_a/_b/_c.
 
 Kostenbremse: VARIANTEN_EUR_TAG / VARIANTEN_EUR_MONAT (Standard 20 / 150 EUR)
-über die usage-Einträge der Kanäle varianten_b/varianten_c (UTC)."""
+über die usage-Einträge der Kanäle varianten_a/_b/_c (UTC). Bei 50, 80 und 95 % des Monatslimits
+geht je eine Mail an SYSTEM_ADMIN_EMAIL (_warn_budget)."""
 import hashlib
 import hmac
 import logging
@@ -28,7 +29,7 @@ import threading
 import time
 from datetime import datetime, timezone
 
-from app import auth, main, question_log
+from app import auth, jsonstore, mail, main, question_log
 from app import usage as usage_log
 from app.retrieval import _valid_conversation_id
 
@@ -38,6 +39,9 @@ QUEUE_MAX = 20
 DEFAULT_EUR_DAY = 20.0
 DEFAULT_EUR_MONTH = 150.0
 CHANNELS = ("varianten_a", "varianten_b", "varianten_c")
+BUDGET_STEPS = (95, 80, 50)  # Prozent des Monatslimits, je Schwelle eine Mail an SYSTEM_ADMIN_EMAIL
+BUDGET_ALERTS_FILE = main.BASE_DIR / "data" / "variant_budget_alerts.json"  # {"2026-12/150": 80} = zuletzt gemeldet
+_alerts_lock = jsonstore.ProcessLock(lambda: BUDGET_ALERTS_FILE)
 
 _queue: queue.Queue = queue.Queue(maxsize=QUEUE_MAX)
 _lock = threading.Lock()
@@ -113,9 +117,49 @@ def _budget_ok(now: datetime | None = None) -> bool:
             month_eur += e.get("cost_eur", 0.0)
             if e["ts"] >= day_start:
                 day_eur += e.get("cost_eur", 0.0)
-    return day_eur < _env_number("VARIANTEN_EUR_TAG", DEFAULT_EUR_DAY) and month_eur < _env_number(
-        "VARIANTEN_EUR_MONAT", DEFAULT_EUR_MONTH
-    )
+    month_limit = _env_number("VARIANTEN_EUR_MONAT", DEFAULT_EUR_MONTH)
+    _warn_budget(month, month_eur, month_limit)
+    return day_eur < _env_number("VARIANTEN_EUR_TAG", DEFAULT_EUR_DAY) and month_eur < month_limit
+
+
+def _warn_budget(month: str, eur: float, limit: float) -> threading.Thread | None:
+    """Mail, wenn 50, 80 oder 95 % des Monatslimits verbraucht sind: je Schwelle, Monat und Limit einmal,
+    bei einem Sprung nur die höchste. Eigener Thread: der Chat wartet nie auf den Mailserver."""
+    try:
+        step = next((s for s in BUDGET_STEPS if limit > 0 and eur >= limit * s / 100), None)
+        to = os.environ.get("SYSTEM_ADMIN_EMAIL", "").strip()
+        key = f"{month}/{limit:g}"
+        if step is None or not to or jsonstore.load(BUDGET_ALERTS_FILE, {}, tolerant=True).get(key, 0) >= step:
+            return None
+        thread = threading.Thread(target=_send_budget_mail, args=(to, key, step, month, eur, limit), name="variante-budget")
+        thread.start()
+        return thread
+    except Exception:
+        logger.exception("Budget-Meldung nicht gestartet")
+        return None
+
+
+def _send_budget_mail(to: str, key: str, step: int, month: str, eur: float, limit: float) -> None:
+    try:
+        with _alerts_lock:
+            before = jsonstore.load(BUDGET_ALERTS_FILE, {}, tolerant=True)
+            if before.get(key, 0) >= step:  # ein paralleler Lauf war schneller
+                return
+            jsonstore.save(BUDGET_ALERTS_FILE, {key: step})  # erst merken: lieber keine als viele Mails
+            try:
+                mail.send_mail(
+                    to,
+                    f"BetaCodex Chat: {step} % des Monatsbudgets für Antwort-Varianten verbraucht",
+                    f"Im Monat {month} (UTC) haben die Antwort-Varianten {eur:.2f} € von {limit:.2f} € verbraucht.\n\n"
+                    "Ist das Limit erreicht, antwortet im Chat bis Monatsende nur noch Variante A, und es entstehen "
+                    "keine Varianten im Hintergrund.\n\n"
+                    "Das Limit steht in der Einstellung VARIANTEN_EUR_MONAT.\n",
+                )
+            except Exception:
+                jsonstore.save(BUDGET_ALERTS_FILE, before)  # nächste Frage versucht es erneut
+                raise
+    except Exception:
+        logger.exception("Budget-Meldung (%s %%) nicht verschickt", step)
 
 
 def pick(conversation_id: str | None) -> str:

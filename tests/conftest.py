@@ -85,3 +85,13 @@ def _isolate_chunk_translation(tmp_path, monkeypatch):
 
     monkeypatch.setattr(chunk_translation, "FILE", tmp_path / "chunk_translations.json")
     monkeypatch.setattr(chunk_translation, "_mem", {"key": None, "data": {}})
+
+
+# Budget-Meldung: in Tests nie eine Mail auslösen und nie in die echte data/ schreiben.
+@pytest.fixture(autouse=True)
+def _isolate_budget_alerts(tmp_path, monkeypatch):
+    from app import main  # noqa: F401
+    from app import varianten_rollout
+
+    monkeypatch.setattr(varianten_rollout, "BUDGET_ALERTS_FILE", tmp_path / "variant_budget_alerts.json")
+    monkeypatch.delenv("SYSTEM_ADMIN_EMAIL", raising=False)

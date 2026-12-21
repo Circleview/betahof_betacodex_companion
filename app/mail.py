@@ -34,12 +34,12 @@ def send_mail(to: str, subject: str, body: str) -> None:
     # verschlüsselt) - STARTTLS (für 587/25) auf dieser Verbindung anzuwenden
     # schlägt fehl, da der Server keinen Klartext-Handshake erwartet.
     if port == 465:
-        with smtplib.SMTP_SSL(host, port) as smtp:
+        with smtplib.SMTP_SSL(host, port, timeout=20) as smtp:
             if username:
                 smtp.login(username, password)
             smtp.send_message(message)
     else:
-        with smtplib.SMTP(host, port) as smtp:
+        with smtplib.SMTP(host, port, timeout=20) as smtp:
             smtp.starttls()
             if username:
                 smtp.login(username, password)
