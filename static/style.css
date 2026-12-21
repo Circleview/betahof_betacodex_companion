@@ -7619,7 +7619,28 @@ html:has(.source-edit-dialog[open]) {
   stroke-dasharray: 4 4;
 }
 
-/* Legende der Linien unter den Glockenkurven */
+.eval-bar {
+  fill-opacity: 0.75;
+}
+
+.eval-bar-sigma {
+  fill-opacity: 0.35;
+}
+
+.eval-bar-mean {
+  stroke: var(--color-text);
+  stroke-width: 2.5;
+}
+
+.eval-bar-count {
+  font-size: 13px;
+  fill: var(--color-text);
+  stroke: var(--color-bg);
+  stroke-width: 4px;
+  paint-order: stroke;
+}
+
+/* Legende der Linien unter den Verteilungen */
 .eval-line-key {
   margin: 0.4rem 0 0;
   font-size: 0.8rem;
@@ -7638,6 +7659,16 @@ html:has(.source-edit-dialog[open]) {
 .eval-key--sigma {
   margin-left: 1.2rem;
   border-left: 1.5px dashed var(--color-text-muted);
+}
+
+.eval-key--band {
+  width: 1.4rem;
+  height: 6px;
+  margin-left: 1.2rem;
+  vertical-align: 0.1rem;
+  border-left: 0;
+  background: var(--color-text-muted);
+  opacity: 0.5;
 }
 
 .eval-stats {

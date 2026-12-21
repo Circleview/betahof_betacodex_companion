@@ -73,10 +73,11 @@ def test_tooltip_is_clamped_to_viewport():
     assert "window.innerWidth" in js and "Math.max(" in js and re.search(r"Math\.min\(", js)
 
 
-def test_gauss_charts_explain_mean_and_sigma_lines():
-    # Nutzerwunsch 2026-12-09: Bedeutung der gestrichelten Linien in beiden Diagrammen
+def test_distributions_explain_mean_and_sigma():
+    # Nutzerwunsch 2026-12-09: Bedeutung der Linien; seit v0.132.0 Balken bei der Nützlichkeit, Kurve beim Rang
     html = (STATIC / "evaluation.html").read_text(encoding="utf-8")
-    assert html.count('data-i18n="evaluation.keySigma"') == 2 and html.count('data-i18n="evaluation.keyMean"') == 2
+    for key in ("keySigma", "keyMean", "keyBarSigma", "keyBarMean"):
+        assert html.count(f'data-i18n="evaluation.{key}"') == 1, key
     de, en = _i18n("de"), _i18n("en")
     assert "σ" in de["evaluation.keySigma"] and "σ" in en["evaluation.keySigma"]
 

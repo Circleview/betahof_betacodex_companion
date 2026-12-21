@@ -133,6 +133,66 @@ function renderBubbles() {
   $('eval-bubbles').replaceChildren(svg);
 }
 
+// ---- Balken der Nützlichkeit ---------------------------------------------
+// Je Variante eine eigene Zeile: Balken = Anzahl Konversationen je Note (halbe Schritte vom Backend).
+const LANE = 96;
+const LT = 16;
+const LB = 44;
+const BAR_W = 40;
+
+function renderStats(host, shown, key) {
+  host.replaceChildren();
+  for (const v of shown) {
+    const s = data.variants[v][key];
+    const li = document.createElement('li');
+    li.textContent = t('evaluation.stats', {
+      v: v.toUpperCase(), n: s.n, mean: fmt(s.mean),
+      sd: s.n >= MIN_N && s.sd != null ? fmt(s.sd) : '–',
+    });
+    li.style.setProperty('--eval-color', colorOf(v));
+    host.appendChild(li);
+  }
+}
+
+function renderBars() {
+  const shown = VARIANTS.filter((v) => !hidden.has(v) && data.variants[v].usefulness.n > 0);
+  const h = LT + shown.length * LANE + LB;
+  const svg = svgRoot(h, t('evaluation.usefulnessAria'), 'group');
+  for (let u = 1; u <= 5; u++) {
+    svg.appendChild(el('line', { x1: xUse(u), x2: xUse(u), y1: LT, y2: h - LB, class: 'eval-grid' }));
+    axisText(svg, xUse(u), h - LB + 18, String(u));
+  }
+  axisText(svg, M.l + PW / 2, h - 6, t('evaluation.axisUsefulness'));
+  const max = Math.max(1, ...shown.flatMap((v) => data.variants[v].usefulness_bars.map((b) => b.count)));
+
+  shown.forEach((v, i) => {
+    const { usefulness: s, usefulness_bars: bars } = data.variants[v];
+    const base = LT + (i + 1) * LANE - 8;
+    const heightOf = (b) => (b.count / max) * (LANE - 36);
+    const color = colorOf(v);
+    svg.appendChild(el('line', { x1: M.l, x2: W - M.r, y1: base, y2: base, class: 'eval-grid' }));
+    axisText(svg, 14, base - 4, v.toUpperCase(), 'start', 'eval-best');
+    if (s.n >= MIN_N && s.sd > 0) {
+      const lo = xUse(Math.max(1, s.mean - s.sd));
+      const hi = xUse(Math.min(5, s.mean + s.sd));
+      svg.appendChild(el('rect', { x: lo, y: base, width: hi - lo, height: 6, fill: color, class: 'eval-bar-sigma' }));
+    }
+    for (const b of bars) {
+      svg.appendChild(el('rect', {
+        x: xUse(b.u) - BAR_W / 2, y: base - heightOf(b), width: BAR_W, height: heightOf(b), fill: color, class: 'eval-bar',
+        role: 'img', 'aria-label': t('evaluation.barAria', { v: v.toUpperCase(), n: b.count, u: fmt(b.u) }),
+      }));
+    }
+    svg.appendChild(el('line', { x1: xUse(s.mean), x2: xUse(s.mean), y1: base - LANE + 18, y2: base + 6, class: 'eval-bar-mean' }));
+    // Zahlen zuletzt, damit die Ø-Linie sie nicht verdeckt.
+    for (const b of bars) {
+      svg.appendChild(el('text', { x: xUse(b.u), y: base - heightOf(b) - 5, 'text-anchor': 'middle', class: 'eval-bar-count', 'aria-hidden': 'true' }, fmt(b.count, 0)));
+    }
+  });
+  $('eval-usefulness').replaceChildren(svg);
+  renderStats($('eval-usefulness-stats'), shown, 'usefulness');
+}
+
 // ---- Gauß-Kurven --------------------------------------------------------
 const GH = 244;
 const GM = { t: 16, b: 52 };
@@ -148,7 +208,6 @@ function renderGauss(host, statsHost, key, xOf, lo, hi, ticks, axisLabel) {
   const pdf = (s, x) => Math.exp(-0.5 * ((x - s.mean) / s.sd) ** 2) / (s.sd * Math.sqrt(2 * Math.PI));
   const curved = shown.filter((v) => { const s = data.variants[v][key]; return s.n >= MIN_N && s.sd > 0; });
   const peak = Math.max(0, ...curved.map((v) => pdf(data.variants[v][key], data.variants[v][key].mean)));
-  statsHost.replaceChildren();
 
   for (const v of shown) {
     const s = data.variants[v][key];
@@ -171,15 +230,8 @@ function renderGauss(host, statsHost, key, xOf, lo, hi, ticks, axisLabel) {
     }
     const mx = xOf(Math.min(hi, Math.max(lo, s.mean)));
     svg.appendChild(el('line', { x1: mx, x2: mx, y1: GM.t, y2: base, stroke: color, class: 'eval-mean' }));
-
-    const li = document.createElement('li');
-    li.textContent = t('evaluation.stats', {
-      v: v.toUpperCase(), n: s.n, mean: fmt(s.mean),
-      sd: s.n >= MIN_N && s.sd != null ? fmt(s.sd) : '–',
-    });
-    li.style.setProperty('--eval-color', colorOf(v));
-    statsHost.appendChild(li);
   }
+  renderStats(statsHost, shown, key);
   host.replaceChildren(svg);
 }
 
@@ -212,7 +264,7 @@ function renderLegend() {
 function renderCharts() {
   hideTip();
   renderBubbles();
-  renderGauss($('eval-usefulness'), $('eval-usefulness-stats'), 'usefulness', xUse, 1, 5, [1, 2, 3, 4, 5], t('evaluation.axisUsefulness'));
+  renderBars();
   renderGauss($('eval-rank'), $('eval-rank-stats'), 'rank', xRank, 1, 4, [4, 3, 2, 1], t('evaluation.axisRank'));
 }
 

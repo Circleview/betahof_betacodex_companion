@@ -876,6 +876,7 @@ Commit-/Tag-Nachrichten in Git.
 
 | Version | Wesentliche Änderungen |
 |---|---|
+| v0.132.0 | **Auswertung: Balken statt Glockenkurve bei der Nützlichkeit.** Je Variante eine eigene Zeile, je Note (halbe Schritte) ein Balken mit der Anzahl der Konversationen, dazu Ø und σ. **Warum:** Die Glockenkurve zeigte nur Ø und σ, nicht die einzelnen Noten, und bei ein oder zwei Werten nur eine Linie. Der Ø Rang behält die Kurve. |
 | v0.131.0 | **Bis zu 10 Antworten von B und C gleichzeitig im Chat** (bisher 2), eigene Einstellung `VARIANTEN_CHAT_PARALLEL`; der Hintergrund bleibt bei 2. **Warum:** Fragen mehrere Leute gleichzeitig (z. B. im Workshop), sprang ab der dritten Antwort A ein und verfälschte den Vergleich. |
 | v0.130.0 | **Mail bei 50, 80 und 95 % des Monatsbudgets der Antwort-Varianten**: je Schwelle einmal im Monat an `SYSTEM_ADMIN_EMAIL`. **Warum:** Ist das Limit erreicht, antwortet im Chat bis Monatsende nur noch A; das soll niemanden überraschen. Der Mailversand bricht jetzt nach 20 s ohne Antwort des Mailservers ab. |
 | v0.129.11 | **Tageslimit der Antwort-Varianten 20 € statt 10 €** (`VARIANTEN_EUR_TAG`, Kosten von B und C zusammen); das Monatslimit bleibt bei 150 €. **Warum:** B kostet mit Sonnet mehr je Antwort. |

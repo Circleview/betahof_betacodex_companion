@@ -145,6 +145,15 @@ def test_mean_and_sd_over_all_values():
     assert u["n"] == 3 and u["mean"] == 3 and u["sd"] == pytest.approx((2 / 3) ** 0.5)
 
 
+def test_usefulness_bars_count_conversations_in_half_steps():
+    values = [entry(rating=4), entry(rating=2), entry(rating=4), entry(), *_conv(None, [5, 3, 3])]  # Ø 3,67 -> 3,5
+    out = evaluation.aggregate(values)
+    assert out["a"]["usefulness_bars"] == [{"u": 2, "count": 1}, {"u": 3.5, "count": 1}, {"u": 4, "count": 2}]
+    assert sum(b["count"] for b in out["a"]["usefulness_bars"]) == out["a"]["usefulness"]["n"]
+    assert out["b"]["usefulness_bars"] == []
+    assert [b["u"] for b in evaluation._bars([1.25, 4.75, 3.25])] == [1.5, 3.5, 5]  # Mitte immer aufwärts
+
+
 def test_response_has_no_personal_data():
     e = entry(rating=4, reviews={"secret@example.org": rev("abc", {1: 1, 2: 2, 3: 3})})
     text = json.dumps(evaluation.aggregate([e]))

@@ -3,6 +3,7 @@
 Reine Funktion ohne I/O, liefert nur Aggregate (keine IDs, E-Mails, Texte).
 Rang 1 = beste, 4 = Mülleimer (Slot in "bad")."""
 
+import math
 from statistics import StatisticsError, correlation, fmean, pstdev
 
 from app import question_log
@@ -15,6 +16,15 @@ def _stats(values: list[float]) -> dict:
     if not values:
         return {"n": 0, "mean": None, "sd": None}
     return {"n": len(values), "mean": fmean(values), "sd": pstdev(values)}
+
+
+def _bars(values: list[float]) -> list[dict]:
+    """Anzahl Konversationen je Note in halben Schritten (3,67 -> 3,5; 3,25 -> 3,5) für das Balkendiagramm."""
+    counts: dict[float, int] = {}
+    for v in values:
+        step = math.floor(v * 2 + 0.5) / 2
+        counts[step] = counts.get(step, 0) + 1
+    return [{"u": u, "count": c} for u, c in sorted(counts.items())]
 
 
 def _mean_ranks(entry: dict) -> dict[str, float]:
@@ -93,6 +103,7 @@ def aggregate(entries: list[dict], all_entries: list[dict] | None = None) -> dic
             "mr": fmean(p[1] for p in pairs) if pairs else None,
             "r": r,
             "usefulness": _stats(notes[k]),
+            "usefulness_bars": _bars(notes[k]),
             "rank": _stats(ranks[k]),
         }
     return out
