@@ -902,3 +902,21 @@ def test_resume_orphans_runs_only_open_variants_of_dead_processes(env, monkeypat
     rollout.resume_orphans()  # erledigt: kein zweiter Lauf
     idle()
     assert len(env.calls) == (2 if runs else 0)
+
+
+@pytest.mark.parametrize("history_there", [True, False])
+def test_resume_orphans_retries_no_history_only_with_a_history(env, monkeypatch, history_there):
+    monkeypatch.setattr(main_module, "IS_DEV_ENVIRONMENT", False)
+    first = turn("Eins?", {"a": "A1", "b": "B1", "c": "C1"}, status="ok" if history_there else "error")
+    lost = [turn(t, first=False) for t in ("Zwei?", "Drei?")]
+    for entry_id in lost:
+        question_log.set_variants(entry_id, {}, meta={k: {"status": "no_history"} for k in "bc"})
+    for entry_id, seconds in zip([first, *lost], (3600, 3500, 3400)):
+        _aged(entry_id, seconds)
+    rollout.resume_orphans()
+    idle()
+    if not history_there:
+        assert env.calls == [] and entry(lost[0])["variant_meta"]["b"]["status"] == "no_history"
+        return
+    assert [c[:2] for c in env.calls] == [(k, t) for t in ("Zwei?", "Drei?") for k in "bc"]
+    assert env.calls[2][4] == [{"question": "Eins?", "answer": "B1"}, {"question": "Zwei?", "answer": "Text B"}]

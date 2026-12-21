@@ -84,14 +84,15 @@ def drain(timeout: float) -> None:
 
 
 def resume_orphans() -> None:
-    """Serverstart: reiht Fragen neu ein, deren Varianten beim Ende eines früheren Prozesses offen blieben."""
+    """Serverstart: reiht Fragen neu ein, deren Varianten beim Ende eines früheren Prozesses offen blieben.
+    Auch "no_history": der Verlauf kann inzwischen da sein; fehlt er weiter, folgt kein Modellaufruf."""
     from app import llm
 
     try:
         if main.IS_DEV_ENVIRONMENT or not main.answer_variants_enabled():
             return
         for e in sorted(question_log.list_entries(), key=lambda e: e["timestamp"]):
-            todo = "".join(k for k in "abc" if ((e.get("variant_meta") or {}).get(k) or {}).get("status") in _OPEN)
+            todo = "".join(k for k in "abc" if ((e.get("variant_meta") or {}).get(k) or {}).get("status") in (*_OPEN, "no_history"))
             if todo and ORPHAN_MIN_SECONDS < _age(e["timestamp"]) < ORPHAN_MAX_SECONDS:
                 logger.info("Varianten %s einer Frage werden nachgeholt", todo)
                 # Verlauf kommt aus dem Log; ohne Konversation ist er unbekannt und bleibt leer.

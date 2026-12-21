@@ -498,7 +498,7 @@ Andere MCP-Clients brauchen die Adresse `https://companion.betahof.com/mcp`
   Schreibvorgänge am Fragen-Log. Jede Variante zeigt „läuft“, sobald sie läuft.
   Beim Deploy wartet der Stop der alten Farbe bis zu 10 Minuten auf
   laufende und wartende Varianten. Was danach noch offen ist (auch nach einem Absturz), holt der
-  nächste Serverstart nach, wenn die Frage zwischen 15 Minuten und 24 Stunden alt ist (`resume_orphans`).
+  nächste Serverstart nach, wenn die Frage zwischen 15 Minuten und 24 Stunden alt ist (`resume_orphans`); ebenso `no_history`, falls der Verlauf inzwischen vorliegt.
   Bekanntes Risiko: Gäste können das Tagesbudget mit vielen Fragen leeren
   (Ratenlimit des Chats, 10 je 60 s je IP); dann stehen B/C bis zum nächsten
   UTC-Tag auf „übersprungen (Kosten)“.
@@ -874,6 +874,7 @@ Commit-/Tag-Nachrichten in Git.
 
 | Version | Wesentliche Änderungen |
 |---|---|
+| v0.129.8 | **Fix: Varianten mit fehlendem Verlauf werden nachgeholt**: Beim Serverstart versucht der Rollout B und C aus den letzten 24 Stunden noch einmal, wenn die früheren Antworten inzwischen vorliegen. **Warum:** Fünf Folgefragen hatten dadurch kein B und C. |
 | v0.129.7 | **Fix: Antwort-Varianten gehen beim Deploy nicht mehr verloren**: Der alte Server wartet, bis laufende und wartende Varianten fertig sind; nach einem Absturz holt der nächste Start sie nach. Schnelle Folgefragen warten auf die Varianten der vorigen Runde, statt mit „Verlauf fehlt“ zu enden. Das Fragen-Log zeigt „läuft“, sobald eine Variante läuft. **Warum:** Zwei Varianten blieben nach einem Deploy auf „wartet“ stehen, fünf Folgefragen hatten kein B und C. |
 | v0.129.6 | **Fix: Tabellen, Zitatblöcke und eingerückte Listen in Antworten** erscheinen formatiert statt als Rohtext, in Chat, Fragen-Log und Expertenbewertung, auch für alte Einträge. Breite Tabellen scrollen in sich; Vorlesen liest Zellen ohne Striche. **Warum:** Vor allem Variante C antwortet mit Tabellen. |
 | v0.129.5 | **Fix: breite Zeichnungen im Fragen-Log** scrollen auch in mittleren Fenstern in sich statt die Seite zu verbreitern; Grafiken ohne feste Größe erscheinen in voller Breite. |
