@@ -378,6 +378,9 @@ def get_question_log(
     # include_text=false bei /api/sources).
     # Idee bcf23cb8: Variantentexte hängen wie "answer" an include_answers;
     # variant_meta (Status, Modell, Kosten) bleibt in der Liste.
+    entries = question_log.list_entries()
+    # Idee be8e40ba: Marke "Expert:innen n/2" nur bei eingeschalteter Antwortbewertung, nie Namen oder Feedback.
+    states = question_log.expert_states(entries) if main.answer_variants_enabled() else {}
     return [
         {
             **{
@@ -387,8 +390,9 @@ def get_question_log(
             },
             "has_answer": bool(entry.get("answer")),
             "conversation_id": entry.get("conversation_id"),
+            "expert_done": states[entry["id"]][0] if entry["id"] in states else None,
         }
-        for entry in question_log.list_entries()
+        for entry in entries
     ]
 
 
@@ -402,7 +406,9 @@ def get_question_log_entry(
     # Idee bb299e7a: Quellen je Variante nur hier (nie in der Liste), aufbereitet wie in der
     # blinden Bewertung - nie die gespeicherten Rohdaten (ohne Reviews/Prüfer-Mails, die das Modell nicht kennt).
     base = {k: v for k, v in varianten_rollout.with_effective_status(entry).items() if k != "variant_sources"}
-    return {**base, **routes_varianten.log_detail_view(entry, x_lang), "has_answer": bool(entry.get("answer"))}
+    ratings = question_log.expert_ratings(entry) if main.answer_variants_enabled() else None
+    return {**base, **routes_varianten.log_detail_view(entry, x_lang), "has_answer": bool(entry.get("answer")),
+            "expert_ratings": ratings}
 
 
 # Nutzerwunsch (Livegang-Vorbereitung, 2026-09-10): löscht einen einzelnen

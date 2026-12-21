@@ -777,8 +777,15 @@ REVIEW_TITLE_MIN_CHARS = 140
 
 
 @router.get("/api/answer-review/status")
-def answer_review_status(_user: str = Depends(main.require_role(users.ANTWORT_PRUEFER))):
-    return {"enabled": main.answer_variants_enabled()}
+def answer_review_status(user: str = Depends(main.require_role(users.ANTWORT_PRUEFER))):
+    enabled = main.answer_variants_enabled()
+    out = {"enabled": enabled}
+    # Idee be8e40ba: Rückstau nur für System-Admins; nicht lesbares Log = kein Schlüssel (kein falsches "0 offen").
+    if enabled and users.has_role(user, users.SYSTEM_ADMIN):
+        backlog = question_log.review_backlog()
+        if backlog is not None:
+            out["backlog"] = backlog
+    return out
 
 
 @router.post("/api/answer-review/next")

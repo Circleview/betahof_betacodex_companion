@@ -231,6 +231,7 @@ def test_detail_hides_incomplete_reviews_and_their_feedback(http):
 def test_detail_of_follow_up_has_no_ratings(http):
     first = seed(conversation_id="d" * 32)
     follow = question_log.log_question("Folge", conversation_id="d" * 32, first=False)
+    question_log.set_variants(follow, {"a": "AA", "b": "BB", "c": "CC"})  # sonst wäre die Konversation nicht bewertbar
     full("a@x", first)
     as_user(http, "adm@test.local", users.SYSTEM_ADMIN)
     assert detail(http, follow)["expert_ratings"] == []
@@ -241,7 +242,8 @@ def test_list_marks_only_the_first_entry_and_never_leaks_people_or_feedback(http
     done_entry("erika@x.de", "b@x")  # fertig (Text "Frage")
     cid = "e" * 32
     seed("Erste", conversation_id=cid)
-    question_log.log_question("Folge", conversation_id=cid, first=False)
+    follow = question_log.log_question("Folge", conversation_id=cid, first=False)
+    question_log.set_variants(follow, {"a": "AA", "b": "BB", "c": "CC"})
     seed("Zweite", conversation_id="f" * 32)
     question_log.log_question("Ohne Varianten")  # nie bewertbar
     question_log.next_for_review("erika@x.de", now=T0)  # reserviert nur: zählt nicht

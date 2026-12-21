@@ -216,12 +216,17 @@ class QuestionLogEntryOut(BaseModel):
     variant_meta: dict[str, dict] | None = None
     # Idee 9f755652: Version der Anweisung je Variante (None = Repo-Text); fehlt bei Altbestand.
     prompts: dict[str, int | None] | None = None
+    # Idee be8e40ba: vollständige Expertenbewertungen der Konversation (0 bis 2), nur am ersten Eintrag und nur bei
+    # eingeschalteter Antwortbewertung; None = keine Marke. Nie Namen, E-Mails oder Feedback in der Liste.
+    expert_done: int | None = None
     timestamp: str
 
 
 class QuestionLogDetailOut(QuestionLogEntryOut):
     # Idee bb299e7a: nur am Detail; Quellen je Variante, aufbereitet (routes_varianten.log_detail_view).
     variant_sources: dict[str, list[dict]] | None = None
+    # Idee be8e40ba: [{name, email, variants: {a|b|c: {rank (None = Mülleimer), feedback}}}]; None bei ausgeschaltetem Schalter.
+    expert_ratings: list[dict] | None = None
 
 
 class AnswerRatingIn(BaseModel):

@@ -39,7 +39,8 @@ Antwortbewertung (Idee 6c29251b), nur bei ANSWER_VARIANTS_ENABLED befüllt:
   "feedback"?: {"<buchstabe>": text} (Idee f92ffd8c: freiwilliger Freitext je Variante, Schlüssel =
   Variantenbuchstabe, damit er nach neuer Mischung bei seiner Variante bleibt; höchstens 2000 Zeichen;
   bleibt beim Zurückstellen; zählt nie für Vollständigkeit/Grenze 2, ändert updated_at nicht;
-  nur die schreibende Person sieht ihn, nie Fragen-Log/Auswertung/zweite Prüfer:in)}.
+  nur die schreibende Person sieht ihn, solange die Bewertung unvollständig ist; nie die zweite Prüfer:in. Idee be8e40ba:
+  System-Admins sehen im Fragen-Log (Detail) das Feedback VOLLSTÄNDIGER Bewertungen mit Name der Person - expert_ratings)}.
   Ohne "order" = zurückgestellt (skips>=1): zählt nie für die Grenze 2.
   Vollständig = alle Slots entweder bad oder mit eindeutigem Rang 1..n,
   n = 3 - len(bad). Für die Grenze 2 zählen vollständige Bewertungen und
@@ -50,6 +51,7 @@ Fragen-Log (question-log.html) chronologisch gemischt und nach Ereignistyp
 filterbar darstellen lässt. Ausschlüsse (System-Admin, Antwort-Qualitätsprüfer:in, Dev/Stabil) prüft
 einheitlich app/main.py: _should_log_question_event()."""
 import logging
+import math
 import random
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -649,6 +651,75 @@ def save_feedback(entry_id: str, email: str, slot: int, text: str) -> str:
         else:
             review.pop("feedback", None)
         return "ok" if _try_save(entries) else "unavailable"
+
+
+# --- Bewertungsübersicht (Idee be8e40ba) ---
+
+BACKLOG_DAYS = 30  # Zeitfenster fürs Tempo und die aktiven Prüfer:innen
+
+
+def expert_states(entries: list[dict], now: datetime | None = None) -> dict[str, tuple[int, bool]]:
+    """Je Konversation (Schlüssel = ID des ersten Eintrags): (vollständige Bewertungen, höchstens 2; bewertbar?).
+    Nur Konversationen, die bewertbar sind oder schon eine vollständige Bewertung haben. Rohe Einträge übergeben."""
+    now = _now(now)
+    turns = _turns(entries)
+    out = {}
+    for entry in entries:
+        group = turns.get(entry.get("id"))
+        if not group:
+            continue
+        done = min(sum(1 for r in (entry.get("reviews") or {}).values() if _complete(r)), REVIEWS_PER_ENTRY)
+        reviewable = _reviewable(entry, group, now)
+        if reviewable or done:
+            out[entry["id"]] = (done, reviewable)
+    return out
+
+
+def review_backlog(now: datetime | None = None) -> dict | None:
+    """Rückstau der Expertenbewertung für System-Admins. None = Log nicht lesbar (kein falsches "0 offen").
+    weeks = Wochen bis zum Abbau bei dem Tempo der letzten BACKLOG_DAYS Tage (0 ohne Rückstau, None ohne Hochrechnung:
+    weniger als 2 aktive Prüfer:innen); die Anzeige zeigt das Tempo gerundet, weeks rechnet mit dem genauen Wert."""
+    now = _now(now)
+    with _question_log_lock:
+        entries = _writable()
+        if entries is None:
+            return None
+        states = expert_states(entries, now)
+        cutoff = now - timedelta(days=BACKLOG_DAYS)
+        recent = [
+            (email, r) for e in entries for email, r in (e.get("reviews") or {}).items()
+            if _complete(r) and datetime.fromisoformat(r["updated_at"]) >= cutoff
+        ]
+    none = sum(1 for done, ok in states.values() if ok and done == 0)
+    partial = sum(1 for done, ok in states.values() if ok and done == 1)
+    active = len({email for email, _ in recent})
+    pace = len(recent) * 7 / BACKLOG_DAYS
+    waiting = none + partial
+    weeks = 0 if not waiting else math.ceil((REVIEWS_PER_ENTRY * none + partial) / pace) if active >= 2 else None
+    return {
+        "waiting": waiting, "none": none, "partial": partial,
+        "done": sum(1 for done, _ in states.values() if done == REVIEWS_PER_ENTRY),
+        "active_reviewers": active, "reviews_per_week": round(pace, 1), "weeks": weeks,
+    }
+
+
+def expert_ratings(entry: dict) -> list[dict]:
+    """Vollständige Bewertungen am ersten Eintrag für System-Admins: Name (sonst E-Mail), E-Mail und je Variante
+    Rang (None = Mülleimer) und Feedback (None = keins). Unvollständige und zurückgestellte fehlen samt Feedback."""
+    out = []
+    for email, review in sorted((entry.get("reviews") or {}).items(), key=lambda kv: kv[1].get("updated_at", "")):
+        if not _complete(review):
+            continue
+        person = users.get_user(email) or {}
+        variants = {}
+        for slot, letter in enumerate(review["order"], start=1):
+            trash = slot in review["bad"]
+            variants[letter] = {
+                "rank": None if trash else review["ranks"][str(slot)],
+                "feedback": (review.get("feedback") or {}).get(letter) or None,
+            }
+        out.append({"name": person.get("name") or email, "email": email, "variants": dict(sorted(variants.items()))})
+    return out
 
 
 # --- Kosten x blinde Bewertung (Idee c17c5b0f) ---
