@@ -453,7 +453,7 @@ Andere MCP-Clients brauchen die Adresse `https://companion.betahof.com/mcp`
   System-Admins sehen das Feedback vollständiger Bewertungen im Fragen-Log mit dem Namen der Person (die Seite
   weist die Prüfer:innen am Feld darauf hin). System-Admins sehen oben auf der Seite den Bewertungs-Rückstau
   (`GET /api/answer-review/status`, Feld `backlog`: wartende Konversationen ohne/mit 1 von 2 Bewertungen, fertige,
-  aktive Prüfer:innen und Tempo der letzten 30 Tage, Hochrechnung in Wochen; Prüfer:innen bekommen exakt
+  aktive Prüfer:innen und Tempo der letzten 30 Tage (nur Personen, die die Rolle noch haben), Hochrechnung in Wochen; Prüfer:innen bekommen exakt
   `{"enabled": …}`). Das Mehr-Menü der
   Navigation greift, sobald die Leiste nicht in eine Zeile passt.
 - Auswertung (`evaluation.html`, nur System-Admins, gleicher Schalter

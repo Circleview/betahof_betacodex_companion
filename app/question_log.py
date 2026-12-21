@@ -690,9 +690,12 @@ def review_backlog(now: datetime | None = None) -> dict | None:
             (email, r) for e in entries for email, r in (e.get("reviews") or {}).items()
             if _complete(r) and datetime.fromisoformat(r["updated_at"]) >= cutoff
         ]
+    # Entfernte Konten und entzogene Rollen bewerten nicht mehr: zählen nicht fürs Tempo.
+    current = {email for email in {e for e, _ in recent} if users.has_role(email, users.ANTWORT_PRUEFER)}
+    recent = [pair for pair in recent if pair[0] in current]
     none = sum(1 for done, ok in states.values() if ok and done == 0)
     partial = sum(1 for done, ok in states.values() if ok and done == 1)
-    active = len({email for email, _ in recent})
+    active = len(current)
     pace = len(recent) * 7 / BACKLOG_DAYS
     waiting = none + partial
     weeks = 0 if not waiting else math.ceil((REVIEWS_PER_ENTRY * none + partial) / pace) if active >= 2 else None
