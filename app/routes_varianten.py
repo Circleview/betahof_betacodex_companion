@@ -11,6 +11,7 @@ import logging
 import re
 import time
 from pathlib import Path
+from types import SimpleNamespace
 from urllib.parse import urlsplit
 
 import anthropic
@@ -22,12 +23,12 @@ from pydantic import BaseModel, Field
 
 from app import i18n, llm, prompt_tuning, question_log, ratelimit, routes_ask, web_images, web_search_tool
 from app import usage as usage_log
-from app import users
+from app import users, vectorstore
 from app import main
 from app.models import ChunkRef, ImageRef, VariantenIn
 from app.source_processing import _source_is_missing, _source_lang_fields
 from app.retrieval import (
-    _limit_restricted_images, _redact_restricted_refs, _with_images, restricted_excerpt, restricted_passages,
+    _apply_chunk_images, _limit_restricted_images, _redact_restricted_refs, _with_images, restricted_excerpt, restricted_passages,
 )
 
 router = APIRouter(dependencies=[Depends(main.require_role(users.SYSTEM_ADMIN))])
@@ -169,18 +170,18 @@ def _slim(ref) -> dict:
 
 LOG_SOURCES_MAX = 20
 LOG_TEXT_MAX = 6000  # Sicherung; ein Chunk ist kürzer, die Hervorhebung am Chunk-Ende bleibt so erhalten
-_LOG_KEYS = tuple(k for k in _SOURCE_KEYS if k != "images")
 _MARKER_RE = re.compile(r"\[(\d+(?:\s*,\s*\d+)*)\]")  # auch Gruppen "[1, 2]" (wie question-sources.js)
 
 
 def log_sources(dicts, answer_text: str) -> list[dict]:
-    """Quellen einer Antwort fürs Log: höchstens 20, ohne Bilder und Zusammenfassung, Position = Marker-Nummer,
+    """Quellen einer Antwort fürs Log: höchstens 20, ohne Zusammenfassung, Position = Marker-Nummer,
     Text nicht zitierter Quellen leer. Geschützte Quellen bleiben immer beim Ausschnitt (auch für Pfleger:innen)."""
     current = main._load_sources()
     cited = {int(n) for group in _MARKER_RE.findall(answer_text or "") for n in re.findall(r"\d+", group)}
     out = []
     for number, d in enumerate(list(dicts)[:LOG_SOURCES_MAX], 1):
-        s = {k: d.get(k) for k in _LOG_KEYS}
+        s = {k: d.get(k) for k in _SOURCE_KEYS}
+        s["images"] = s["images"] or []
         s["title"] = (s["title"] or "")[:300]
         s["url"] = s["url"][:2000] if s["url"] else s["url"]
         highlights = list(s["highlighted_texts"] or [])
@@ -226,8 +227,30 @@ def save_sources(log_id: str, key: str, dicts, answer_text: str) -> None:
 _CURRENT_KEYS = ("title", "authors", "date", "url", "listen_url", "url_reachable")
 
 
+def _review_images(stored: list[dict], current: dict, lang: str) -> None:
+    """Bilder wie im Chat. Einträge vor v0.129.3 haben keine gespeichert: aus den Quellen nachladen
+    (die Bilder der Web-Karten fehlen dort). Gelöschte Quellen: keine; geschützte: höchstens eins."""
+    refs = [SimpleNamespace(**{**s, "images": s.get("images") or []}) for s in stored]
+    if any("images" not in s for s in stored):
+        metas = vectorstore.get_chunk_metadatas([r.chunk_id for r in refs])
+        _apply_chunk_images(refs, [metas.get(r.chunk_id, {}) for r in refs], current, lang)
+        for ref in refs:
+            ref.images = [image.model_dump() for image in ref.images]
+    for ref in refs:
+        if not ref.is_web_fallback and _source_is_missing(current, ref.source_id):
+            ref.images = []
+    for s, images in zip(stored, _limit_restricted_images(refs, current)):
+        s["images"] = images
+
+
 def _review_answer(answer: dict, current: dict, lang: str) -> None:
     stored = [dict(s) for s in answer["sources"]]
+    try:
+        _review_images(stored, current, lang)
+    except Exception:  # fehlende Bilder dürfen Text und Quellen nicht mitreißen
+        logging.getLogger("app.main").exception("Bilder der Antwort nicht aufbereitet")
+        for s in stored:
+            s["images"] = []
     for s in stored:
         s["summary"], s["summary_ai_generated"] = None, True
         s["restricted"] = False  # Idee daea2459: gilt der aktuelle Eintrag, nie der Stand im Log
@@ -275,7 +298,10 @@ def log_detail_view(entry: dict, lang: str) -> dict:
     texts = {k: entry["variants"][k] for k in letters}
     answers = [{"text": texts[k], "sources": stored.get(k) or []} for k in letters]
     if entry.get("answer"):
-        answers.append({"text": entry["answer"], "sources": stored.get(played) or []})
+        # Die Bildmarker stehen nur am Variantentext; "answer" ist derselbe Text ohne sie.
+        marked = texts.get(played, "")
+        text = marked if llm.strip_image_markers(marked) == entry["answer"] else entry["answer"]
+        answers.append({"text": text, "sources": stored.get(played) or []})
     try:
         view = review_view({"turns": [{"answers": answers}]}, lang)
         answers = view["turns"][0]["answers"]

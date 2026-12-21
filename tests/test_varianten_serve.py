@@ -728,7 +728,7 @@ def test_chat_a_logs_its_cited_sources_with_highlights_under_a(env):
     post(env)
     (s,) = _logged(entry(), "a")
     assert s["title"] == "Quelle Eins" and s["text"] == "Text eins." and s["highlighted_texts"] == ["Text eins."]
-    assert "images" not in s and set(entry()["variant_sources"]) == {"a"}
+    assert isinstance(s["images"], list) and set(entry()["variant_sources"]) == {"a"}
 
 
 def test_chat_a_after_a_fallback_logs_sources_only_under_a(env):

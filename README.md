@@ -439,7 +439,7 @@ Andere MCP-Clients brauchen die Adresse `https://companion.betahof.com/mcp`
   eigene Person, höchstens 2-mal; eine Reservierung hält 7 Tage. API:
   `/api/answer-review/*`. Hinweis: Admins sehen im Fragen-Log die ausgespielte
   Antwort, daher ist die Blindheit nicht vollständig. Prüfer:innen sehen je
-  Antwort die zitierten Quellen wie im Chat (nur neue Einträge). System-Admins sehen dieselben Quellen je Variante im Fragen-Log (Detail `GET /api/question-log/{id}` liefert `variant_sources`, aufbereitet wie in der Bewertung; die Liste nie; Web-Links im Text werden zu [n]). Je Variante
+  Antwort die zitierten Quellen und Bilder wie im Chat (nur neue Einträge; Einträge vor v0.129.3 laden die Bilder aus den Quellen nach, ohne Bild im Text und ohne Web-Bilder). System-Admins sehen dieselben Quellen je Variante im Fragen-Log (Detail `GET /api/question-log/{id}` liefert `variant_sources`, aufbereitet wie in der Bewertung; die Liste nie; Web-Links im Text werden zu [n]). Je Variante
   können sie freiwillig Feedback als Freitext geben (bis 2000 Zeichen, auch per
   Sprache, Autosave über `PUT /api/answer-review/{id}/feedback`, 120/min); es
   steht je Variantenbuchstabe am Eintrag, wird nur gespeichert (keine Admin-Ansicht)
@@ -472,7 +472,7 @@ Andere MCP-Clients brauchen die Adresse `https://companion.betahof.com/mcp`
   Gespräch mit ihren EIGENEN früheren Antworten aus dem Fragen-Log fort (Verlauf
   wie A: 50 Runden/200 KB); Runden einer Konversation laufen nacheinander. Fehlt
   eine frühere Antwort der Variante, endet ihr Gespräch mit Status `no_history`.
-  Keine Bildsuche, keine E-Mail im Verbrauch.
+  Web-Bilder wie im Chat (Vorschaubild der Seite, kein Modellaufruf), keine E-Mail im Verbrauch.
   Dev und System-Admins erzeugen nichts. Die Läufe stehen in einer Schlange
   (höchstens 20 wartende Fragen, `VARIANTEN_MAX_PARALLEL` = 2 gleichzeitige;
   voll = „übersprungen (ausgelastet)“). Kostenbremse über die Kanäle
@@ -872,6 +872,7 @@ Commit-/Tag-Nachrichten in Git.
 
 | Version | Wesentliche Änderungen |
 |---|---|
+| v0.129.3 | **Fix: Bilder im Fragen-Log und in der Expertenbewertung**: Beide zeigen das Bild im Text und die Bildleiste genau wie der Chat, auch für die Varianten A, B und C. Die Varianten im Hintergrund holen dafür auch die Web-Bilder. Ältere Einträge laden die Bilder aus den Quellen nach (als Bildleiste, ohne Web-Bilder). Datenschutzerklärung angepasst. **Warum:** Bilder gehören zur Antwort; ohne sie lässt sich die Qualität nicht bewerten. |
 | v0.129.2 | **Fix: Link-Vorschau der Startseite auf Englisch**: neuer, einladenderer Teaser-Text („How do you organize a company when the world changes faster than any hierarchy can? Ask the BetaCodex.“) und englisches Vorschaubild. **Warum:** Englisch ist die Standardsprache. |
 | v0.129.1 | **Werkzeug: echte App mit erfundenen Daten** (Idee bb299e7a): `tools/testdaten_server.py --port <frei>` startet die App, ohne `data/` zu berühren, mit allen Rollen und einem bewertbaren Gespräch samt Quellen. **Warum:** Erst die echte App zeigte zwei Fehler, die Tests und Klickdummy nicht fanden. 3326 pytest, 223 Node-Tests. |
 | v0.129.0 | **Fragen-Log zeigt Antworten wie der Chat** (Idee bb299e7a): Eine geöffnete Antwort erscheint formatiert, mit anklickbaren Quellennummern [n], Quellenkarte und „Verwendete Quellen“, auch für die Varianten A, B und C. Fragen-Log und Expertenbewertung nutzen dafür denselben Baustein (`static/answer-render.js`). Der Stift an der Quelle öffnet das Bearbeiten-Menü direkt aus dem Log; Titel und Link gelten danach überall. Links im Antworttext sind im Log nur Text. Einträge ohne gespeicherte Quellen zeigen nur den formatierten Text. Das Log bleibt System-Admins vorbehalten. Fix: Gelöschte Quellen zeigen im Log und in der Expertenbewertung keinen Text mehr. Datenschutzerklärung angepasst. **Warum:** Beide Ansichten sollen gleich aussehen und nur einmal gepflegt werden. 3322 pytest, 223 Node-Tests. |

@@ -65,10 +65,10 @@ def test_set_variants_stores_sources_and_second_key_keeps_the_first():
 
 # --- log_sources ---
 
-def test_log_sources_has_no_images_no_summary_and_at_most_20():
+def test_log_sources_keeps_images_no_summary_and_at_most_20():
     out = routes_varianten.log_sources([src(1)] * 30, "[1]")
     assert len(out) == 20
-    assert all("images" not in s and "summary" not in s for s in out)
+    assert all(s["images"] == [{"src": "x"}] and "summary" not in s for s in out)
 
 
 def test_log_sources_cuts_title_and_url():
@@ -381,3 +381,54 @@ def test_next_deleted_source_is_not_restricted_but_marked_deleted(http):
     seed(sources={k: [src(9, source_id="weg", text="alt")] for k in "abc"}, texts=("A [1]", "B [1]", "C [1]"))
     (s,) = next_json(http)["turns"][0]["answers"][0]["sources"]
     assert s["deleted"] is True and s["restricted"] is False
+
+
+# --- Bilder wie im Chat (v0.129.3) ---
+
+IMG = {"src": "https://img.example/1.png", "alt": "Schaubild", "page": None}
+IMG2 = {**IMG, "src": "https://img.example/2.png"}
+
+
+def test_images_and_marker_reach_detail_and_review_but_not_the_plain_answer(http):
+    text = "Vorher [1]\n\n[bild:1.1]\n\nNachher"
+    eid = question_log.log_question("Frage", None, first=True)
+    question_log.set_answer(eid, text, served="a")
+    question_log.set_variants(eid, {"b": "B [1]", "c": "C [1]"}, sources={k: [src(1, images=[IMG])] for k in "abc"})
+    assert raw(eid)["answer"] == "Vorher [1]\n\nNachher"  # Feedback-Abgleich bleibt
+    as_admin(http)
+    body = detail(http, eid).json()
+    assert body["answer"] == body["variants"]["a"] == text
+    assert body["variant_sources"]["a"][0]["images"] == [IMG]
+    as_reviewer(http)
+    answers = next_json(http)["turns"][0]["answers"]
+    assert text in [a["text"] for a in answers] and all(a["sources"][0]["images"] == [IMG] for a in answers)
+
+
+def test_images_of_deleted_sources_are_hidden_and_restricted_ones_limited_to_one(http):
+    as_admin(http)
+    eid = seed(sources={"a": [src(9, source_id="weg", images=[IMG])], "b": [src(2, images=[IMG, IMG2])], "c": []})
+    vs = detail(http, eid).json()["variant_sources"]
+    assert vs["a"][0]["images"] == [] and vs["b"][0]["images"] == [IMG]
+
+
+def _old(**over):
+    s = src(1, **over)
+    del s["images"]
+    return s
+
+
+def test_old_entries_without_stored_images_take_them_from_the_source(http, monkeypatch):
+    item = {"kind": "url", "url": IMG["src"], "alt": "Schaubild"}
+    monkeypatch.setattr(routes_varianten.vectorstore, "get_chunk_metadatas",
+                        lambda ids: {"c1": {"source_id": "s1", "images_json": json.dumps([item])}})
+    as_admin(http)
+    eid = seed(sources={k: [_old()] for k in "abc"})
+    assert detail(http, eid).json()["variant_sources"]["a"][0]["images"] == [IMG]
+
+
+def test_failing_image_lookup_keeps_sources_and_text(http, monkeypatch):
+    monkeypatch.setattr(routes_varianten.vectorstore, "get_chunk_metadatas", lambda ids: 1 / 0)
+    as_admin(http)
+    eid = seed(sources={k: [_old()] for k in "abc"})
+    s = detail(http, eid).json()["variant_sources"]["a"][0]
+    assert s["images"] == [] and s["text"] == "Volltext 1"

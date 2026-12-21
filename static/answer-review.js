@@ -1,6 +1,6 @@
 import { initI18n, t, getLang } from '/i18n.js';
 import { initAuth } from '/auth.js';
-import { renderAnswer } from '/answer-render.js?v=bb299e7a';
+import { renderAnswer } from '/answer-render.js?v=bilder1';
 import { createSpeechController } from '/speech.js';
 import { autoGrowTextarea } from '/autosize-input.js';
 import { clipFeedback, joinDictation, createFeedbackSaver, FEEDBACK_MAX } from '/answer-review-feedback.js';

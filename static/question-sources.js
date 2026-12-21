@@ -13,7 +13,6 @@ let conversationHistory = [];
 let conversationCitedSources = new Map();
 let saveConversationHistory = () => {};
 let renderSidebarSources = () => {};
-let refreshImageStrip = () => {};
 let questionInput = null;
 let questionForm = null;
 let getConversationId = () => null;
@@ -21,7 +20,7 @@ let getConversationId = () => null;
 export function bindChatState(state) {
   ({
     conversationHistory, conversationCitedSources, saveConversationHistory, renderSidebarSources,
-    refreshImageStrip, questionInput, questionForm, getConversationId,
+    questionInput, questionForm, getConversationId,
   } = state);
 }
 
@@ -1204,6 +1203,21 @@ export function buildImageStrip(sources, excludeSrc) {
     strip.appendChild(figure);
   });
   return strip;
+}
+
+// Ersetzt die Bildleiste der Bubble (nie zwei Leisten; ohne Bilder keine).
+// Fix v0.94.1: nach den zitierten Quellen auch die übrigen gefundenen
+// (das Inline-Bild darf ebenfalls von dort kommen); ausgeblendete nie.
+// Im Fragen-Log und in der Bewertung steht sie vor "Verwendete Quellen" (answer-render.js).
+export function refreshImageStrip(bubble, cited, found = []) {
+  bubble.querySelectorAll('.source-image-strip').forEach((el) => el.remove());
+  const inline = bubble.querySelectorAll('.inline-source-image')[0];
+  const others = found.filter((s) => !cited.includes(s) && !isHiddenForLang(s));
+  const strip = buildImageStrip([...cited, ...others], inline && inline.dataset.src);
+  if (!strip) return;
+  const list = bubble.querySelectorAll('.answer-sources')[0];
+  if (list) list.before(strip);
+  else bubble.appendChild(strip);
 }
 
 // Inline-Bild (Idee fe44f080): das Modell setzt höchstens einen Marker

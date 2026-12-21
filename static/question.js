@@ -5,7 +5,7 @@ const EXT = { external: false };
 import { initAuth, onAuthChange } from '/auth.js';
 import { createTurnstileWidget } from '/turnstile.js';
 import { createSpeechController, stripMarkdownForSpeech } from '/speech.js';
-import { safeHttpUrl, isHiddenForLang } from '/source-lang.js';
+import { safeHttpUrl } from '/source-lang.js';
 import { readNdjsonStream } from '/ndjson-stream.js';
 import { createAutosize } from '/autosize-input.js';
 import { buildAnswerFeedback } from '/answer-feedback.js';
@@ -24,7 +24,7 @@ import {
   placeInlineImage,
   makeCitationsClickable,
   extractCitedSources,
-  buildImageStrip,
+  refreshImageStrip,
   buildChatMessage,
   scrollQuestionIntoView,
   rescrollAfterKeyboard,
@@ -444,7 +444,7 @@ function saveConversationId() {
 
 export let conversationId = loadConversationId();
 bindChatState({
-  conversationHistory, conversationCitedSources, saveConversationHistory, renderSidebarSources, refreshImageStrip,
+  conversationHistory, conversationCitedSources, saveConversationHistory, renderSidebarSources,
   questionInput, questionForm, getConversationId: () => conversationId,
 });
 saveConversationId();
@@ -495,17 +495,6 @@ function attachAnswerSources(bubble, sources) {
     conversationCitedSources.set(s.source_id, s);
   });
   refreshImageStrip(bubble, cited, sources);
-}
-
-// Ersetzt die Bildleiste der Bubble (nie zwei Leisten; ohne Bilder keine).
-// Fix v0.94.1: nach den zitierten Quellen auch die übrigen gefundenen
-// (das Inline-Bild darf ebenfalls von dort kommen); ausgeblendete nie.
-export function refreshImageStrip(bubble, cited, found = []) {
-  bubble.querySelectorAll('.source-image-strip').forEach((el) => el.remove());
-  const inline = bubble.querySelectorAll('.inline-source-image')[0];
-  const others = found.filter((s) => !cited.includes(s) && !isHiddenForLang(s));
-  const strip = buildImageStrip([...cited, ...others], inline && inline.dataset.src);
-  if (strip) bubble.appendChild(strip);
 }
 
 // done-Event: das Backend wählt das Bild einer geschützten Quelle am

@@ -21,10 +21,11 @@ Antwortbewertung (Idee 6c29251b), nur bei ANSWER_VARIANTS_ENABLED befüllt:
   jede Runde (Erst- und Folgefragen derselben conversation_id) braucht
   alle drei Varianten mit Status ok, und seit 30 Minuten (REVIEW_QUIET)
   kam keine neue Frage. "reviews" steht nur am ersten Eintrag. Beim Schreiben wie "answer"
-  gekürzt (20000 Zeichen) und von Bildmarkern befreit (set_variants);
+  gekürzt (20000 Zeichen), aber MIT Bildmarkern [bild:n.m], damit Log und Bewertung das Bild an
+  derselben Stelle zeigen wie der Chat ("answer" bleibt ohne Marker: Feedback-Abgleich);
   next_for_review kürzt nicht neu.
 - "variant_sources": {"a": [...], "b": [...], "c": [...]} (Idee 01a4f0bd) - je Variante die
-  Quellen der Antwort (Titel, Link, Ausschnitt, Hervorhebungen; geschützte Quellen nur als
+  Quellen der Antwort (Titel, Link, Ausschnitt, Hervorhebungen, Bilder; geschützte Quellen nur als
   Ausschnitt), in der Nummernfolge des Textes. Für die blinde Bewertung (/api/answer-review/next)
   und für System-Admins am Fragen-Log-Detail (GET /api/question-log/{id}, aufbereitet über
   routes_varianten.log_detail_view, Idee bb299e7a); die Liste gibt sie nie aus. Verschwindet mit dem Eintrag (730 Tage/Löschen).
@@ -136,7 +137,7 @@ def log_question(
 
 
 def _clip_variant(text: str) -> str:
-    text = llm.strip_image_markers(text or "")
+    text = text or ""
     return text if len(text) <= VARIANT_MAX_CHARS else text[: VARIANT_MAX_CHARS - 1] + "…"
 
 
@@ -156,7 +157,7 @@ def set_answer(entry_id: str, answer: str, served: str | None = None, meta: dict
             return
         for entry in entries:
             if entry.get("id") == entry_id:
-                entry["answer"] = answer
+                entry["answer"] = llm.strip_image_markers(answer)
                 if served:  # Idee 6293338a: ausgespielte Variante (a/b/c) und Kennung im selben Schreibvorgang
                     entry.setdefault("variants", {})[served] = _clip_variant(answer)
                     entry["variant"] = served.upper()

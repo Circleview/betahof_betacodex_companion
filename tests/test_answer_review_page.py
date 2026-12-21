@@ -56,7 +56,7 @@ def test_sources_per_round_like_chat():
     # Idee 01a4f0bd WP2 / bb299e7a: Quellen je Runde wie im Chat über den gemeinsamen Baustein renderAnswer;
     # Sprachwechsel baut Karten aus entry neu
     js = (STATIC / "answer-review.js").read_text(encoding="utf-8")
-    assert "import { renderAnswer } from '/answer-render.js?v=bb299e7a'" in js
+    assert "import { renderAnswer } from '/answer-render.js?v=bilder1'" in js
     assert "renderAnswer(text, turn.text, turn.sources || [])" in js
     assert "buildSourcesList" not in js and "makeCitationsClickable" not in js
     assert "sources: turn.answers[i].sources" in js

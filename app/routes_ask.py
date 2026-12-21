@@ -279,7 +279,6 @@ def _ask_event_stream(
     # zweiter, doppelter Eintrag, siehe question_log.add_event_type).
     # Reine Absage: ins Fragen-Log der kurze Satz statt der langen Erklärung.
     log_answer = raw_answer_text.strip() if answer_text in NO_ANSWER_EXPLANATIONS.values() else answer_text
-    log_answer = llm.strip_image_markers(log_answer)
     log_answer = _truncate_for_log(log_answer, main.ANSWER_FEEDBACK_MAX_ANSWER_CHARS)
     # Der Satz kommt in der Sprache der Frage, nicht zwingend der Oberfläche.
     if log_id and should_log_question_events and any(p in raw_answer_text for p in NO_ANSWER_PHRASES.values()):

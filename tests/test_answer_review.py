@@ -62,12 +62,12 @@ def admin(http, email="admin@test.local"):
 # --- Format / Kürzung ---
 
 
-def test_set_variants_truncates_like_answer_and_strips_image_markers():
+def test_set_variants_truncates_like_answer_and_keeps_image_markers():
     entry_id = seed(variants=None)
     question_log.set_variants(entry_id, {"a": "x" * 30000, "b": "Text [bild:1.1] Ende", "c": "c"})
     variants = raw(entry_id)["variants"]
     assert len(variants["a"]) == 20000 and variants["a"].endswith("…")
-    assert "[bild" not in variants["b"]
+    assert variants["b"] == "Text [bild:1.1] Ende"
 
 
 def test_later_writes_keep_variants_and_reviews():

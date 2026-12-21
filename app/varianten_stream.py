@@ -123,7 +123,7 @@ def stream(served: str, a: dict):
                 return
             status = "no_topic" if result.get("offer") else result.get("status", "error")
             text = result.get("answer", "") if status == "ok" or partial_ok else ""
-            text = _truncate_for_log(llm.strip_image_markers(text), main.ANSWER_FEEDBACK_MAX_ANSWER_CHARS)
+            text = _truncate_for_log(text, main.ANSWER_FEEDBACK_MAX_ANSWER_CHARS)
             meta = {**varianten_rollout.waiting_meta(todo), key: varianten_rollout._meta(status, model, started_iso, result)}
             question_log.set_answer(a["log_id"], text, served=key, meta=meta, prompts={key: result.get("prompt_version")})
             flags["logged"] = True

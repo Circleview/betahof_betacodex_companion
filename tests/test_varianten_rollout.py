@@ -120,11 +120,11 @@ def test_switch_off_means_no_run_and_no_meta(env, monkeypatch):
     assert env.calls == [] and "variant_meta" not in e and "variants" not in e
 
 
-def test_b_then_c_run_with_history_without_email_and_without_image_search(env):
+def test_b_then_c_run_with_history_without_email_and_with_image_search(env):
     run(new_entry())
     (b, c) = env.calls
-    assert b == ("b", "Und wie weiter?", "de", None, HIST, False)
-    assert c == ("c", "Und wie weiter?", "de", None, HIST, False, False)  # offen=False: Themencheck
+    assert b == ("b", "Und wie weiter?", "de", None, HIST, True)
+    assert c == ("c", "Und wie weiter?", "de", None, HIST, True, False)  # offen=False: Themencheck
 
 
 def test_results_land_in_variants_and_meta(env):
@@ -194,7 +194,7 @@ def test_rollout_writes_the_sources_of_a_b_and_c_with_the_variants(env, monkeypa
 def test_rollout_b_runs_with_highlights(env, monkeypatch):
     _with_sources(monkeypatch, env)
     run(new_entry())
-    assert ("b-kw", {"web_pics": False, "highlights": True}) in env.calls
+    assert ("b-kw", {"highlights": True}) in env.calls
 
 
 def test_rollout_writes_no_sources_when_the_status_is_not_ok(env, monkeypatch):
@@ -793,3 +793,11 @@ def test_b_failure_in_rollout_logs_repo_for_b_and_keeps_a(env):
     prompts = run(entry_id)["prompts"]
 
     assert prompts["a"] == 2 and prompts["b"] is None
+
+
+def test_variant_history_never_contains_image_markers(env):
+    cid = "0" * 32
+    first = question_log.log_question("Eins", cid, first=True)
+    question_log.set_variants(first, {"b": "Text [bild:1.1] Ende"}, meta={"b": {"status": "ok"}})
+    second = question_log.log_question("Zwei", cid, first=False)
+    assert rollout._variant_history(second, "b", []) == [{"question": "Eins", "answer": "Text Ende"}]

@@ -4429,7 +4429,7 @@ def _question_log_func(name):
 def test_question_log_renders_answers_and_variants_through_render_answer():
     js_source, load_answer = _question_log_func("loadAnswer")
     _, variants = _question_log_func("renderVariants")
-    assert "from '/answer-render.js?v=bb299e7a'" in js_source
+    assert "from '/answer-render.js?v=bilder1'" in js_source
     assert "renderAnswer(answerEl, answer, sources, LOG_ANSWER_OPTS)" in load_answer
     assert "renderAnswer(text, row.text, row.sources, LOG_ANSWER_OPTS)" in variants
     assert "const LOG_ANSWER_OPTS = { links: false }" in js_source  # Admin klickt nie auf Links aus Antworttexten

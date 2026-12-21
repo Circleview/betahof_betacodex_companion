@@ -2,7 +2,7 @@
 
 Jede geloggte Frage (erste und Folgefragen) bekommt nach der Chat-Antwort (= A)
 auch B (Haiku mit Skill) und C (Opus frei, mit Themencheck) ins Fragen-Log
-(question_log.set_variants), mit Verlauf, ohne Bildsuche und ohne E-Mail im
+(question_log.set_variants), mit Verlauf, mit den Bildern des Chats und ohne E-Mail im
 Verbrauch. Schalter wie die Antwortbewertung: ANSWER_VARIANTS_ENABLED.
 
 start() reiht nur ein und wirft nie: der Chat darf wegen des Rollouts nie
@@ -171,6 +171,8 @@ def _variant_history(log_id: str, key: str, fallback: list[dict]) -> list[dict] 
     """Verlauf der Variante key aus dem Log: frühere Fragen derselben Konversation mit
     den EIGENEN Antworten dieser Variante. Ohne Konversation: fallback (Chat-Verlauf).
     None = eine frühere Antwort dieser Variante fehlt oder ist nicht "ok"."""
+    from app import llm
+
     entries = question_log.list_entries()
     me = next((e for e in entries if e.get("id") == log_id), None)
     cid = (me or {}).get("conversation_id")
@@ -187,7 +189,7 @@ def _variant_history(log_id: str, key: str, fallback: list[dict]) -> list[dict] 
         text = (e.get("variants") or {}).get(key)
         if not text or ((e.get("variant_meta") or {}).get(key) or {}).get("status") != "ok":
             return None
-        history.append({"question": e.get("text", ""), "answer": text})
+        history.append({"question": e.get("text", ""), "answer": llm.strip_image_markers(text)})
     return history
 
 
@@ -228,8 +230,8 @@ def _process(log_id: str, question: str, history: list[dict], lang: str, todo: s
         return
     runs = {
         "a": (llm.MODEL_NAME, lambda h: rv._run_a(question, lang, None, h)),
-        "b": (rv.MODEL_B, lambda h: rv._run_b(question, lang, None, h, web_pics=False, highlights=True)),
-        "c": (rv.MODEL_C, lambda h: rv._run_c(question, lang, None, False, h, web_pics=False)),
+        "b": (rv.MODEL_B, lambda h: rv._run_b(question, lang, None, h, highlights=True)),
+        "c": (rv.MODEL_C, lambda h: rv._run_c(question, lang, None, False, h)),
     }
     runs = {k: v for k, v in runs.items() if k in todo}
     started = datetime.now(timezone.utc).isoformat()

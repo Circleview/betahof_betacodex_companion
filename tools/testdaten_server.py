@@ -8,6 +8,7 @@ Kein Login, keine echten Daten, kein KI-Schlüssel (ANTHROPIC_API_KEY wird gelee
 Erster Start rund 1 Minute (Embedding-Modell). Seiten: /question-log.html, /answer-review.html (Idee bb299e7a).
 """
 import argparse
+import io
 import json
 import os
 import sys
@@ -66,9 +67,17 @@ def _source(i: int, title: str, text: str, highlight: str) -> dict:
             "text_lang": "de", "title_en": None}
 
 
+def _picture(color: str) -> bytes:
+    from PIL import Image
+
+    buf = io.BytesIO()
+    Image.new("RGB", (800, 450), color).save(buf, format="PNG")
+    return buf.getvalue()
+
+
 def seed() -> str:
     """Schreibt erfundene Quellen und zwei Log-Einträge in die (umgebogenen) Dateien. Liefert die ID des Gesprächs."""
-    from app import main, question_log
+    from app import main, question_log, source_images
 
     s1 = _source(1, "Leitfaden Teamentscheidung (Beispieltext)",
                  "Ein Team ohne feste Leitung braucht klare Rollen. Wer eine Rolle innehat, entscheidet in ihrem Raum.",
@@ -76,6 +85,14 @@ def seed() -> str:
     s2 = _source(2, "Notizen zur Rückschau (Beispieltext)",
                  "Eine regelmäßige Rückschau zeigt, ob die Rollen noch passen.", "Eine regelmäßige Rückschau")
     gone = _source(3, "Gelöschte Quelle (Beispieltext)", "Dieser Text darf nirgends erscheinen.", "nirgends")
+    # Bild 1 steht im Text (Marker [bild:1.1]), Bild 2 und das der zweiten Quelle in der Bildleiste.
+    for source, colors in ((s1, ("#c0392b", "#2c7fb8")), (s2, ("#2e8b57",))):
+        items = [{"data": _picture(c), "page": None} for c in colors]
+        source["images"] = [
+            {"src": source_images.image_src(source["source_id"], e), "alt": "Erfundenes Schaubild", "page": None}
+            for e in source_images.store_images(main.SOURCE_IMAGES_DIR, source["source_id"], items)
+        ]
+    gone["images"] = [{"src": "https://beispiel.invalid/nie.png", "alt": "", "page": None}]
     now = datetime.now(timezone.utc)
     sources = {s["source_id"]: {"id": s["source_id"], "title": s["title"], "authors": s["authors"], "date": s["date"],
                                 "url": s["url"], "text": s["text"], "imported_at": now.isoformat(),
@@ -85,12 +102,12 @@ def seed() -> str:
     main.SOURCES_FILE.write_text(json.dumps(sources), encoding="utf-8")
 
     texts = {"a": "Kurz: Rollen klären [1] und zurückschauen [2].",
-             "b": "Ein Team entscheidet gut, wenn **Rollen klar** sind [1].\n\n- Rückschau [2]\n- Alte Notiz [3]\n\n"
+             "b": "Ein Team entscheidet gut, wenn **Rollen klar** sind [1].\n\n[bild:1.1]\n\n- Rückschau [2]\n- Alte Notiz [3]\n\n"
                   "Mehr unter [diesem Link](/creative.html).",
              "c": "Vertrauen und klare Rollen [1]."}
     eid = uuid.uuid4().hex
     entry = {"id": eid, "timestamp": (now - timedelta(hours=2)).isoformat(), "event_types": ["first_question"],
-             "text": "Wie trifft ein Team Entscheidungen ohne Chef?", "answer": texts["b"], "variant": "b",
+             "text": "Wie trifft ein Team Entscheidungen ohne Chef?", "answer": texts["b"].replace("[bild:1.1]\n\n", ""), "variant": "b",
              "conversation_id": uuid.uuid4().hex, "version": "v0.0.0-testdaten", "input_mode": "text",
              "variants": texts, "variant_sources": {"a": [s1, s2], "b": [s1, s2, gone], "c": [s1]},
              "variant_meta": {k: {"status": "ok", "model": "testmodell", "cost_eur": 0.01} for k in "abc"}}

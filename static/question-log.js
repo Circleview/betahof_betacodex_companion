@@ -1,6 +1,6 @@
 import { initI18n, t, getLang } from '/i18n.js';
 import { initAuth } from '/auth.js';
-import { renderAnswer } from '/answer-render.js?v=bb299e7a';
+import { renderAnswer } from '/answer-render.js?v=bilder1';
 import { buildBlocks, hasDetails, pageBlocks, rowsSettled, servedRow, shortId, variantRows } from '/question-log-blocks.js?v=f3899f2d';
 
 // Fragen-Log: Links aus Antworttexten nie klickbar (eingeschleuste Adressen); Quellenkarten bleiben.

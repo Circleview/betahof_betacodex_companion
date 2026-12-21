@@ -6,7 +6,7 @@ import { descendants, installDom, makeEl } from './helpers/fake-dom.mjs';
 import { importStatic } from './helpers/load-static.mjs';
 import { renderMarkdown } from '../static/markdown.js';
 
-async function boot({ cited = [], html } = {}) {
+async function boot({ cited = [], html, extra = {} } = {}) {
   installDom();
   const calls = { markdown: [], clickable: [], cited: [] };
   globalThis.__stubs = {
@@ -16,6 +16,7 @@ async function boot({ cited = [], html } = {}) {
       makeCitationsClickable: (c, s) => calls.clickable.push(s),
       extractCitedSources: (c, s) => { calls.cited.push(s); return cited; },
       buildSourcesList: (list) => Object.assign(makeEl('ol'), { className: 'chat-sources-list', listLength: list.length }),
+      ...extra,
     },
   };
   const { renderAnswer } = await importStatic('answer-render.js');
@@ -83,4 +84,21 @@ test('ohne links-Option bleiben Links erhalten (Expertenbewertung wie Chat)', as
   const el = makeEl();
   renderAnswer(el, 'x', []);
   assert.equal(el.innerHTML, LINKS);
+});
+
+test('Bilder wie im Chat: Bild im Text und Bildleiste mit allen Quellen, vor „Verwendete Quellen“', async () => {
+  const order = [];
+  const { renderAnswer } = await boot({ cited: SRC, extra: {
+    placeInlineImage: (c, s) => order.push(['inline', s]),
+    refreshImageStrip: (c, cited, s) => order.push(['strip', cited, s, descendants(c).length]),
+  } });
+  renderAnswer(makeEl(), 'Antwort [1] [bild:1.1]', SRC);
+  assert.deepEqual(order, [['inline', SRC], ['strip', SRC, SRC, 0]]);
+});
+
+test('ohne Quellen läuft placeInlineImage trotzdem (Marker verschwindet)', async () => {
+  const seen = [];
+  const { renderAnswer } = await boot({ extra: { placeInlineImage: (c, s) => seen.push(s) } });
+  renderAnswer(makeEl(), 'Text [bild:1.1]');
+  assert.deepEqual(seen, [[]]);
 });
