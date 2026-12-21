@@ -19,10 +19,13 @@ const cls = (el) => String(el.className).split(' ');
 const text = (el) => [el, ...descendants(el)].map((e) => e.textContent).join('');
 
 async function boot(entries, { lang = 'de', detail = () => ({ ok: true, body: { expert_ratings: RATINGS } }), expertValues = ['all', '2', '1', '0'] } = {}) {
-  const dom = installDom();
+  const listEl = makeEl('ul');
+  listEl.style.setProperty = () => {};
+  const dom = installDom({ ids: { 'question-log-list': listEl } });
   const catalog = JSON.parse(readFileSync(new URL(`../static/i18n/${lang}.json`, import.meta.url), 'utf8'));
   dom.doc.createElement = (tag) => {
     const el = makeEl(tag);
+    el.style.setProperty = () => {};
     el.append = (...cs) => cs.forEach((c) => el.appendChild(typeof c === 'string' ? dom.doc.createTextNode(c) : c));
     return el;
   };
@@ -101,7 +104,8 @@ test('Aufklappen lädt das Detail einmal und zeigt Name, Varianten, Rang, Mülle
   const d = expertDetails(s.rows().zwei);
   d.open = true;
   await d.dispatch('toggle');
-  await d.dispatch('toggle');
+  await new Promise((r) => setTimeout(r, 20));
+  await d.dispatch('toggle'); // zweites Aufklappen: aus dem Zwischenspeicher
   await new Promise((r) => setTimeout(r, 20));
   assert.equal(s.calls.filter((u) => u === '/api/question-log/e2').length, 1);
   const names = descendants(d).filter((e) => cls(e).includes('question-log-expert-name'));
@@ -109,7 +113,7 @@ test('Aufklappen lädt das Detail einmal und zeigt Name, Varianten, Rang, Mülle
   assert.equal(names[0].title, 'erika@example.com'); // E-Mail als Tooltip am Namen
   const lines = descendants(d).filter((e) => cls(e).includes('question-log-expert-line'));
   assert.equal(lines.length, 6);
-  assert.deepEqual(lines.slice(0, 3).map((l) => text(l).replace(/\s+/g, ' ').trim()), [
+  assert.deepEqual(lines.slice(0, 3).map((l) => [l, ...descendants(l)].map((e) => e.textContent).filter(Boolean).join(' ')), [
     'Variante A Rang 2 Zu allgemein <b>fett</b>', 'Variante B Rang 1', 'Variante C Mülleimer']);
   const ranks = descendants(d).filter((e) => cls(e).includes('question-log-expert-rank'));
   assert.deepEqual(ranks.slice(0, 3).map((e) => cls(e).pop()),

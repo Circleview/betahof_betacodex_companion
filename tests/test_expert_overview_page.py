@@ -51,8 +51,8 @@ def test_question_log_html_has_labelled_hidden_expert_filter_group():
     assert group
     buttons = re.findall(r'<button[^>]*data-expert-filter="(\w+)"[^>]*>', html)
     assert buttons == ["all", "2", "1", "0"]
-    pressed = re.findall(r'<button[^>]*data-expert-filter="(\w+)"[^>]*aria-pressed="(\w+)"', html)
-    assert pressed == [("all", "true"), ("2", "false"), ("1", "false"), ("0", "false")]
+    pressed = re.findall(r'<button[^>]*aria-pressed="(\w+)"[^>]*data-expert-filter="(\w+)"', html)
+    assert pressed == [("true", "all"), ("false", "2"), ("false", "1"), ("false", "0")]
     assert html.count("question-log-filter-btn") == 11  # 7 Ereignistypen + 4 Expertenfilter
     # nicht in der sticky Kopfzeile: die Zeile steht danach
     assert html.index('id="question-log-header-row"') < html.index('id="question-log-expert-row"')
@@ -103,6 +103,8 @@ def test_privacy_sentence_in_both_policies_inside_the_answer_rating_block():
     ):
         html = (STATIC / name).read_text(encoding="utf-8")
         assert html.count(needle) == 1, name
-        start, end = html.index("<!-- answer-rating:on -->"), html.index("<!-- /answer-rating:on -->")
-        assert start < html.index(needle) < end, name
-        assert "E-Mail-Adresse" in html[html.index(needle):end] or "email address" in html[html.index(needle):end]
+        at = html.index(needle)
+        start = html.rfind("<!-- answer-rating:on -->", 0, at)
+        end = html.index("<!-- /answer-rating:on -->", at)
+        assert start != -1 and "<!-- /answer-rating:on -->" not in html[start:at], name
+        assert "E-Mail-Adresse" in html[at:end] or "email address" in html[at:end]

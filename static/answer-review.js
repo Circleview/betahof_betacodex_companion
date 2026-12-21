@@ -25,6 +25,7 @@ const barEl = $('review-bar');
 const progressEl = $('review-progress');
 const nextBtn = $('review-next');
 const skipBtn = $('review-skip');
+const backlogEl = $('review-backlog');
 
 statusEl.textContent = t('answerReview.loading');
 
@@ -41,6 +42,7 @@ let cards = []; // {slot, el, stateEl, bars:{rank:btn}, trash, rounds:[{label, n
 let fbs = []; // Feedback-Elemente je Variante, einmal je Eintrag gebaut und bei Sprachwechsel in neue Karten umgehängt
 let saver = null; // createFeedbackSaver, fest an den aktuellen Eintrag gebunden
 let busy = false; // Weitergehen läuft: Karten und Knöpfe gesperrt
+let backlog = null; // Idee be8e40ba: Rückstau aus /status (nur System-Admins), null = Kasten versteckt
 let locked = false; // 403/409 bei ungesichertem Feedback: Text stehen lassen, Karten sperren
 
 function setStatus(text) {
@@ -92,8 +94,9 @@ function buildFeedback(slot) {
   fb.mic.setAttribute('data-testid', 'feedback-mic');
   fb.mic.innerHTML = MIC_ICON;
   row.append(fb.textarea, fb.mic);
+  fb.hint = mk('p', 'review-feedback-hint'); // Idee be8e40ba: Transparenz, wer das Feedback sieht
   fb.live = mk('div', 'review-feedback-live', { role: 'status' });
-  fb.panel.append(top, row, fb.live);
+  fb.panel.append(top, row, fb.hint, fb.live);
 
   fb.toggle.addEventListener('click', () => setOpen(fb, !fb.open));
   fb.textarea.addEventListener('input', () => {
@@ -149,6 +152,7 @@ function paintFeedback(fb) {
     : fb.status === 'saved' && fb.text ? t('answerReview.feedback.saved') : '';
   fb.label.textContent = t('answerReview.feedback.label', { n });
   fb.textarea.placeholder = t('answerReview.feedback.placeholder');
+  fb.hint.textContent = t('answerReview.feedback.adminHint');
   fb.count.textContent = String(Array.from(fb.text).length);
   paintMic(fb);
   if (fb.open) autoGrowTextarea(fb.textarea);
@@ -440,6 +444,91 @@ function update() {
   fbs.forEach(paintFeedback);
 }
 
+// --- Idee be8e40ba: Rückstau der Expertenbewertung (nur System-Admins), alles per textContent ---
+const fmt = (n) => Number(n).toLocaleString(getLang() === 'de' ? 'de-DE' : 'en-US', { maximumFractionDigits: 1 });
+
+function bold(value) {
+  const b = document.createElement('b');
+  b.textContent = value;
+  return b;
+}
+
+function backlogStat(key, n, label) {
+  const box = mk('div', `review-backlog-stat review-backlog-stat--${key}`);
+  const num = mk('div', 'review-backlog-n');
+  num.textContent = fmt(n);
+  const text = mk('div', 'review-backlog-label');
+  text.textContent = label;
+  box.append(num, text);
+  return box;
+}
+
+function renderBacklog() {
+  backlogEl.hidden = !backlog;
+  if (!backlog) { backlogEl.replaceChildren(); return; }
+  const { waiting, none, partial, done, active_reviewers: people, reviews_per_week: rate, weeks } = backlog;
+  const head = mk('div', 'review-backlog-head');
+  const title = mk('h2', 'review-backlog-title', { id: 'review-backlog-title' });
+  title.textContent = t('answerReview.backlog.title');
+  const badge = mk('span', 'review-backlog-badge');
+  badge.textContent = t('answerReview.backlog.adminOnly');
+  head.append(title, badge);
+
+  const stats = mk('div', 'review-backlog-stats');
+  stats.append(
+    backlogStat('all', waiting, t(waiting === 1 ? 'answerReview.backlog.waitingOne' : 'answerReview.backlog.waiting')),
+    backlogStat('none', none, t('answerReview.backlog.none')),
+    backlogStat('partial', partial, t('answerReview.backlog.partial')),
+    backlogStat('done', done, t('answerReview.backlog.done')),
+  );
+  const bar = mk('div', 'review-backlog-bar', { hidden: none + partial + done === 0 });
+  bar.setAttribute('role', 'img');
+  bar.setAttribute('aria-label', t('answerReview.backlog.barAria', { none, partial, done }));
+  [['none', none], ['partial', partial], ['done', done]].filter(([, n]) => n > 0).forEach(([key, n]) => {
+    const seg = mk('i', `review-backlog-seg review-backlog-seg--${key}`);
+    seg.style.flex = String(n);
+    bar.appendChild(seg);
+  });
+  const legend = mk('div', 'review-backlog-legend');
+  ['none', 'partial', 'done'].forEach((key, i) => {
+    const item = mk('span', `review-backlog-legend-${key}`);
+    item.textContent = t(`answerReview.backlog.legend${i}`);
+    legend.appendChild(item);
+  });
+  const body = mk('div', 'review-backlog-body');
+  body.append(stats, bar, legend);
+
+  const pace = mk('span', 'review-backlog-pace');
+  pace.append(`${t('answerReview.backlog.people')} `, bold(fmt(people)), ` · ${t('answerReview.backlog.rate', { rate: fmt(rate) })}`);
+  const forecast = mk('span', 'review-backlog-forecast');
+  if (weeks === null) {
+    forecast.textContent = t('answerReview.backlog.unknown');
+  } else if (weeks === 0) {
+    forecast.append(bold(t('answerReview.backlog.noBacklog')));
+  } else {
+    forecast.title = t('answerReview.backlog.forecastTip');
+    forecast.append(`${t('answerReview.backlog.forecast')} `,
+      bold(t(weeks === 1 ? 'answerReview.backlog.weeksOne' : 'answerReview.backlog.weeks', { n: fmt(weeks) })),
+      ` ${t('answerReview.backlog.forecastEnd')}`);
+  }
+  const foot = mk('div', 'review-backlog-foot');
+  foot.append(pace, forecast);
+  backlogEl.replaceChildren(head, body, foot);
+}
+
+// Zahlen neu laden (nach "Nächste Konversation"). Gültige Antwort ohne backlog blendet den Kasten aus,
+// ein Fehler lässt die alten Zahlen stehen.
+async function refreshBacklog() {
+  try {
+    const res = await fetch('/api/answer-review/status', { headers: headers() });
+    if (!res.ok) return;
+    backlog = (await res.json()).backlog || null;
+    renderBacklog();
+  } catch {
+    // alte Zahlen bleiben
+  }
+}
+
 function showDisabled() {
   enabled = false;
   entry = null;
@@ -564,6 +653,7 @@ nextBtn.addEventListener('click', () => {
     // Fehler-Check 6c29251b: catch hat bei einem Rang-Fehler schon neu geladen und die Meldung gezeigt.
     if (saveFailed) return;
     await loadNext(lost);
+    if (backlog) await refreshBacklog();
   });
 });
 
@@ -589,6 +679,7 @@ skipBtn.addEventListener('click', () => {
 function onLangChange() {
   if (entry) renderCards();
   update();
+  renderBacklog();
 }
 document.addEventListener('i18n:changed', onLangChange);
 
@@ -599,10 +690,15 @@ try {
     setStatus(t('answerReview.noAccess'));
   } else if (!res.ok) {
     setStatus(t('answerReview.loadFailed'));
-  } else if (!(await res.json()).enabled) {
-    showDisabled();
   } else {
-    await loadNext();
+    const status = await res.json();
+    if (!status.enabled) {
+      showDisabled();
+    } else {
+      backlog = status.backlog || null;
+      renderBacklog();
+      await loadNext();
+    }
   }
 } catch {
   setStatus(t('answerReview.loadFailed'));

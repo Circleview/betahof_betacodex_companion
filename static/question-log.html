@@ -54,6 +54,24 @@
       </button>
     </div>
   </div>
+  <!-- Idee be8e40ba: Filter nach Expertenbewertung, nicht sticky; versteckt, solange kein Eintrag eine Marke hat. -->
+  <div id="question-log-expert-row" class="question-log-expert-row" hidden>
+    <span class="question-log-expert-label" data-i18n="questionLog.expertFilterLabel"></span>
+    <div id="question-log-expert-filter" class="question-log-filter" role="group" data-i18n-aria-label="questionLog.expertFilterAria">
+      <button type="button" class="question-log-filter-btn active" aria-pressed="true" data-expert-filter="all">
+        <span data-i18n="questionLog.expertFilter.all"></span>
+      </button>
+      <button type="button" class="question-log-filter-btn" aria-pressed="false" data-expert-filter="2">
+        <span data-i18n="questionLog.expertFilter.done"></span>
+      </button>
+      <button type="button" class="question-log-filter-btn" aria-pressed="false" data-expert-filter="1">
+        <span data-i18n="questionLog.expertFilter.partial"></span>
+      </button>
+      <button type="button" class="question-log-filter-btn" aria-pressed="false" data-expert-filter="0">
+        <span data-i18n="questionLog.expertFilter.open"></span>
+      </button>
+    </div>
+  </div>
   <!-- Nur bei aktivem Chat-Filter sichtbar (question-log.js: renderChatBar). -->
   <div id="question-log-chat-bar" class="question-log-chat-bar hidden"></div>
   <p id="question-log-status" class="changelog-status" data-i18n="questionLog.loading"></p>

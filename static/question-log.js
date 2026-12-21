@@ -1,7 +1,7 @@
 import { initI18n, t, getLang } from '/i18n.js';
 import { initAuth } from '/auth.js';
 import { renderAnswer } from '/answer-render.js?v=bilder1';
-import { buildBlocks, hasDetails, pageBlocks, rowsSettled, servedRow, shortId, variantRows } from '/question-log-blocks.js?v=f3899f2d';
+import { buildBlocks, hasDetails, pageBlocks, rowsSettled, servedRow, shortId, variantRows } from '/question-log-blocks.js?v=be8e40ba';
 
 // Fragen-Log: Links aus Antworttexten nie klickbar (eingeschleuste Adressen); Quellenkarten bleiben.
 const LOG_ANSWER_OPTS = { links: false };
@@ -32,7 +32,11 @@ await initAuth();
 const listEl = document.getElementById('question-log-list');
 const statusEl = document.getElementById('question-log-status');
 const chatBarEl = document.getElementById('question-log-chat-bar');
-const filterButtons = Array.from(document.querySelectorAll('.question-log-filter-btn'));
+const allFilterButtons = Array.from(document.querySelectorAll('.question-log-filter-btn'));
+const filterButtons = allFilterButtons.filter((btn) => btn.dataset.eventType);
+// Idee be8e40ba: Filter "Expertenbewertung" (Alle | 2/2 | 1/2 | 0/2), teilt sich die Klasse mit den Typ-Knöpfen.
+const expertButtons = allFilterButtons.filter((btn) => btn.dataset.expertFilter !== undefined);
+const expertRowEl = document.getElementById('question-log-expert-row');
 
 // Wie die Quellenliste (import.js: SOURCES_PAGE_SIZE): ALLE Einträge liegen als
 // schlanke Liste (ohne Antworttexte) vor - Filter wirken deshalb immer auf den
@@ -50,6 +54,8 @@ let deleteConversationPending = false;
 let visibleCount = LOG_PAGE_SIZE;
 let logObserver = null;
 const answerCache = new Map();
+const expertCache = new Map();
+let activeExpert = null; // null = Alle, sonst 2/1/0
 const activeEventTypes = new Set(filterButtons.map((btn) => btn.dataset.eventType));
 // Nutzerwunsch (Livegang-Vorbereitung, 2026-09-10): Löschfunktion für
 // einzelne Einträge (jeden event_type) - zweistufige Bestätigung direkt am
@@ -219,6 +225,16 @@ function buildRatingMark(entry, conversation = false) {
   return span;
 }
 
+// Idee be8e40ba: Marke "Expert:innen n/2" an der ersten Frage; n nur als Zahl 0..2 (Farbklasse fest, nie aus Daten).
+function buildExpertMark(done) {
+  const n = Math.max(0, Math.min(2, Number(done) || 0));
+  const span = document.createElement('span');
+  span.className = `question-log-rating-mark question-log-rating-mark--${n}`;
+  span.textContent = t('questionLog.expertMark', { n });
+  span.title = t('questionLog.expertMarkTitle', { n });
+  return span;
+}
+
 // Idee 6293338a: ausgespielte Variante (entry.variant, fehlend = A), nur textContent.
 const servedLabel = (entry) => t('questionLog.served', { letter: String(entry.variant || 'A').toUpperCase() });
 
@@ -280,6 +296,57 @@ async function loadAnswer(entry, answerEl, variantsEl) {
     show(loaded);
   } catch (err) {
     if (lang === getLang()) answerEl.textContent = t('questionLog.loadFailed');
+  }
+}
+
+// Idee be8e40ba: Name (E-Mail als Tooltip), je Variante Rang oder Mülleimer, Feedback grau darunter. Alles per textContent;
+// Rang ist eine Zahl 1..3 oder null und wählt nur eine feste Klasse.
+function renderExpert(container, ratings) {
+  container.replaceChildren();
+  (ratings || []).forEach((rating) => {
+    const block = document.createElement('div');
+    block.className = 'question-log-expert-reviewer';
+    const name = document.createElement('p');
+    name.className = 'question-log-expert-name';
+    name.textContent = rating.name;
+    if (rating.email && rating.email !== rating.name) name.title = rating.email;
+    block.appendChild(name);
+    Object.entries(rating.variants || {}).forEach(([letter, v]) => {
+      const line = document.createElement('div');
+      line.className = 'question-log-expert-line';
+      const label = document.createElement('span');
+      label.textContent = t('questionLog.expertVariant', { letter: letter.toUpperCase() });
+      const rank = document.createElement('span');
+      const n = [1, 2, 3].includes(v.rank) ? v.rank : null;
+      rank.className = `question-log-expert-rank question-log-expert-rank--${n === null ? 'trash' : n}`;
+      rank.textContent = n === null ? t('questionLog.expertTrash') : t('questionLog.expertRank', { rank: n });
+      line.append(label, rank);
+      if (v.feedback) {
+        const fb = document.createElement('span');
+        fb.className = 'question-log-expert-feedback';
+        fb.textContent = v.feedback;
+        line.appendChild(fb);
+      }
+      block.appendChild(line);
+    });
+    container.appendChild(block);
+  });
+}
+
+async function loadExpert(entry, container) {
+  if (expertCache.has(entry.id)) {
+    renderExpert(container, expertCache.get(entry.id));
+    return;
+  }
+  container.textContent = t('questionLog.loading');
+  try {
+    const res = await fetch(`/api/question-log/${entry.id}`, { headers: { 'X-Lang': getLang() } });
+    if (!res.ok) throw new Error();
+    const ratings = (await res.json()).expert_ratings || [];
+    expertCache.set(entry.id, ratings);
+    renderExpert(container, ratings);
+  } catch (err) {
+    container.textContent = t('questionLog.expertLoadFailed');
   }
 }
 
@@ -351,6 +418,7 @@ function buildEntryElement(entry, k, n, blockStart) {
 
   if (entry.rating) li.appendChild(buildRatingMark(entry));
   if (entry.conversation_rating) li.appendChild(buildRatingMark(entry, true));
+  if (entry.expert_done != null) li.appendChild(buildExpertMark(entry.expert_done));
   const detailed = hasDetails(entry);
   if (detailed) {
     const served = document.createElement('span');
@@ -396,6 +464,23 @@ function buildEntryElement(entry, k, n, blockStart) {
     li.appendChild(details);
   }
 
+  if (entry.expert_done > 0) {
+    // Idee be8e40ba: eigene Aufklappzeile; gleiche Klasse wie die Antwort (CSS, Handy-Regeln, Offenhalten in render()),
+    // der Schlüssel trägt "#expert", damit beide Zeilen eines Eintrags getrennt offen bleiben.
+    const expert = document.createElement('details');
+    expert.className = 'question-log-answer-details question-log-expert';
+    expert.dataset.timestamp = `${entry.timestamp}#expert`;
+    const expertSummary = document.createElement('summary');
+    expertSummary.textContent = t('questionLog.showExpert');
+    const expertBody = document.createElement('div');
+    expertBody.className = 'question-log-expert-body';
+    expert.append(expertSummary, expertBody);
+    expert.addEventListener('toggle', () => {
+      if (expert.open) loadExpert(entry, expertBody);
+    });
+    li.appendChild(expert);
+  }
+
   const deleteBtn = document.createElement('button');
   deleteBtn.type = 'button';
   deleteBtn.className = 'link-button question-log-delete-button';
@@ -429,6 +514,7 @@ async function deleteEntry(entry) {
     expandedIds.delete(entry.id);
     allEntries = allEntries.filter((e) => e.id !== entry.id);
     answerCache.delete(entry.id);
+    expertCache.delete(entry.id);
     applyFilter({ resetPaging: false });
   } catch (err) {
     statusEl.textContent = t('questionLog.deleteFailed');
@@ -489,7 +575,7 @@ function render() {
   listEl.replaceChildren();
   renderChatBar();
   if (!filteredBlocks.length) {
-    statusEl.textContent = t('questionLog.empty');
+    statusEl.textContent = t(activeExpert === null ? 'questionLog.empty' : 'questionLog.emptyFilter');
     statusEl.classList.remove('hidden');
     return;
   }
@@ -554,12 +640,13 @@ function applyFilter({ resetPaging = true } = {}) {
   // event_types taucht auf, sobald MINDESTENS eines davon aktiv gefiltert
   // ist - auch wenn ein anderes ihrer Labels gerade ausgeblendet ist. Der
   // Filter läuft über ALLE Einträge, nicht nur über die gerade gerenderten.
-  filteredBlocks = buildBlocks(allEntries, activeEventTypes, activeConversationId);
-  // Passt kein Eintrag des gewählten Chats mehr (Typ-Filter, Löschen): Chat-Filter zurück.
-  if (activeConversationId && !filteredBlocks.length) {
+  filteredBlocks = buildBlocks(allEntries, activeEventTypes, activeConversationId, activeExpert);
+  // Passt kein Eintrag des gewählten Chats mehr (Typ-Filter, Löschen): Chat-Filter zurück. Leert allein der
+  // Expertenfilter den Chat, bleibt der Chat-Filter stehen und die Meldung "passt nicht zum Filter" erscheint.
+  if (activeConversationId && !filteredBlocks.length && !buildBlocks(allEntries, activeEventTypes, activeConversationId).length) {
     activeConversationId = null;
     deleteConversationPending = false;
-    filteredBlocks = buildBlocks(allEntries, activeEventTypes, null);
+    filteredBlocks = buildBlocks(allEntries, activeEventTypes, null, activeExpert);
   }
   if (resetPaging) visibleCount = LOG_PAGE_SIZE;
   render();
@@ -576,6 +663,18 @@ filterButtons.forEach((btn) => {
       btn.classList.add('active');
     }
     btn.setAttribute('aria-pressed', String(activeEventTypes.has(eventType)));
+    applyFilter();
+  });
+});
+
+expertButtons.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    activeExpert = btn.dataset.expertFilter === 'all' ? null : Number(btn.dataset.expertFilter);
+    expertButtons.forEach((b) => {
+      const on = b === btn;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
     applyFilter();
   });
 });
@@ -600,6 +699,8 @@ async function loadQuestionLog() {
     // Filter "Bewertung" nur zeigen, wenn überhaupt ein Eintrag bewertet ist.
     const ratingFilter = filterButtons.find((b) => b.dataset.eventType === 'rating');
     if (ratingFilter) ratingFilter.hidden = !allEntries.some((e) => e.rating || e.conversation_rating);
+    // Idee be8e40ba: Zeile "Expertenbewertung" nur zeigen, wenn eine Marke existiert; nur beim Laden, nie nach Löschen.
+    if (expertRowEl) expertRowEl.hidden = !allEntries.some((e) => e.expert_done != null);
     applyFilter();
   } catch (err) {
     statusEl.textContent = t('questionLog.loadFailed');

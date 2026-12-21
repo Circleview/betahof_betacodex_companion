@@ -3368,6 +3368,91 @@ button.send-button {
   display: none;
 }
 
+/* Idee be8e40ba: Marke "Expert:innen n/2" - Rand und Text tragen die Farbe, nicht die Fläche. */
+.question-log-rating-mark--0 {
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+
+.question-log-rating-mark--1 {
+  border-color: var(--color-warning);
+  color: var(--color-warning);
+}
+
+.question-log-rating-mark--2 {
+  border-color: var(--color-success);
+  color: var(--color-success);
+}
+
+/* Filterzeile unter der Kopfzeile, nicht sticky; hidden gewinnt gegen display: flex. */
+.question-log-expert-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+  margin: 0 0 0.75rem;
+}
+
+.question-log-expert-row[hidden] {
+  display: none;
+}
+
+.question-log-expert-label {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--color-text-muted);
+}
+
+.question-log-expert-reviewer {
+  margin: 0.7rem 0 0;
+  padding-left: 0.75rem;
+  border-left: 2px solid var(--color-border);
+}
+
+.question-log-expert-name {
+  margin: 0 0 0.25rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.question-log-expert-line {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  gap: 0.1rem 0.75rem;
+  align-items: center;
+  padding: 0.25rem 0;
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+
+.question-log-expert-rank {
+  justify-self: start;
+  padding: 0.05rem 0.6rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--review-ink);
+}
+
+.question-log-expert-rank--1 { background: var(--review-gold); }
+.question-log-expert-rank--2 { background: var(--review-silver); }
+.question-log-expert-rank--3 { background: var(--review-bronze); color: var(--review-on-bronze); }
+
+.question-log-expert-rank--trash {
+  border: 1.5px solid var(--color-danger);
+  color: var(--color-danger);
+}
+
+.question-log-expert-feedback {
+  grid-column: 1 / -1;
+  max-width: 70ch;
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
 .question-log-feedback-badge {
   display: inline-block;
   margin-left: 0.4rem;
@@ -3462,6 +3547,10 @@ button.send-button {
     min-height: 44px;
     flex-shrink: 0;
     white-space: nowrap;
+  }
+
+  .question-log-expert-row {
+    justify-content: flex-start;
   }
 
   #question-log-list.timeline-mode {
@@ -6946,7 +7035,9 @@ html:has(.source-edit-dialog[open]) {
 }
 
 /* Idee 6c29251b: Antwortbewertung (answer-review.html/js). Rangfarben nur hier. */
-.review-page {
+/* Rangfarben: Antwortbewertung und die Expertenbewertung im Fragen-Log (Idee be8e40ba) teilen sie. */
+.review-page,
+.question-log-expert {
   --review-gold: #c9a227;
   --review-gold-tint: #f7edc8;
   --review-silver: #9ea2a8;
@@ -6956,6 +7047,9 @@ html:has(.source-edit-dialog[open]) {
   --review-on-bronze: #fff;
   /* Rangbalken haben in beiden Modi helle Flächen: Ziffern immer dunkel. */
   --review-ink: #1c1c1c;
+}
+
+.review-page {
   max-width: 1240px;
   display: flex;
   flex-direction: column;
@@ -8031,3 +8125,140 @@ html:has(.source-edit-dialog[open]) {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+/* Idee be8e40ba: Rückstau-Kasten der Antwortbewertung (nur System-Admins). Die section-Regel gibt 3rem Unterkante: hier 0,
+   der Abstand kommt aus dem gap der Seite. */
+.review-backlog {
+  margin: 0;
+  border: 2px solid var(--color-border);
+  background: var(--color-bg);
+}
+
+.review-backlog-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.review-backlog-title {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-text-muted);
+}
+
+.review-backlog-badge {
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-text-muted) 15%, transparent);
+  color: var(--color-text-muted);
+  font-size: 0.7rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.review-backlog-body {
+  padding: 1rem;
+}
+
+.review-backlog-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.review-backlog-stat {
+  min-width: 0;
+  padding: 0.75rem 1rem;
+  background: var(--color-surface);
+}
+
+.review-backlog-n {
+  font-family: var(--font-display);
+  font-size: 2rem;
+  font-weight: 600;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.review-backlog-stat--all .review-backlog-n {
+  color: var(--color-warning);
+}
+
+.review-backlog-label {
+  font-size: 0.85rem;
+  line-height: 1.4;
+  color: var(--color-text-muted);
+}
+
+.review-backlog-bar {
+  display: flex;
+  gap: 2px;
+  height: 10px;
+}
+
+.review-backlog-seg {
+  display: block;
+}
+
+.review-backlog-seg--none { background: var(--color-danger); }
+.review-backlog-seg--partial { background: var(--color-warning); }
+.review-backlog-seg--done { background: var(--color-success); }
+
+.review-backlog-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin-top: 0.5rem;
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+}
+
+.review-backlog-legend span::before {
+  content: "";
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  vertical-align: -1px;
+}
+
+.review-backlog-legend-none::before { background: var(--color-danger); }
+.review-backlog-legend-partial::before { background: var(--color-warning); }
+.review-backlog-legend-done::before { background: var(--color-success); }
+
+.review-backlog-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 1.5rem;
+  padding: 0.75rem 1rem;
+  border-top: 1px solid var(--color-border);
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+}
+
+.review-backlog-foot b {
+  color: var(--color-text);
+}
+
+.review-feedback-hint {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+}
+
+@media (max-width: 700px) {
+  .review-backlog-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+/* /be8e40ba */

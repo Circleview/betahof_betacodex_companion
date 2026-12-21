@@ -17,11 +17,12 @@ export function conversationColor(cid) {
 }
 
 // entries: Liste aus /api/question-log; activeTypes: Set aktiver event_types;
-// activeCid: nur diesen Chat zeigen (oder null).
+// activeCid: nur diesen Chat zeigen (oder null); expert (Idee be8e40ba): null = alle, sonst 2/1/0 =
+// nur Chats, deren erster Eintrag diese Zahl vollständiger Expertenbewertungen trägt (geprüft am ganzen Chat, vor dem Typfilter).
 // Ergebnis: Blöcke absteigend nach Start, je { key, conversationId, color,
 // start, items: [{ entry, k, n }] } mit Einträgen aufsteigend; k/n zählt über
 // den ganzen Chat, leere Blöcke (nach Typ-Filter) fehlen.
-export function buildBlocks(entries, activeTypes, activeCid) {
+export function buildBlocks(entries, activeTypes, activeCid, expert = null) {
   const groups = new Map();
   entries.forEach((entry, index) => {
     const cid = entry.conversation_id || null;
@@ -32,6 +33,7 @@ export function buildBlocks(entries, activeTypes, activeCid) {
   const blocks = [];
   groups.forEach((g) => {
     if (activeCid && g.conversationId !== activeCid) return;
+    if (expert !== null && !g.all.some(({ entry }) => entry.expert_done === expert)) return;
     g.all.sort((a, b) => a.time - b.time || b.index - a.index);
     const n = g.all.length;
     const items = g.all
