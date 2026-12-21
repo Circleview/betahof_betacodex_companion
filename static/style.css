@@ -7700,19 +7700,6 @@ html:has(.source-edit-dialog[open]) {
   stroke-width: 1.5;
 }
 
-.eval-curve {
-  fill-opacity: 0.18;
-}
-
-.eval-mean {
-  stroke-width: 2.5;
-}
-
-.eval-sigma {
-  stroke-width: 1.5;
-  stroke-dasharray: 4 4;
-}
-
 .eval-bar {
   fill-opacity: 0.75;
 }
@@ -7748,11 +7735,6 @@ html:has(.source-edit-dialog[open]) {
   margin: 0 0.4rem 0 0;
   vertical-align: -0.15rem;
   border-left: 2.5px solid var(--color-text-muted);
-}
-
-.eval-key--sigma {
-  margin-left: 1.2rem;
-  border-left: 1.5px dashed var(--color-text-muted);
 }
 
 .eval-key--band {

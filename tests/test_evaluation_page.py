@@ -83,12 +83,12 @@ def test_tracking_tooltip_is_not_clipped_by_scroll_container():
 
 
 def test_distributions_explain_mean_and_sigma():
-    # Nutzerwunsch 2026-12-09: Bedeutung der Linien; seit v0.132.0 Balken bei der Nützlichkeit, Kurve beim Rang
+    # Nutzerwunsch 2026-12-09: Bedeutung der Linien; Balken bei Nützlichkeit und Ø Rang mit gleicher Legende
     html = (STATIC / "evaluation.html").read_text(encoding="utf-8")
-    for key in ("keySigma", "keyMean", "keyBarSigma", "keyBarMean"):
-        assert html.count(f'data-i18n="evaluation.{key}"') == 1, key
+    for key in ("keyBarSigma", "keyBarMean"):
+        assert html.count(f'data-i18n="evaluation.{key}"') == 2, key
     de, en = _i18n("de"), _i18n("en")
-    assert "σ" in de["evaluation.keySigma"] and "σ" in en["evaluation.keySigma"]
+    assert "σ" in de["evaluation.keyBarSigma"] and "σ" in en["evaluation.keyBarSigma"]
 
 
 # Idee ec21da55: Abschnitt "Quellen-Nutzung" (anonyme Zählung), unabhängig vom Varianten-Schalter.

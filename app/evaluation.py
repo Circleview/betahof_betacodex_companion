@@ -19,7 +19,7 @@ def _stats(values: list[float]) -> dict:
 
 
 def _bars(values: list[float]) -> list[dict]:
-    """Anzahl Konversationen je Note in halben Schritten (3,67 -> 3,5; 3,25 -> 3,5) für das Balkendiagramm."""
+    """Anzahl Konversationen je Wert (Note oder Ø Rang) in halben Schritten (3,67 -> 3,5; 3,25 -> 3,5) für die Balken."""
     counts: dict[float, int] = {}
     for v in values:
         step = math.floor(v * 2 + 0.5) / 2
@@ -105,5 +105,6 @@ def aggregate(entries: list[dict], all_entries: list[dict] | None = None) -> dic
             "usefulness": _stats(notes[k]),
             "usefulness_bars": _bars(notes[k]),
             "rank": _stats(ranks[k]),
+            "rank_bars": _bars(ranks[k]),
         }
     return out

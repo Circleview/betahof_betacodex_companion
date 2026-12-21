@@ -154,6 +154,15 @@ def test_usefulness_bars_count_conversations_in_half_steps():
     assert [b["u"] for b in evaluation._bars([1.25, 4.75, 3.25])] == [1.5, 3.5, 5]  # Mitte immer aufwärts
 
 
+def test_rank_bars_include_trash_and_half_ranks():
+    two = {"x@example.org": rev("abc", {1: 1, 2: 2, 3: 3}), "y@example.org": rev("abc", {1: 2, 2: 1, 3: 3})}
+    out = evaluation.aggregate([rated(4, 1), entry(reviews=two), entry(reviews={"x@example.org": rev("abc", {1: 1, 2: 2}, bad=[3])})])
+    assert out["a"]["rank_bars"] == [{"u": 1, "count": 2}, {"u": 1.5, "count": 1}]
+    assert {"u": 4, "count": 1} in out["c"]["rank_bars"]
+    for k in "abc":
+        assert sum(b["count"] for b in out[k]["rank_bars"]) == out[k]["rank"]["n"]
+
+
 def test_response_has_no_personal_data():
     e = entry(rating=4, reviews={"secret@example.org": rev("abc", {1: 1, 2: 2, 3: 3})})
     text = json.dumps(evaluation.aggregate([e]))

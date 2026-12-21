@@ -11,7 +11,7 @@ await initAuth();
 const NS = 'http://www.w3.org/2000/svg';
 const VARIANTS = ['a', 'b', 'c'];
 const OFFSET = { a: -14, b: 0, c: 14 }; // px-Versatz, damit gleiche Punkte nicht verdecken
-const MIN_N = 3; // r, σ und Kurve erst ab 3 Werten
+const MIN_N = 3; // r und σ erst ab 3 Werten
 
 const $ = (id) => document.getElementById(id);
 const statusEl = $('eval-status');
@@ -133,8 +133,8 @@ function renderBubbles() {
   $('eval-bubbles').replaceChildren(svg);
 }
 
-// ---- Balken der Nützlichkeit ---------------------------------------------
-// Je Variante eine eigene Zeile: Balken = Anzahl Konversationen je Note (halbe Schritte vom Backend).
+// ---- Balken für Nützlichkeit und Ø Rang -----------------------------------
+// Je Variante eine eigene Zeile: Balken = Anzahl Konversationen je Wert (halbe Schritte vom Backend).
 const LANE = 96;
 const LT = 16;
 const LB = 44;
@@ -154,85 +154,46 @@ function renderStats(host, shown, key) {
   }
 }
 
-function renderBars() {
-  const shown = VARIANTS.filter((v) => !hidden.has(v) && data.variants[v].usefulness.n > 0);
+// ticks: [Wert, Beschriftung, text-anchor, dx]
+function renderBars(key, xOf, lo, hi, ticks, axisLabel, barAria) {
+  const barsOf = (v) => data.variants[v][`${key}_bars`];
+  const shown = VARIANTS.filter((v) => !hidden.has(v) && data.variants[v][key].n > 0);
   const h = LT + shown.length * LANE + LB;
-  const svg = svgRoot(h, t('evaluation.usefulnessAria'), 'group');
-  for (let u = 1; u <= 5; u++) {
-    svg.appendChild(el('line', { x1: xUse(u), x2: xUse(u), y1: LT, y2: h - LB, class: 'eval-grid' }));
-    axisText(svg, xUse(u), h - LB + 18, String(u));
+  const svg = svgRoot(h, t(`evaluation.${key}Aria`), 'group');
+  for (const [x, text = String(x), anchor = 'middle', dx = 0] of ticks) {
+    svg.appendChild(el('line', { x1: xOf(x), x2: xOf(x), y1: LT, y2: h - LB, class: 'eval-grid' }));
+    axisText(svg, xOf(x) + dx, h - LB + 18, text, anchor);
   }
-  axisText(svg, M.l + PW / 2, h - 6, t('evaluation.axisUsefulness'));
-  const max = Math.max(1, ...shown.flatMap((v) => data.variants[v].usefulness_bars.map((b) => b.count)));
+  axisText(svg, M.l + PW / 2, h - 6, axisLabel);
+  const max = Math.max(1, ...shown.flatMap((v) => barsOf(v).map((b) => b.count)));
 
   shown.forEach((v, i) => {
-    const { usefulness: s, usefulness_bars: bars } = data.variants[v];
+    const s = data.variants[v][key];
+    const bars = barsOf(v);
     const base = LT + (i + 1) * LANE - 8;
     const heightOf = (b) => (b.count / max) * (LANE - 36);
     const color = colorOf(v);
     svg.appendChild(el('line', { x1: M.l, x2: W - M.r, y1: base, y2: base, class: 'eval-grid' }));
     axisText(svg, 14, base - 4, v.toUpperCase(), 'start', 'eval-best');
     if (s.n >= MIN_N && s.sd > 0) {
-      const lo = xUse(Math.max(1, s.mean - s.sd));
-      const hi = xUse(Math.min(5, s.mean + s.sd));
-      svg.appendChild(el('rect', { x: lo, y: base, width: hi - lo, height: 6, fill: color, class: 'eval-bar-sigma' }));
+      const x1 = xOf(Math.max(lo, s.mean - s.sd));
+      const x2 = xOf(Math.min(hi, s.mean + s.sd));
+      svg.appendChild(el('rect', { x: Math.min(x1, x2), y: base, width: Math.abs(x2 - x1), height: 6, fill: color, class: 'eval-bar-sigma' }));
     }
     for (const b of bars) {
       svg.appendChild(el('rect', {
-        x: xUse(b.u) - BAR_W / 2, y: base - heightOf(b), width: BAR_W, height: heightOf(b), fill: color, class: 'eval-bar',
-        role: 'img', 'aria-label': t('evaluation.barAria', { v: v.toUpperCase(), n: b.count, u: fmt(b.u) }),
+        x: xOf(b.u) - BAR_W / 2, y: base - heightOf(b), width: BAR_W, height: heightOf(b), fill: color, class: 'eval-bar',
+        role: 'img', 'aria-label': t(barAria, { v: v.toUpperCase(), n: b.count, u: fmt(b.u) }),
       }));
     }
-    svg.appendChild(el('line', { x1: xUse(s.mean), x2: xUse(s.mean), y1: base - LANE + 18, y2: base + 6, class: 'eval-bar-mean' }));
+    svg.appendChild(el('line', { x1: xOf(s.mean), x2: xOf(s.mean), y1: base - LANE + 24, y2: base + 6, class: 'eval-bar-mean' }));
     // Zahlen zuletzt, damit die Ø-Linie sie nicht verdeckt.
     for (const b of bars) {
-      svg.appendChild(el('text', { x: xUse(b.u), y: base - heightOf(b) - 5, 'text-anchor': 'middle', class: 'eval-bar-count', 'aria-hidden': 'true' }, fmt(b.count, 0)));
+      svg.appendChild(el('text', { x: xOf(b.u), y: base - heightOf(b) - 5, 'text-anchor': 'middle', class: 'eval-bar-count', 'aria-hidden': 'true' }, fmt(b.count, 0)));
     }
   });
-  $('eval-usefulness').replaceChildren(svg);
-  renderStats($('eval-usefulness-stats'), shown, 'usefulness');
-}
-
-// ---- Gauß-Kurven --------------------------------------------------------
-const GH = 244;
-const GM = { t: 16, b: 52 };
-
-function renderGauss(host, statsHost, key, xOf, lo, hi, ticks, axisLabel) {
-  const svg = svgRoot(GH, t(`evaluation.${key}Aria`));
-  const base = GH - GM.b;
-  svg.appendChild(el('line', { x1: M.l, x2: W - M.r, y1: base, y2: base, class: 'eval-grid' }));
-  for (const x of ticks) axisText(svg, xOf(x), base + 18, String(x));
-  axisText(svg, M.l + PW / 2, GH - 6, axisLabel);
-
-  const shown = VARIANTS.filter((v) => !hidden.has(v) && data.variants[v][key].n > 0);
-  const pdf = (s, x) => Math.exp(-0.5 * ((x - s.mean) / s.sd) ** 2) / (s.sd * Math.sqrt(2 * Math.PI));
-  const curved = shown.filter((v) => { const s = data.variants[v][key]; return s.n >= MIN_N && s.sd > 0; });
-  const peak = Math.max(0, ...curved.map((v) => pdf(data.variants[v][key], data.variants[v][key].mean)));
-
-  for (const v of shown) {
-    const s = data.variants[v][key];
-    const color = colorOf(v);
-    const ok = s.n >= MIN_N && s.sd > 0;
-    if (ok) {
-      const pts = [];
-      for (let i = 0; i <= 80; i++) {
-        const x = lo + ((hi - lo) * i) / 80;
-        pts.push([xOf(x), base - (pdf(s, x) / peak) * (base - GM.t)]);
-      }
-      svg.appendChild(el('path', {
-        d: `M${xOf(lo)} ${base} ` + pts.map(([px, py]) => `L${px.toFixed(1)} ${py.toFixed(1)}`).join(' ') + ` L${xOf(hi)} ${base} Z`,
-        fill: color, class: 'eval-curve',
-      }));
-      for (const d of [-1, 1]) {
-        const sx = xOf(Math.min(hi, Math.max(lo, s.mean + d * s.sd)));
-        svg.appendChild(el('line', { x1: sx, x2: sx, y1: GM.t + 20, y2: base, stroke: color, class: 'eval-sigma' }));
-      }
-    }
-    const mx = xOf(Math.min(hi, Math.max(lo, s.mean)));
-    svg.appendChild(el('line', { x1: mx, x2: mx, y1: GM.t, y2: base, stroke: color, class: 'eval-mean' }));
-  }
-  renderStats(statsHost, shown, key);
-  host.replaceChildren(svg);
+  $(`eval-${key}`).replaceChildren(svg);
+  renderStats($(`eval-${key}-stats`), shown, key);
 }
 
 // ---- Seite --------------------------------------------------------------
@@ -264,8 +225,9 @@ function renderLegend() {
 function renderCharts() {
   hideTip();
   renderBubbles();
-  renderBars();
-  renderGauss($('eval-rank'), $('eval-rank-stats'), 'rank', xRank, 1, 4, [4, 3, 2, 1], t('evaluation.axisRank'));
+  renderBars('usefulness', xUse, 1, 5, [[1], [2], [3], [4], [5]], t('evaluation.axisUsefulness'), 'evaluation.barAria');
+  renderBars('rank', xRank, 1, 4, [[4, t('evaluation.rankTickTrash')], [3], [2], [1, t('evaluation.rankTickBest'), 'end', 20]],
+    t('evaluation.axisRank'), 'evaluation.rankBarAria');
 }
 
 const hasData = (d) => VARIANTS.some((v) => d.variants[v].usefulness.n > 0 || d.variants[v].rank.n > 0 || d.variants[v].bubbles.length);
