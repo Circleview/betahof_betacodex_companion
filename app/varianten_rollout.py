@@ -8,9 +8,10 @@ Verbrauch. Schalter wie die Antwortbewertung: ANSWER_VARIANTS_ENABLED.
 start() reiht nur ein und wirft nie: der Chat darf wegen des Rollouts nie
 scheitern. Zwei Worker-Threads (VARIANTEN_MAX_PARALLEL) arbeiten eine Schlange
 von höchstens QUEUE_MAX wartenden Fragen ab; ist sie voll, steht "skipped_busy"
-im Log. Die Worker sind keine Daemon-Threads (ein Neustart wartet auf laufende
-Läufe), beenden sich aber, sobald die Schlange leer ist, und nehmen beim
-Herunterfahren keine neue Frage mehr an.
+im Log. Worker beenden sich, sobald die Schlange leer ist. uvicorn beendet den
+Prozess nach dem Lifespan per Signal, ohne auf Threads zu warten: darum wartet
+drain() am Ende des Lifespans auf alle Varianten. Was trotzdem liegen bleibt
+(Absturz, Frist), holt resume_orphans() beim nächsten Start nach.
 
 Idee 6293338a: pick() lost die ausgespielte Variante je Konversation; start(todo=...) rollt nur die
 übrigen Varianten aus (z. B. "ac", wenn B ausgespielt wurde). Kanäle: varianten_a/_b/_c.
@@ -24,6 +25,7 @@ import os
 import queue
 import random
 import threading
+import time
 from datetime import datetime, timezone
 
 from app import auth, main, question_log
@@ -57,8 +59,45 @@ def _max_workers() -> int:
     return max(1, int(_env_number("VARIANTEN_MAX_PARALLEL", 2)))
 
 
-# Gesetzt am Ende des Lifespans (app/main.py): wartende Fragen werden dann nicht mehr begonnen.
+# Gesetzt am Ende von drain(): wartende Fragen werden dann nicht mehr begonnen.
 STOP = threading.Event()
+
+_OPEN = ("waiting", "running")
+# So lange wartet eine Folgefrage höchstens auf ihre Vorgängerrunde (ab deren Frage gerechnet).
+ORDER_WAIT_SECONDS = 300
+# Älter als die Stopp-Frist der alten Farbe (deploy: TimeoutStopSec 660 s): sonst liefe die Frage doppelt.
+ORPHAN_MIN_SECONDS = 15 * 60
+ORPHAN_MAX_SECONDS = 24 * 3600
+
+
+def _age(iso: str) -> float:
+    return (datetime.now(timezone.utc) - datetime.fromisoformat(iso)).total_seconds()
+
+
+def drain(timeout: float) -> None:
+    """Ende des Lifespans: wartet auf Rollout-Worker und auf Chat-Läufe, deren Client weg ist
+    (Threads "varianten-rollout" und "variante-x-chat"), höchstens timeout Sekunden."""
+    end = time.monotonic() + timeout
+    while time.monotonic() < end and any(t.name.startswith("variante") for t in threading.enumerate()):
+        time.sleep(0.1)
+    STOP.set()
+
+
+def resume_orphans() -> None:
+    """Serverstart: reiht Fragen neu ein, deren Varianten beim Ende eines früheren Prozesses offen blieben."""
+    from app import llm
+
+    try:
+        if main.IS_DEV_ENVIRONMENT or not main.answer_variants_enabled():
+            return
+        for e in sorted(question_log.list_entries(), key=lambda e: e["timestamp"]):
+            todo = "".join(k for k in "abc" if ((e.get("variant_meta") or {}).get(k) or {}).get("status") in _OPEN)
+            if todo and ORPHAN_MIN_SECONDS < _age(e["timestamp"]) < ORPHAN_MAX_SECONDS:
+                logger.info("Varianten %s einer Frage werden nachgeholt", todo)
+                # Verlauf kommt aus dem Log; ohne Konversation ist er unbekannt und bleibt leer.
+                start(e["id"], e["text"], [], llm._question_language(e["text"]) or "de", todo)
+    except Exception:
+        logger.exception("Offene Varianten nicht nachgeholt")
 
 
 def _budget_ok(now: datetime | None = None) -> bool:
@@ -144,6 +183,7 @@ def _work() -> None:
         if job is None:
             return
         while job is not None:
+            job = _in_order(job)
             if STOP.is_set():
                 _mark(job[0], "aborted", job[4])
             else:
@@ -153,6 +193,30 @@ def _work() -> None:
                     logger.exception("Varianten-Rollout fehlgeschlagen")
                     _mark(job[0], "error", job[4])
             job = _next_in_conversation(job[5])
+
+
+def _in_order(job: tuple) -> tuple:
+    """Eine schnelle Folgefrage kann vor ihrer Vorgängerrunde eingereiht werden (deren Antwort noch
+    nachbereitet wird). Dann hier warten und die frühere Runde vorziehen, sonst fehlt ihr Verlauf."""
+    while job[5] and not STOP.is_set():
+        try:
+            open_ids = [e["id"] for e in _prior_turns(job[0])[1] if _age(e["timestamp"]) < ORDER_WAIT_SECONDS and (
+                not e.get("variant_meta") or any(m.get("status") in _OPEN for m in e["variant_meta"].values()))]
+        except Exception:
+            logger.exception("Reihenfolge der Konversation nicht prüfbar")
+            return job
+        if not open_ids:
+            return job
+        with _lock:
+            pending = _busy.get(job[5], [])
+            earlier = next((p for i in open_ids for p in pending if p[0] == i), None)
+            if earlier:
+                pending.remove(earlier)
+                pending.insert(0, job)
+                job = earlier
+        if not earlier:
+            time.sleep(0.5)
+    return job
 
 
 def _next_in_conversation(cid: str | None) -> tuple | None:
@@ -167,23 +231,30 @@ def _next_in_conversation(cid: str | None) -> tuple | None:
         return None
 
 
+def _prior_turns(log_id: str) -> tuple[str | None, list[dict]]:
+    """Konversation der Frage und deren frühere Runden nach Zeit."""
+    entries = question_log.list_entries()
+    me = next((e for e in entries if e.get("id") == log_id), None)
+    cid = (me or {}).get("conversation_id")
+    if not cid:
+        return None, []
+    return cid, sorted(
+        (e for e in entries if e.get("conversation_id") == cid and e.get("id") != log_id
+         and e.get("timestamp", "") < me.get("timestamp", "")
+         and {"first_question", "follow_up"} & set(e.get("event_types", []))),
+        key=lambda e: e.get("timestamp", ""),
+    )
+
+
 def _variant_history(log_id: str, key: str, fallback: list[dict]) -> list[dict] | None:
     """Verlauf der Variante key aus dem Log: frühere Fragen derselben Konversation mit
     den EIGENEN Antworten dieser Variante. Ohne Konversation: fallback (Chat-Verlauf).
     None = eine frühere Antwort dieser Variante fehlt oder ist nicht "ok"."""
     from app import llm
 
-    entries = question_log.list_entries()
-    me = next((e for e in entries if e.get("id") == log_id), None)
-    cid = (me or {}).get("conversation_id")
+    cid, prior = _prior_turns(log_id)
     if not cid:
         return list(fallback)
-    prior = sorted(
-        (e for e in entries if e.get("conversation_id") == cid and e.get("id") != log_id
-         and e.get("timestamp", "") < me.get("timestamp", "")
-         and {"first_question", "follow_up"} & set(e.get("event_types", []))),
-        key=lambda e: e.get("timestamp", ""),
-    )
     history = []
     for e in prior:
         text = (e.get("variants") or {}).get(key)
@@ -235,6 +306,9 @@ def _process(log_id: str, question: str, history: list[dict], lang: str, todo: s
     }
     runs = {k: v for k, v in runs.items() if k in todo}
     started = datetime.now(timezone.utc).isoformat()
+    first = next(iter(runs))
+    if not question_log.set_variants(log_id, {}, meta={first: _meta("running", runs[first][0], started)}):
+        return
     for index, (key, (model, run)) in enumerate(runs.items()):
         own = _variant_history(log_id, key, history)
         if own is None:  # frühere Antwort dieser Variante fehlt: ihr Gespräch endet hier

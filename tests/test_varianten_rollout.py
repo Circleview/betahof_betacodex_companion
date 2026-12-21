@@ -523,14 +523,14 @@ def test_queued_question_shows_waiting_meta_for_b_and_c(web, env):
     env.gate = threading.Event()
     web.post("/api/ask", json={"question": "Frage", "is_first_message": True})
     meta = question_log.list_entries()[0]["variant_meta"]
-    assert meta["b"]["status"] == "waiting" and meta["c"]["status"] == "waiting"
-    assert datetime.fromisoformat(meta["b"]["queued"]).tzinfo
+    assert meta["b"]["status"] in ("waiting", "running") and meta["c"]["status"] == "waiting"  # B läuft evtl. schon
+    assert datetime.fromisoformat(meta["c"]["queued"]).tzinfo
     env.gate.set()
     idle()
     assert question_log.list_entries()[0]["variant_meta"]["c"]["status"] == "ok"
 
 
-def test_one_question_needs_at_most_four_log_writes(web, env, monkeypatch):
+def test_one_question_needs_at_most_six_log_writes(web, env, monkeypatch):
     writes = []
     orig = jsonstore.save
 
@@ -541,7 +541,7 @@ def test_one_question_needs_at_most_four_log_writes(web, env, monkeypatch):
 
     monkeypatch.setattr(jsonstore, "save", counting)
     ask(web, HIST)
-    assert len(writes) <= 5  # Idee 01a4f0bd: +1 für die Quellen von A
+    assert len(writes) <= 6  # Idee 01a4f0bd: +1 für die Quellen von A; +1 für "running" der ersten Variante
 
 
 def test_stop_flag_set_by_lifespan_end_and_cleared_at_start(monkeypatch):
@@ -801,3 +801,104 @@ def test_variant_history_never_contains_image_markers(env):
     question_log.set_variants(first, {"b": "Text [bild:1.1] Ende"}, meta={"b": {"status": "ok"}})
     second = question_log.log_question("Zwei", cid, first=False)
     assert rollout._variant_history(second, "b", []) == [{"question": "Eins", "answer": "Text Ende"}]
+
+
+# --- Deploy bricht Varianten ab, schnelle Folgefrage überholt ihre Vorgängerrunde (2026-12-21) ---
+
+def test_drain_waits_for_running_and_queued_variants(env):
+    env.gate = threading.Event()
+    ids = [new_entry(f"F{i}") for i in range(3)]
+    for entry_id in ids:
+        rollout.start(entry_id, "Frage", [], "de")
+    assert wait_for(lambda: env.peak == 2)
+    threading.Timer(0.3, env.gate.set).start()
+    rollout.drain(20)
+    assert rollout.STOP.is_set()
+    assert all(entry(i)["variant_meta"][k]["status"] == "ok" for i in ids for k in "bc")
+
+
+def test_drain_gives_up_after_the_timeout(env):
+    env.gate = threading.Event()
+    rollout.start(new_entry(), "Frage", [], "de")
+    began = time.monotonic()
+    rollout.drain(0.3)
+    assert time.monotonic() - began < 5 and rollout.STOP.is_set()
+
+
+def test_lifespan_waits_for_variants_before_the_process_ends(env, monkeypatch):
+    import asyncio
+    from contextlib import asynccontextmanager
+
+    @asynccontextmanager
+    async def fake_run():
+        yield
+
+    monkeypatch.setattr(main_module, "_start_background_workers", lambda: None)
+    monkeypatch.setattr(main_module.mcp_server, "session_manager", SimpleNamespace(run=fake_run))
+    env.gate = threading.Event()
+    entry_id = new_entry()
+
+    async def go():
+        async with main_module.lifespan(main_module.app):
+            rollout.start(entry_id, "Frage", [], "de")
+            threading.Timer(0.3, env.gate.set).start()
+
+    asyncio.run(go())
+    assert entry(entry_id)["variant_meta"]["c"]["status"] == "ok"
+
+
+def test_first_variant_is_running_while_it_runs(env):
+    env.gate = threading.Event()
+    entry_id = new_entry()
+    question_log.set_variants(entry_id, {}, meta=rollout.waiting_meta("bc"))
+    rollout.start(entry_id, "Frage", [], "de")
+    assert wait_for(lambda: env.active == 1)
+    meta = entry(entry_id)["variant_meta"]
+    assert meta["b"]["status"] == "running" and meta["c"]["status"] == "waiting"
+
+
+@pytest.mark.parametrize("answered", [True, False])  # Vorgänger: Nachbereitung läuft / Antwort fehlt noch
+def test_fast_follow_up_waits_for_the_earlier_turn(env, answered):
+    first = question_log.log_question("Eins?", conversation_id=CID, first=True, variant="A")
+    waiting = {**rollout.waiting_meta("bc"), "a": {"status": "ok"}}
+    if answered:
+        question_log.set_answer(first, "A1", served="a", meta=waiting)
+    follow = question_log.log_question("Zwei?", conversation_id=CID, first=False, variant="A")
+    question_log.set_answer(follow, "A2", served="a", meta=waiting)
+    rollout.start(follow, "Zwei?", [], "de")
+    time.sleep(0.3)
+    assert env.calls == []
+    if not answered:
+        question_log.set_answer(first, "A1", served="a", meta=waiting)
+    rollout.start(first, "Eins?", [], "de")
+    idle()
+    assert [c[:2] for c in env.calls] == [("b", "Eins?"), ("c", "Eins?"), ("b", "Zwei?"), ("c", "Zwei?")]
+    assert env.calls[2][4] == [{"question": "Eins?", "answer": "Text B"}]
+
+
+def test_follow_up_does_not_wait_forever_for_a_lost_turn(env, monkeypatch):
+    monkeypatch.setattr(rollout, "ORDER_WAIT_SECONDS", 0.2)
+    question_log.log_question("Eins?", conversation_id=CID, first=True, variant="A")
+    follow = question_log.log_question("Zwei?", conversation_id=CID, first=False, variant="A")
+    assert run(follow, question="Zwei?")["variant_meta"]["b"]["status"] == "no_history"
+
+
+def _aged(entry_id, seconds):
+    entries = question_log.list_entries()
+    next(e for e in entries if e["id"] == entry_id)["timestamp"] = _ago(seconds)
+    jsonstore.save(question_log.QUESTION_LOG_FILE, entries)
+
+
+@pytest.mark.parametrize("age, runs", [(3600, True), (60, False), (25 * 3600, False)])
+def test_resume_orphans_runs_only_open_variants_of_dead_processes(env, monkeypatch, age, runs):
+    monkeypatch.setattr(main_module, "IS_DEV_ENVIRONMENT", False)
+    entry_id = new_entry("Welche Firmen arbeiten so?")
+    question_log.set_answer(entry_id, "C1", served="c", meta={**rollout.waiting_meta("ab"), "c": {"status": "ok"}})
+    _aged(entry_id, age)
+    rollout.resume_orphans()
+    idle()
+    assert [c[:3] for c in env.calls] == ([(k, "Welche Firmen arbeiten so?", "de") for k in "ab"] if runs else [])
+    assert entry(entry_id)["variants"]["c"] == "C1"
+    rollout.resume_orphans()  # erledigt: kein zweiter Lauf
+    idle()
+    assert len(env.calls) == (2 if runs else 0)

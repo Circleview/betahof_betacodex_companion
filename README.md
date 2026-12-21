@@ -470,7 +470,8 @@ Andere MCP-Clients brauchen die Adresse `https://companion.betahof.com/mcp`
   Skill) und C (Opus 5.5 frei, mit Themencheck) und legt sie im Fragen-Log ab
   (`variants`, `variant_meta` mit Status, Modell, Kosten). Jede Variante führt das
   Gespräch mit ihren EIGENEN früheren Antworten aus dem Fragen-Log fort (Verlauf
-  wie A: 50 Runden/200 KB); Runden einer Konversation laufen nacheinander. Fehlt
+  wie A: 50 Runden/200 KB); Runden einer Konversation laufen nacheinander; eine schnelle
+  Folgefrage wartet bis zu 5 Minuten auf ihre Vorgängerrunde. Fehlt
   eine frühere Antwort der Variante, endet ihr Gespräch mit Status `no_history`.
   Web-Bilder wie im Chat (Vorschaubild der Seite, kein Modellaufruf), keine E-Mail im Verbrauch.
   Dev und System-Admins erzeugen nichts. Die Läufe stehen in einer Schlange
@@ -485,7 +486,7 @@ Andere MCP-Clients brauchen die Adresse `https://companion.betahof.com/mcp`
   (unbekannt = `null`, nie 0; A nur der Antwort-Aufruf ohne Umformulierung). System-Admins sehen
   in der Kostenübersicht die Tabelle „Antwort-Varianten“ (Kosten × blinde Bewertung, Kosten je
   Sieg) und den CSV-Export `/api/costs/variants.csv` (gerundet, ohne Texte, Mails, IDs, Tokens). Ein Neustart wartet auf
-  laufende Läufe; nach hartem Abbruch zeigt die API „running“ älter als
+  laufende und wartende Läufe (`drain`); nach hartem Abbruch zeigt die API „running“ älter als
   Frist + 2 Minuten als „aborted“. Das Fragen-Log zeigt B und C unter der
   Antwort. Bekanntes Risiko: Das Log zeigt das Modell zu B und C, dieselben
   Admins bewerten in der Antwortbewertung blind; ein erfundener Verlauf in
@@ -493,10 +494,11 @@ Andere MCP-Clients brauchen die Adresse `https://companion.betahof.com/mcp`
   gemindert). Fragen-Log und Verbrauchsprotokoll sind jetzt auch über
   mehrere Prozesse hinweg gesperrt (`flock` auf `*.lock` neben der Datei).
   Betrieb: Der Rollout startet erst nach der gespeicherten Chat-Antwort (bei
-  einem Fehler davor läuft nichts) und braucht je Frage höchstens 4
-  Schreibvorgänge am Fragen-Log. B zeigt „wartet“, bis sein Ergebnis steht.
-  Beim Deploy wartet der Stop der alten Farbe bis zu etwa 6 Minuten auf
-  laufende B/C-Läufe; wartende Fragen stehen danach als „abgebrochen“ im Log.
+  einem Fehler davor läuft nichts) und braucht je Frage höchstens 6
+  Schreibvorgänge am Fragen-Log. Jede Variante zeigt „läuft“, sobald sie läuft.
+  Beim Deploy wartet der Stop der alten Farbe bis zu 10 Minuten auf
+  laufende und wartende Varianten. Was danach noch offen ist (auch nach einem Absturz), holt der
+  nächste Serverstart nach, wenn die Frage zwischen 15 Minuten und 24 Stunden alt ist (`resume_orphans`).
   Bekanntes Risiko: Gäste können das Tagesbudget mit vielen Fragen leeren
   (Ratenlimit des Chats, 10 je 60 s je IP); dann stehen B/C bis zum nächsten
   UTC-Tag auf „übersprungen (Kosten)“.
@@ -872,6 +874,7 @@ Commit-/Tag-Nachrichten in Git.
 
 | Version | Wesentliche Änderungen |
 |---|---|
+| v0.129.7 | **Fix: Antwort-Varianten gehen beim Deploy nicht mehr verloren**: Der alte Server wartet, bis laufende und wartende Varianten fertig sind; nach einem Absturz holt der nächste Start sie nach. Schnelle Folgefragen warten auf die Varianten der vorigen Runde, statt mit „Verlauf fehlt“ zu enden. Das Fragen-Log zeigt „läuft“, sobald eine Variante läuft. **Warum:** Zwei Varianten blieben nach einem Deploy auf „wartet“ stehen, fünf Folgefragen hatten kein B und C. |
 | v0.129.6 | **Fix: Tabellen, Zitatblöcke und eingerückte Listen in Antworten** erscheinen formatiert statt als Rohtext, in Chat, Fragen-Log und Expertenbewertung, auch für alte Einträge. Breite Tabellen scrollen in sich; Vorlesen liest Zellen ohne Striche. **Warum:** Vor allem Variante C antwortet mit Tabellen. |
 | v0.129.5 | **Fix: breite Zeichnungen im Fragen-Log** scrollen auch in mittleren Fenstern in sich statt die Seite zu verbreitern; Grafiken ohne feste Größe erscheinen in voller Breite. |
 | v0.129.4 | **Fix: Zeichnungen in Antworten**: Zeichnet das Modell mit Textzeichen, erscheint die Zeichnung mit fester Zeichenbreite und scrollt bei Bedarf in sich; schreibt es eine SVG-Grafik, erscheint das Bild statt des Codes. Gilt für Chat, Fragen-Log und Expertenbewertung, auch für alte Einträge. Vorlesen überspringt solche Blöcke. **Warum:** Zerfallene Zeichnungen und sichtbarer Code sind unbrauchbar. |

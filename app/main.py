@@ -194,13 +194,17 @@ async def lifespan(app: FastAPI):
     from app import varianten_rollout  # lazy: das Modul importiert app.main
 
     varianten_rollout.STOP.clear()
+    varianten_rollout.resume_orphans()
     # MCP-Endpunkt (app/mcp_server.py): der Sitzungs-Manager des SDK muss
     # im Lebenszyklus der App laufen, eingehängte Unter-Apps bekommen
     # keinen eigenen Lifespan.
     async with mcp_server.session_manager.run():
         yield
-    varianten_rollout.STOP.set()  # Idee bcf23cb8: Rollout nimmt keine wartende Frage mehr an
+    # Gleichzeitig warten, damit beides zusammen unter TimeoutStopSec (660 s) bleibt.
+    drain = threading.Thread(target=varianten_rollout.drain, args=(BACKGROUND_JOB_SHUTDOWN_GRACE_SECONDS,), name="drain")
+    drain.start()
     _wait_for_background_jobs_on_shutdown()
+    drain.join()
 
 
 app = FastAPI(title="BetaCodex Wissensassistent", lifespan=lifespan)
