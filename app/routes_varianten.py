@@ -1,5 +1,5 @@
 """Idee dce2e57f: Testbereich für System-Admins - dieselbe Frage an drei
-Varianten (A = heutiger Chat, B = Haiku mit Skill, C = Opus frei).
+Varianten (A = heutiger Chat, B = Sonnet mit Skill, C = Opus frei).
 
 Bewusst nirgends ein Fragen-Log: Testläufe landen weder im Fragen-Log noch in
 der Konversation. Der ganze Router ist per Abhängigkeit auf System-Admins
@@ -39,7 +39,7 @@ SKILL_B_FILE = PROMPTS_DIR / "variante_b.md"
 SKILL_C_FILE = {"de": PROMPTS_DIR / "variante_c.md", "en": PROMPTS_DIR / "variante_c.en.md"}
 TONALITAET_FILE = PROMPTS_DIR / "tonalitaet.md"
 
-MODEL_B = "claude-haiku-4-5-20251001"  # Idee 49230a6a: wie A
+MODEL_B = "claude-sonnet-5-5"  # nicht Haiku: das suchte trotz Anweisung kaum im Netz und lehnte Fragen im Rahmen ab (v0.129.9)
 MODEL_C = "claude-opus-5-5"
 _NO_EFFORT = ("claude-haiku-",)  # Haiku lehnt output_config.effort mit 400 ab
 MAX_TOKENS = 8192
