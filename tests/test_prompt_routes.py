@@ -327,7 +327,7 @@ def test_budget_ignores_admin_runs_with_email_but_counts_rollout_entries(env):
         {"ts": ts, "channel": "varianten_feintuning", "cost_eur": 99.0, "cost_usd": 99.0, "email": "admin@test.local"},
     ])
     assert varianten_rollout._budget_ok(now) is True
-    jsonstore.save(usage.USAGE_FILE, [{"ts": ts, "channel": "varianten_b", "cost_eur": 10.0, "cost_usd": 10.0, "email": None}])
+    jsonstore.save(usage.USAGE_FILE, [{"ts": ts, "channel": "varianten_b", "cost_eur": 20.0, "cost_usd": 20.0, "email": None}])
     assert varianten_rollout._budget_ok(now) is False
 
 

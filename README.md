@@ -874,7 +874,7 @@ Commit-/Tag-Nachrichten in Git.
 
 | Version | Wesentliche Änderungen |
 |---|---|
-| v0.129.10 | **Tageslimit der Antwort-Varianten 20 € statt 10 €** (`VARIANTEN_EUR_TAG`, Kosten von B und C zusammen); das Monatslimit bleibt bei 150 €. **Warum:** B kostet mit Sonnet mehr je Antwort. |
+| v0.129.11 | **Tageslimit der Antwort-Varianten 20 € statt 10 €** (`VARIANTEN_EUR_TAG`, Kosten von B und C zusammen); das Monatslimit bleibt bei 150 €. **Warum:** B kostet mit Sonnet mehr je Antwort. |
 | v0.129.9 | **Fix: Variante B sucht wieder im Netz**: B läuft mit `claude-sonnet-5-5` statt Haiku 4.5 (Varianten-Seite, Hintergrund-Rollout, Chat). **Warum:** B soll Quellen und Websuche verbinden. Haiku lehnte Fragen im Thema ab („einem Kind erklären“, „Unterschied zu Holacracy“) und suchte auch mit klarerer Anweisung (B v10) oft nicht. Sonnet suchte in 12 von 12 Testläufen, die eine Suche brauchen. Eine Antwort kostet mit Suche etwa 10 Cent, ohne etwa 5 Cent (Haiku: 4 bis 8 und gut 1 Cent). |
 | v0.129.8 | **Fix: Varianten mit fehlendem Verlauf werden nachgeholt**: Beim Serverstart versucht der Rollout B und C aus den letzten 24 Stunden noch einmal, wenn die früheren Antworten inzwischen vorliegen. **Warum:** Fünf Folgefragen hatten dadurch kein B und C. |
 | v0.129.7 | **Fix: Antwort-Varianten gehen beim Deploy nicht mehr verloren**: Der alte Server wartet, bis laufende und wartende Varianten fertig sind; nach einem Absturz holt der nächste Start sie nach. Schnelle Folgefragen warten auf die Varianten der vorigen Runde, statt mit „Verlauf fehlt“ zu enden. Das Fragen-Log zeigt „läuft“, sobald eine Variante läuft. **Warum:** Zwei Varianten blieben nach einem Deploy auf „wartet“ stehen, fünf Folgefragen hatten kein B und C. |
