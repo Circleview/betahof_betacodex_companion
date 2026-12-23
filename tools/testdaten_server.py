@@ -96,9 +96,11 @@ def seed() -> str:
     now = datetime.now(timezone.utc)
     sources = {s["source_id"]: {"id": s["source_id"], "title": s["title"], "authors": s["authors"], "date": s["date"],
                                 "url": s["url"], "text": s["text"], "imported_at": now.isoformat(),
+                                "chunk_count": 1,
                                 "summary_de": "Erfundene Zusammenfassung.", "summary_en": "Made-up summary."}
                for s in (s1, s2, gone)}
     sources["demo-3"]["deleted_at"] = now.isoformat()
+    sources["demo-2"]["url_reachable"] = False  # Warnzeile in der Quellenliste (Idee be0d439f)
     main.SOURCES_FILE.write_text(json.dumps(sources), encoding="utf-8")
 
     texts = {"a": "Kurz: Rollen klären [1] und zurückschauen [2].",
