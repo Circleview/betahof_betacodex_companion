@@ -159,5 +159,4 @@ def test_build_safe_opener_pins_http_and_https_and_ignores_proxy():
     assert extraction._SafeHTTPSHandler in kinds
     assert urllib.request.HTTPHandler not in kinds
     assert urllib.request.HTTPSHandler not in kinds
-    proxy = next(h for h in opener.handlers if isinstance(h, urllib.request.ProxyHandler))
-    assert proxy.proxies == {}
+    assert not any(isinstance(h, urllib.request.ProxyHandler) and h.proxies for h in opener.handlers)

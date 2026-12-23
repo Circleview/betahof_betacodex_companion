@@ -526,7 +526,7 @@ Andere MCP-Clients brauchen die Adresse `https://companion.betahof.com/mcp`
   Hintergrund. Verbrauch von B/C im Chat wird ohne E-Mail gebucht. Dev und System-Admins
   bekommen immer A (Dev: `?variante=b|c` zum Testen). Web-Bilder lädt der Browser direkt
   von der fremden Seite; der Server liest vorab nur das og:image (SSRF-Schutz in
-  `app/web_images.py`, Rest-Risiko DNS-Rebinding). Restrisiko bei B/C: Prompt-Injection über
+  `app/web_images.py`, IP-Pinning gegen DNS-Rebinding). Restrisiko bei B/C: Prompt-Injection über
   Webseiten aus der Websuche, die Texte dort können die Antwort lenken; Gegenmittel sind nur
   Prompt-Regeln und die Begrenzung auf Websuche ohne weitere Werkzeuge.
 - Öffentliche Quellenliste im Repo: [`docs/sources/QUELLEN.md`](docs/sources/QUELLEN.md)

@@ -22,11 +22,9 @@ _REQUEST_HEADERS = {
 
 def _open(req: urllib.request.Request, timeout: float, context: ssl.SSLContext | None):
     # SSRF-Schutz (Idee 34a06f75): Start-URL und jedes Redirect-Ziel laufen
-    # durch extraction._assert_safe_url. Restrisiko DNS-Rebinding: siehe
-    # ponytail-Kommentar an extraction._assert_safe_url.
-    opener = urllib.request.build_opener(
-        extraction._SafeRedirectHandler, urllib.request.HTTPSHandler(context=context)
-    )
+    # durch extraction._assert_safe_url; die Verbindung selbst pinnt die
+    # geprüfte IP (DNS-Rebinding, Idee 3b23b0e1).
+    opener = extraction.build_safe_opener(context=context)
     try:
         extraction._assert_safe_url(req.full_url)
         return opener.open(req, timeout=timeout)

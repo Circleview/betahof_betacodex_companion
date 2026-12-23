@@ -211,6 +211,10 @@ def add_web_allowlist_entry(
     url_prefix = payload.url_prefix.strip()
     if not url_prefix.startswith(("http://", "https://")):
         raise HTTPException(400, i18n.get_message("web_allowlist_invalid_url", x_lang))
+    try:
+        extraction._assert_safe_url(url_prefix)
+    except extraction.UnsafeUrlError:
+        raise HTTPException(400, i18n.get_message("web_allowlist_invalid_url", x_lang))
     reason = payload.reason.strip()
     if not reason:
         raise HTTPException(400, i18n.get_message("web_allowlist_reason_required", x_lang))
