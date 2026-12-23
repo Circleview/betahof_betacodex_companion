@@ -5533,16 +5533,17 @@ def test_handoff_frontend_limits_match_backend():
 
 
 @pytest.mark.parametrize("name", ["index.html", "embed.html"])
-def test_question_textarea_has_maxlength_8000(name):
+def test_question_textarea_shows_length_hint_instead_of_maxlength(name):
+    # Idee be0d439f: maxlength schnitt eingefügte Texte still ab. Verhalten: tests/question-messages.test.mjs.
     html = (STATIC_DIR / name).read_text()
-    tag = re.search(r'<textarea id="question"[^>]*>', html).group(0)
-    assert 'maxlength="8000"' in tag
+    assert "maxlength" not in re.search(r'<textarea id="question"[^>]*>', html).group(0)
+    hint = re.search(r'<p id="question-error"[^>]*>', html)
+    assert hint and 'role="alert"' in hint.group(0) and "hidden" in hint.group(0)
+    assert hint.start() > html.index("</form>")
 
 
-def test_question_js_truncates_question_and_handles_list_detail():
+def test_question_js_handles_list_detail():
     js = _question_js_source()
-    # Sprachdiktat setzt value per Code (maxlength greift nicht)
-    assert re.search(r"const question = questionInput\.value\.trim\(\)\.slice\(0, ASK_QUESTION_MAX_CHARS\);", js)
     assert re.search(r"const ASK_QUESTION_MAX_CHARS = 8000;", js)
     # 422 liefert detail als Liste -> allgemeine Fehlermeldung statt [object Object]
     assert "typeof err.detail === 'string' ? err.detail : t('index.askFailed')" in js

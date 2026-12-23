@@ -3336,6 +3336,27 @@ def test_ask_rejects_question_over_8000_chars_without_llm_call(client, monkeypat
     assert called == []
 
 
+@pytest.mark.parametrize("path, payload, stream", [
+    ("/api/ask", {"question": "Geheime Frage nach Zellen?"}, "stream_answer_question"),
+    ("/api/creative", {"document": "", "instruction": "Geheime Frage nach Zellen?"}, "stream_creative_response"),
+])
+def test_llm_failure_logs_type_and_status_but_never_the_question(client, monkeypatch, caplog, path, payload, stream):
+    client.post("/api/sources", json={"title": "Q", "text": "Der BetaCodex beschreibt Prinzipien."})
+
+    class OverloadedError(Exception):
+        status_code = 529
+
+    def fail(*args, **kwargs):
+        raise OverloadedError("kann nicht antworten auf: Geheime Frage nach Zellen?")
+
+    monkeypatch.setattr(llm, stream, fail if stream == "stream_answer_question" else lambda *a, **k: (fail() for _ in [1]))
+    response = client.post(path, json=payload)
+
+    assert '"type": "error"' in response.text
+    assert "OverloadedError" in caplog.text and "529" in caplog.text
+    assert "Geheime Frage" not in caplog.text
+
+
 def test_ask_top_k_must_be_between_1_and_10(client, monkeypatch):
     client.post("/api/sources", json={"title": "Q", "text": "Der BetaCodex beschreibt Prinzipien."})
     called = []
