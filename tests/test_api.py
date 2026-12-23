@@ -1842,6 +1842,105 @@ def test_conversation_handoff_store_frees_space_on_pop_and_expiry(client, monkey
     assert client.post("/api/conversation-handoff", json=body).status_code == 200
 
 
+def test_conversation_handoff_create_requires_size_and_owner():
+    with pytest.raises(TypeError):
+        conversation_handoff.create([_HANDOFF_TURN], None)
+
+
+def test_conversation_handoff_owner_share_rejects_third_post_from_same_ip(client, monkeypatch):
+    body = {"history": [_HANDOFF_TURN]}
+    one = len(main_module.ConversationHandoffIn(**body).model_dump_json().encode())
+    monkeypatch.setattr(conversation_handoff, "MAX_BYTES_PER_OWNER", one * 2 + 10)
+    assert client.post("/api/conversation-handoff", json=body).status_code == 200
+    assert client.post("/api/conversation-handoff", json=body).status_code == 200
+    response = client.post("/api/conversation-handoff", json=body)
+    assert response.status_code == 503
+    assert response.json()["detail"] == main_module.i18n.get_message("conversation_handoff_store_full", "de")
+    # F2: andere IP bleibt frei, solange die erste voll ist
+    other = TestClient(main_module.app, client=("203.0.113.9", 50000))
+    assert other.post("/api/conversation-handoff", json=body).status_code == 200
+
+
+def test_conversation_handoff_owner_share_is_per_ipv6_prefix(client, monkeypatch):
+    body = {"history": [_HANDOFF_TURN]}
+    one = len(main_module.ConversationHandoffIn(**body).model_dump_json().encode())
+    monkeypatch.setattr(conversation_handoff, "MAX_BYTES_PER_OWNER", one + 10)
+    a = TestClient(main_module.app, client=("2001:db8:1:2::1", 50000))
+    b = TestClient(main_module.app, client=("2001:db8:1:2:ffff::9", 50000))
+    c = TestClient(main_module.app, client=("2001:db8:1:3::1", 50000))
+    assert a.post("/api/conversation-handoff", json=body).status_code == 200
+    assert b.post("/api/conversation-handoff", json=body).status_code == 503
+    assert c.post("/api/conversation-handoff", json=body).status_code == 200
+
+
+def test_conversation_handoff_rate_limit_is_per_ipv6_prefix(client):
+    a = TestClient(main_module.app, client=("2001:db8:5:6::1", 50000))
+    b = TestClient(main_module.app, client=("2001:db8:5:6:ffff::9", 50000))
+    for _ in range(20):
+        assert a.post("/api/conversation-handoff", json={"history": [_HANDOFF_TURN]}).status_code == 200
+    assert b.post("/api/conversation-handoff", json={"history": [_HANDOFF_TURN]}).status_code == 429
+
+
+def test_conversation_handoff_get_rate_limit_is_per_ipv6_prefix(client):
+    a = TestClient(main_module.app, client=("2001:db8:7:8::1", 50000))
+    b = TestClient(main_module.app, client=("2001:db8:7:8:ffff::9", 50000))
+    for _ in range(20):
+        assert a.get("/api/conversation-handoff/unbekannt").status_code == 404
+    assert b.get("/api/conversation-handoff/unbekannt").status_code == 429
+
+
+def test_conversation_handoff_owner_share_fits_one_max_handoff_twice():
+    from app import routes_ask
+
+    assert conversation_handoff.MAX_BYTES_PER_OWNER >= 2 * routes_ask.CONVERSATION_HANDOFF_MAX_BYTES
+
+
+def test_conversation_handoff_owner_share_does_not_block_other_owner(monkeypatch):
+    monkeypatch.setattr(conversation_handoff, "_store", {})
+    monkeypatch.setattr(conversation_handoff, "MAX_BYTES_PER_OWNER", 100)
+    conversation_handoff.create([_HANDOFF_TURN], None, 100, "a")
+    with pytest.raises(conversation_handoff.StoreFull):
+        conversation_handoff.create([_HANDOFF_TURN], None, 1, "a")
+    assert conversation_handoff.create([_HANDOFF_TURN], None, 100, "b")
+
+
+def test_conversation_handoff_owner_share_freed_by_pop_and_expiry(monkeypatch):
+    monkeypatch.setattr(conversation_handoff, "_store", {})
+    fake_now = [0.0]
+    monkeypatch.setattr(conversation_handoff, "_now", lambda: fake_now[0])
+    monkeypatch.setattr(conversation_handoff, "MAX_BYTES_PER_OWNER", 100)
+    token = conversation_handoff.create([_HANDOFF_TURN], None, 100, "a")
+    with pytest.raises(conversation_handoff.StoreFull):
+        conversation_handoff.create([_HANDOFF_TURN], None, 1, "a")
+    conversation_handoff.pop(token)
+    conversation_handoff.create([_HANDOFF_TURN], None, 100, "a")
+    fake_now[0] = conversation_handoff.TTL_SECONDS + 1
+    assert conversation_handoff.create([_HANDOFF_TURN], None, 100, "a")
+
+
+def test_conversation_handoff_owner_share_limit_is_exact(monkeypatch):
+    monkeypatch.setattr(conversation_handoff, "_store", {})
+    monkeypatch.setattr(conversation_handoff, "MAX_BYTES_PER_OWNER", 100)
+    conversation_handoff.create([_HANDOFF_TURN], None, 60, "a")
+    conversation_handoff.create([_HANDOFF_TURN], None, 40, "a")  # genau 100: erlaubt
+    monkeypatch.setattr(conversation_handoff, "_store", {})
+    conversation_handoff.create([_HANDOFF_TURN], None, 60, "a")
+    with pytest.raises(conversation_handoff.StoreFull):
+        conversation_handoff.create([_HANDOFF_TURN], None, 41, "a")  # 101: abgelehnt
+
+
+def test_conversation_handoff_rejects_when_images_push_size_over_limit(client, monkeypatch):
+    from app import routes_ask
+    from app.models import ImageRef
+
+    turn = {**_HANDOFF_TURN, "sources": [{"chunk_id": "c", "source_id": "s", "title": "T", "position": 0, "text": "t"}]}
+    big = [ImageRef(src="https://i.example.org/a.jpg", alt="x" * 300) for _ in range(3000)]
+    monkeypatch.setattr(routes_ask, "_limit_restricted_images", lambda flat, sources: [big for _ in flat])
+    response = client.post("/api/conversation-handoff", json={"history": [turn]})
+    assert response.status_code == 400
+    assert response.json()["detail"] == main_module.i18n.get_message("conversation_handoff_too_large", "de")
+
+
 def test_conversation_handoff_rejects_after_rate_limit_exceeded(client):
     for _ in range(main_module.CONVERSATION_HANDOFF_RATE_LIMIT_MAX_REQUESTS):
         response = client.post("/api/conversation-handoff", json={"history": [_HANDOFF_TURN]})
@@ -9844,7 +9943,7 @@ def test_conversation_handoff_store_is_thread_safe_and_keeps_cap(monkeypatch):
 
     def attempt(_):
         try:
-            conversation_handoff.create([{"question": "q", "answer": "a"}], None, 100)
+            conversation_handoff.create([{"question": "q", "answer": "a"}], None, 100, "o")
             return True
         except conversation_handoff.StoreFull:
             return False

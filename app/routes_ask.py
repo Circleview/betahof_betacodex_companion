@@ -930,9 +930,9 @@ CONVERSATION_HANDOFF_RATE_LIMIT_WINDOW_SECONDS = 600
 def create_conversation_handoff(
     payload: ConversationHandoffIn, request: Request, x_lang: str = Header(default=i18n.DEFAULT_LANG)
 ):
-    client_ip = request.client.host if request.client else "unknown"
+    owner = ratelimit.ip_key(request.client.host if request.client else "unknown")
     if ratelimit.is_rate_limited(
-        f"conversation-handoff-ip:{client_ip}",
+        f"conversation-handoff-ip:{owner}",
         max_requests=CONVERSATION_HANDOFF_RATE_LIMIT_MAX_REQUESTS,
         window_seconds=CONVERSATION_HANDOFF_RATE_LIMIT_WINDOW_SECONDS,
     ):
@@ -971,10 +971,12 @@ def create_conversation_handoff(
         ref.images = images
     # Größe für das Speicher-Budget erst nach dem Neusetzen der Bilder messen.
     size = len(payload.model_dump_json().encode("utf-8"))
+    if size > CONVERSATION_HANDOFF_MAX_BYTES:
+        raise HTTPException(400, i18n.get_message("conversation_handoff_too_large", x_lang))
 
     try:
         token = conversation_handoff.create(
-            [turn.model_dump() for turn in payload.history], _valid_conversation_id(payload.conversation_id), size
+            [turn.model_dump() for turn in payload.history], _valid_conversation_id(payload.conversation_id), size, owner
         )
     except conversation_handoff.StoreFull:
         raise HTTPException(503, i18n.get_message("conversation_handoff_store_full", x_lang))
@@ -983,9 +985,9 @@ def create_conversation_handoff(
 
 @router.get("/api/conversation-handoff/{token}")
 def get_conversation_handoff(token: str, request: Request, x_lang: str = Header(default=i18n.DEFAULT_LANG)):
-    client_ip = request.client.host if request.client else "unknown"
+    owner = ratelimit.ip_key(request.client.host if request.client else "unknown")
     if ratelimit.is_rate_limited(
-        f"conversation-handoff-ip:{client_ip}",
+        f"conversation-handoff-ip:{owner}",
         max_requests=CONVERSATION_HANDOFF_RATE_LIMIT_MAX_REQUESTS,
         window_seconds=CONVERSATION_HANDOFF_RATE_LIMIT_WINDOW_SECONDS,
     ):
