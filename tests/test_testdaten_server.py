@@ -76,3 +76,13 @@ def test_seed_has_expert_ratings_for_the_overview(tmp_path, monkeypatch):
         "waiting": 2, "none": 1, "partial": 1, "done": 1, "active_reviewers": 3, "reviews_per_week": 0.9, "weeks": 4,
     }
     assert http.post("/api/answer-review/next").json()["entry_id"] == eid  # die bisherige bleibt zuerst dran
+
+
+def test_seed_sources_are_listable_and_one_link_is_broken(tmp_path, monkeypatch):
+    # Idee be0d439f: ohne chunk_count bricht die Quellenliste; ohne defekten Link fehlt die Warnzeile.
+    _setup(tmp_path, monkeypatch)
+    res = TestClient(main.app).get("/api/sources")
+    assert res.status_code == 200
+    listed = res.json()
+    assert len(listed) == 2 and all(s["chunk_count"] >= 1 for s in listed)
+    assert [s["url_reachable"] for s in listed].count(False) == 1
