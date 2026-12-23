@@ -254,6 +254,8 @@ ACCENT_ALLOWED = {
     "#chat-messages .citation-summary-link:hover, .citation-summary-links .citation-summary-link:hover",
     # Idee f92ffd8c: laufende Aufnahme beim Varianten-Feedback, so im Klickdummy abgenommen.
     ".review-feedback-mic.recording", ".review-feedback-live",
+    # Idee be0d439f: Autorenlinks auf der Warnfläche.
+    "#source-list li.source-row--unreachable .link-button:not(.source-title-toggle), .term-overview-sources li.source-row--unreachable .link-button:not(.source-title-toggle)",
 }
 
 
@@ -688,9 +690,9 @@ def test_import_toolbar_grows_only_its_hit_area(sel):
     assert _decls(rules, sel).get("position") == "relative"
     after = _decls(rules, sel + "::after")
     assert after.get("position") == "absolute" and "content" in after
-    # Knopf 32px mit 1,5px-Rand: die Fläche rechnet ab der Innenkante (29px). 40 px breit = halber 8px-Abstand je Seite.
-    vertical, horizontal = (float(v.removesuffix("px")) for v in after["inset"].split())
-    assert (29 - 2 * horizontal, 29 - 2 * vertical) == (40, 44)
+    # Feste Maße um die Mitte: unabhängig davon, wie der Browser den 1,5px-Rand rundet. 40px = halber 8px-Abstand je Seite.
+    assert (after.get("width"), after.get("height")) == ("40px", "44px")
+    assert (after.get("top"), after.get("left"), after.get("transform")) == ("50%", "50%", "translate(-50%, -50%)")
 
 
 def test_embed_bar_leaves_room_above_the_chat_on_touch():
@@ -735,3 +737,10 @@ def test_hidden_until_translated_with_css_only_fallback():
         assert re.fullmatch(r"i18n-fallback 0s \d+s forwards", d.get("animation", "")), sel
     assert re.search(r"@keyframes i18n-fallback \{ to \{ visibility: visible; \} \}", css)
     assert not any("i18n-ready" in s and "body" in s for s, _ in _rules())
+
+
+def test_import_page_hides_what_jumps_until_the_source_list_is_there():
+    for sel in ("body:has(#source-list:empty) #autoren-bereich", "body:has(#source-list:empty) .site-footer"):
+        d = _decls(_rules(), sel)
+        assert d.get("visibility") == "hidden", sel
+        assert re.fullmatch(r"i18n-fallback 0s \d+s forwards", d.get("animation", "")), sel
