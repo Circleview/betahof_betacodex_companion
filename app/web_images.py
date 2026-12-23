@@ -9,9 +9,8 @@ mit eigenem Content-Type - so sieht die Zielseite weder IP noch Cookies der
 Admin-Sitzung, und ein manipuliertes Bild kann nichts ausführen.
 Idee 6293338a: og_images läuft auch im öffentlichen Chat (nur URLs aus der
 Websuche, HTML geht nie an den Browser, das Bild lädt der Browser direkt).
-ponytail: DNS-Rebinding-TOCTOU wie in extraction._assert_safe_url bleibt als
-blinde SSRF (Antwort sieht nur das og:image-Ergebnis); echtes IP-Pinning wäre
-ein eigener HTTP-Transport."""
+DNS-Rebinding: der Opener pinnt die geprüfte IP (extraction.build_safe_opener);
+Umgebungs-Proxys werden bewusst ignoriert."""
 import hashlib
 import hmac
 import io
@@ -44,7 +43,7 @@ class _HttpsOnlyRedirectHandler(extraction._SafeRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-_opener = urllib.request.build_opener(_HttpsOnlyRedirectHandler)
+_opener = extraction.build_safe_opener(_HttpsOnlyRedirectHandler)
 
 
 def _https_urlopen(req: urllib.request.Request, timeout: float):

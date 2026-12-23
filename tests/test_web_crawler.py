@@ -1,3 +1,4 @@
+import pytest
 import trafilatura.sitemaps
 
 from app import embeddings, extraction, vectorstore, web_allowlist, web_candidates, web_crawler, web_index
@@ -6,6 +7,21 @@ from app import embeddings, extraction, vectorstore, web_allowlist, web_candidat
 # als 2 URLs testen bewusst den normalen ("negativ") Indizierungspfad, mit
 # hoechstens 2 URLs den neuen Positivselektions-Pfad (siehe eigene Tests
 # weiter unten).
+@pytest.fixture(autouse=True)
+def _public_dns(monkeypatch):
+    # _sitemap_urls prüft die URL vorab (Idee 3b23b0e1): nie echtes DNS.
+    monkeypatch.setattr(extraction, "_getaddrinfo", lambda *a, **k: [(2, 1, 6, "", ("93.184.216.34", 0))])
+
+
+@pytest.mark.parametrize("ip", ["127.0.0.1", "169.254.169.254", "10.0.0.5"])
+def test_sitemap_urls_skips_internal_hosts_without_fetching(monkeypatch, ip):
+    monkeypatch.setattr(extraction, "_getaddrinfo", lambda *a, **k: [(2, 1, 6, "", (ip, 0))])
+    fetched = []
+    monkeypatch.setattr(trafilatura.sitemaps, "sitemap_search", lambda url, **kw: fetched.append(url) or ["x"])
+    assert web_crawler._sitemap_urls("https://intern.example.org") == []
+    assert fetched == []
+
+
 MANY_URLS = [f"https://beispiel.org/{i}" for i in range(5)]
 
 

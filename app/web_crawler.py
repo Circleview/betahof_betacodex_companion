@@ -62,7 +62,13 @@ CANDIDATE_SNIPPET_LENGTH = 300
 
 
 def _sitemap_urls(url: str) -> list[str]:
+    # ponytail: trafilatura holt Sitemaps über eigenes Networking (urllib3):
+    # nur Vorprüfung (auch im wöchentlichen Sweep), kein Pinning, und
+    # trafilatura folgt Weiterleitungen ungeprüft - Rest-Risiko Rebinding/
+    # Redirect für Sitemap-Abrufe; Upgrade: eigener Abruf über
+    # extraction._safe_urlopen.
     try:
+        extraction._assert_safe_url(url)
         return trafilatura.sitemaps.sitemap_search(url)
     except Exception:
         return []

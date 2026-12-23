@@ -1,4 +1,5 @@
 import base64
+import http.client
 import io
 import posixpath
 import zipfile
@@ -52,13 +53,35 @@ class UnsafeUrlError(ValueError):
 # Aufrufer, da _safe_urlopen unten von mehreren unabhängigen Stellen in
 # app/main.py aus erreicht werden (Import per Link, PDF/Audio-Sync beim
 # Anlegen/Bearbeiten einer Quelle).
-# ponytail: prüft den Hostnamen einmal vor dem Verbindungsaufbau, pinnt die
-# aufgelöste IP aber nicht fest - ein DNS-Rebinding-Angriff (Hostname
-# ändert seine Auflösung zwischen dieser Prüfung und dem eigentlichen
-# Verbindungsaufbau von urllib) ist damit theoretisch weiter
-# möglich. Für den hier adressierten, deutlich wahrscheinlicheren Fall
-# (jemand trägt direkt eine interne Adresse ins URL-Feld ein) reicht das;
-# echtes IP-Pinning bräuchte einen eigenen, angepassten HTTP-Transport.
+# Idee 3b23b0e1: Das IP-Pinning (_pinned_create_connection unten) schließt
+# das DNS-Rebinding-Fenster für _safe_urlopen, web_images und monitoring:
+# der Verbindungsaufbau löst selbst genau einmal auf, prüft alle Einträge und
+# verbindet nur an geprüfte IPs. Diese Vorprüfung bleibt für die frühe,
+# klare Meldung. Grenze: Umgebungs-Proxys (HTTP(S)_PROXY) werden bewusst
+# ignoriert. Ohne Pinning bleibt der Sitemap-Abruf von trafilatura
+# (app/web_crawler.py): dort gibt es nur die Vorprüfung, und trafilatura
+# folgt Weiterleitungen ungeprüft (Rest-Risiko).
+def _is_unsafe_ip(ip_text: str) -> bool:
+    ip = ipaddress.ip_address(ip_text)  # IPv6-Scope (%en0) kennt Python 3.11
+    if ip.version == 6:
+        # In IPv6 eingebettete IPv4-Adressen (mapped, 6to4, NAT64) mitprüfen.
+        embedded = ip.ipv4_mapped or ip.sixtofour
+        if embedded is None and ip in ipaddress.ip_network("64:ff9b::/96"):
+            embedded = ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF)
+        if embedded is not None and _is_unsafe_ip(str(embedded)):
+            return True
+    return (
+        (ip.version == 6 and ip.is_site_local)
+        or ip.is_private
+        or ip.is_loopback
+        or ip.is_link_local
+        or ip.is_reserved
+        or ip.is_multicast
+        or ip.is_unspecified
+        or not ip.is_global  # z. B. CGNAT 100.64.0.0/10
+    )
+
+
 def _assert_safe_url(url: str) -> None:
     parsed = urlparse(url)
     if parsed.scheme not in ("http", "https"):
@@ -71,17 +94,57 @@ def _assert_safe_url(url: str) -> None:
     except socket.gaierror as exc:
         raise UnsafeUrlError(f"Hostname nicht auflösbar: {hostname}") from exc
     for info in infos:
-        ip = ipaddress.ip_address(info[4][0])
-        if (
-            ip.is_private
-            or ip.is_loopback
-            or ip.is_link_local
-            or ip.is_reserved
-            or ip.is_multicast
-            or ip.is_unspecified
-            or not ip.is_global  # z. B. CGNAT 100.64.0.0/10
-        ):
+        if _is_unsafe_ip(info[4][0]):
             raise UnsafeUrlError(f"Unsichere URL (private/interne Adresse): {url}")
+
+
+# Eigene, mockbare Referenz für den Verbindungsaufbau (Muster wie _getaddrinfo).
+_connect = socket.create_connection
+
+
+def _pinned_create_connection(address, timeout=socket._GLOBAL_DEFAULT_TIMEOUT, source_address=None):
+    """Ersatz für socket.create_connection in http.client: löst einmal auf,
+    prüft ALLE Einträge und verbindet nur an die geprüften IPs."""
+    host, port = address
+    try:
+        infos = _getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    except socket.gaierror as exc:
+        raise UnsafeUrlError(f"Hostname nicht auflösbar: {host}") from exc
+    ips = [info[4][0] for info in infos]
+    if not ips:
+        raise OSError("getaddrinfo returns an empty list")
+    for ip in ips:
+        if _is_unsafe_ip(ip):
+            raise UnsafeUrlError(f"Unsichere URL (private/interne Adresse): {host}")
+    error = None
+    for ip in ips:
+        try:
+            return _connect((ip, port), timeout, source_address)
+        except OSError as exc:
+            error = exc
+    raise error
+
+
+class _PinnedHTTPConnection(http.client.HTTPConnection):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._create_connection = _pinned_create_connection
+
+
+class _PinnedHTTPSConnection(http.client.HTTPSConnection):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._create_connection = _pinned_create_connection
+
+
+class _SafeHTTPHandler(urllib.request.HTTPHandler):
+    def http_open(self, req):
+        return self.do_open(_PinnedHTTPConnection, req)
+
+
+class _SafeHTTPSHandler(urllib.request.HTTPSHandler):
+    def https_open(self, req):
+        return self.do_open(_PinnedHTTPSConnection, req, context=self._context)
 
 
 # Backlog (2026-09-23): urlopen folgt 30x-Weiterleitungen sonst ungeprüft -
@@ -94,7 +157,14 @@ class _SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-_safe_opener = urllib.request.build_opener(_SafeRedirectHandler)
+def build_safe_opener(redirect=_SafeRedirectHandler, context=None):
+    """Zentraler Opener: Redirect-Prüfung, IP-Pinning, keine Umgebungs-Proxys."""
+    return urllib.request.build_opener(
+        urllib.request.ProxyHandler({}), redirect, _SafeHTTPHandler, _SafeHTTPSHandler(context=context)
+    )
+
+
+_safe_opener = build_safe_opener()
 
 
 def _safe_urlopen(req: urllib.request.Request, timeout: float):

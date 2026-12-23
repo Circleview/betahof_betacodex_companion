@@ -526,7 +526,7 @@ Andere MCP-Clients brauchen die Adresse `https://companion.betahof.com/mcp`
   Hintergrund. Verbrauch von B/C im Chat wird ohne E-Mail gebucht. Dev und System-Admins
   bekommen immer A (Dev: `?variante=b|c` zum Testen). Web-Bilder lädt der Browser direkt
   von der fremden Seite; der Server liest vorab nur das og:image (SSRF-Schutz in
-  `app/web_images.py`, Rest-Risiko DNS-Rebinding). Restrisiko bei B/C: Prompt-Injection über
+  `app/web_images.py`, IP-Pinning gegen DNS-Rebinding). Restrisiko bei B/C: Prompt-Injection über
   Webseiten aus der Websuche, die Texte dort können die Antwort lenken; Gegenmittel sind nur
   Prompt-Regeln und die Begrenzung auf Websuche ohne weitere Werkzeuge.
 - Öffentliche Quellenliste im Repo: [`docs/sources/QUELLEN.md`](docs/sources/QUELLEN.md)
@@ -880,6 +880,7 @@ Commit-/Tag-Nachrichten in Git.
 
 | Version | Wesentliche Änderungen |
 |---|---|
+| v0.134.3 | **Sicherheit: Abrufe per Link verbinden nur noch zur geprüften Adresse (Idee 3b23b0e1).** Quellen-Import, Bilder, Autorenfotos und Monitoring lösen den Hostnamen einmal auf, prüfen jede IP und verbinden genau dorthin; Zertifikat und SNI bleiben auf dem Namen. Umgebungs-Proxys gelten dort nicht, site-local/NAT64-Adressen sind gesperrt, Sitemap-Crawls prüfen die Adresse auch im wöchentlichen Lauf. **Warum:** DNS-Rebinding konnte die Vorprüfung umgehen (Sicherheits-Nachtlauf). |
 | v0.134.2 | **Early-Access-Sperre ausgebaut (Idee fbe44a86).** Passwortseite, Freischalt-Endpunkt, Cookie `early_access` und der Login im Deploy-Skript sind weg; ein gesetztes `EARLY_ACCESS_PASSWORD` wirkt nicht mehr. Nebenbei: Crawler-Schutz-Test wackelt unter Last nicht mehr. **Warum:** Die Sperre ist seit dem Livegang aus; ohne sie stimmt die Datenschutzerklärung („ein einziges technisch notwendiges Cookie“), ein Cookie-Banner ist nicht nötig. |
 | v0.134.0 | **Auswertung: Balken statt Glockenkurve auch beim Ø Rang.** Gleiche Darstellung wie bei der Nützlichkeit, je Variante eine Zeile, links Mülleimer, rechts Rang 1. **Warum:** Die Kurve täuschte bei wenigen Werten eine glatte Verteilung vor und zeigte Ränge, die es nicht gibt; die drei Flächen überdeckten sich. |
 | v0.133.0 | **Bewertungs-Rückstau und Expertenbewertung sichtbar (Idee be8e40ba)**: System-Admins sehen in der Antwortbewertung, wie viele Konversationen noch auf Bewertung warten (ohne jede, mit 1 von 2, fertig), wie viele Prüfer:innen in den letzten 30 Tagen aktiv waren und in wie vielen Wochen der Rückstau bei diesem Tempo weg ist. Das Fragen-Log zeigt je Konversation die Marke „Expert:innen n/2“, einen Filter dazu und aufklappbar Ränge, Mülleimer und Feedback mit Namen. Prüfer:innen sehen davon nichts; am Feedback-Feld steht jetzt, dass System-Admins es mit Namen sehen. Datenschutzerklärung DE/EN ergänzt. **Warum:** So ist erkennbar, ob mehr Expert:innen nötig sind. |

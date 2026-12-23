@@ -95,3 +95,14 @@ def _isolate_budget_alerts(tmp_path, monkeypatch):
 
     monkeypatch.setattr(varianten_rollout, "BUDGET_ALERTS_FILE", tmp_path / "variant_budget_alerts.json")
     monkeypatch.delenv("SYSTEM_ADMIN_EMAIL", raising=False)
+
+
+# Idee 3b23b0e1 (DNS-Rebinding-Pinning): Verbindungen laufen seit dem Fix über
+# extraction._connect. Standard in Tests: sofort verweigern, damit kein Test
+# das echte Netz erreicht. Tests mit lokalem Testserver überschreiben das.
+@pytest.fixture(autouse=True)
+def _no_real_network_connect(monkeypatch):
+    def refuse(*args, **kwargs):
+        raise ConnectionRefusedError("Test-Sperre: keine echten Netzverbindungen")
+
+    monkeypatch.setattr(extraction, "_connect", refuse)

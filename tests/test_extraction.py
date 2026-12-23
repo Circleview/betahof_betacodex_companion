@@ -1197,7 +1197,15 @@ def _resolve(mapping: dict):
     return fake_getaddrinfo
 
 
+def _connect_to_local_server(monkeypatch):
+    """Die geprüfte (gemockte öffentliche) IP führt im Test zum lokalen Server."""
+    monkeypatch.setattr(
+        extraction, "_connect", lambda addr, *rest: socket.create_connection(("127.0.0.1", addr[1]), *rest)
+    )
+
+
 def test_safe_urlopen_blocks_redirect_to_internal_address(monkeypatch):
+    _connect_to_local_server(monkeypatch)
     server = _serve_redirect("http://metadata.internal/latest/meta-data/")
     try:
         monkeypatch.setattr(
@@ -1214,6 +1222,7 @@ def test_safe_urlopen_blocks_redirect_to_internal_address(monkeypatch):
 
 
 def test_safe_urlopen_follows_redirect_to_public_address(monkeypatch):
+    _connect_to_local_server(monkeypatch)
     server = _serve_redirect("/ziel")
     try:
         monkeypatch.setattr(extraction, "_getaddrinfo", _resolve({"127.0.0.1": "93.184.216.34"}))
@@ -1227,6 +1236,7 @@ def test_safe_urlopen_follows_redirect_to_public_address(monkeypatch):
 
 
 def test_extract_from_url_fails_quietly_on_redirect_to_internal_address(monkeypatch):
+    _connect_to_local_server(monkeypatch)
     # Ziel "localhost" ist real erreichbar (derselbe Server, voller Artikel) -
     # ohne Redirect-Prüfung käme der Inhalt also tatsächlich zurück.
     server = _serve_redirect("http://localhost:{port}/intern")
