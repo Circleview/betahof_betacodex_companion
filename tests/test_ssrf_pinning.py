@@ -42,6 +42,7 @@ def connects(monkeypatch):
         "100.64.0.1",
         "fe80::1%en0",
         "::1",
+        "fec0::1",
         "10.0.0.1",
     ],
 )
@@ -137,10 +138,33 @@ def test_unresolvable_host_becomes_unsafe_url_error(monkeypatch, connects):
 def test_environment_proxy_is_ignored(monkeypatch, connects, var):
     monkeypatch.setenv(var, "http://127.0.0.1:3128")
     monkeypatch.setattr(extraction, "_getaddrinfo", _dns("93.184.216.34"))
+    opener = extraction.build_safe_opener()  # nach setenv gebaut
     for url in ("http://proxy.example/", "https://proxy.example/"):
         with pytest.raises(Exception):
-            extraction._safe_urlopen(urllib.request.Request(url), timeout=5)
+            opener.open(urllib.request.Request(url), timeout=5)
     assert connects == [("93.184.216.34", 80), ("93.184.216.34", 443)]
+
+
+def test_all_records_are_checked_not_only_the_first(monkeypatch, connects):
+    monkeypatch.setattr(extraction, "_getaddrinfo", _dns("93.184.216.34", "10.0.0.5"))
+    with pytest.raises(extraction.UnsafeUrlError):
+        extraction._pinned_create_connection(("mixed.example", 80), 5)
+    assert connects == []
+
+
+def test_web_images_opener_is_pinned():
+    from app import web_images
+
+    kinds = {type(h) for h in web_images._opener.handlers}
+    assert extraction._SafeHTTPHandler in kinds
+    assert extraction._SafeHTTPSHandler in kinds
+
+
+def test_build_safe_opener_passes_ssl_context():
+    ctx = object()
+    opener = extraction.build_safe_opener(context=ctx)
+    handler = next(h for h in opener.handlers if isinstance(h, extraction._SafeHTTPSHandler))
+    assert handler._context is ctx
 
 
 def test_https_connection_uses_hostname_for_sni_not_ip(monkeypatch):

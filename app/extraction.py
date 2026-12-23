@@ -58,8 +58,9 @@ class UnsafeUrlError(ValueError):
 # der Verbindungsaufbau löst selbst genau einmal auf, prüft alle Einträge und
 # verbindet nur an geprüfte IPs. Diese Vorprüfung bleibt für die frühe,
 # klare Meldung. Grenze: Umgebungs-Proxys (HTTP(S)_PROXY) werden bewusst
-# ignoriert. Ohne Pinning bleibt nur der Sitemap-Abruf von trafilatura
-# (app/web_crawler.py): dort gibt es nur die Vorprüfung.
+# ignoriert. Ohne Pinning bleibt der Sitemap-Abruf von trafilatura
+# (app/web_crawler.py): dort gibt es nur die Vorprüfung, und trafilatura
+# folgt Weiterleitungen ungeprüft (Rest-Risiko).
 def _is_unsafe_ip(ip_text: str) -> bool:
     ip = ipaddress.ip_address(ip_text)  # IPv6-Scope (%en0) kennt Python 3.11
     if ip.version == 6:
@@ -70,7 +71,8 @@ def _is_unsafe_ip(ip_text: str) -> bool:
         if embedded is not None and _is_unsafe_ip(str(embedded)):
             return True
     return (
-        ip.is_private
+        (ip.version == 6 and ip.is_site_local)
+        or ip.is_private
         or ip.is_loopback
         or ip.is_link_local
         or ip.is_reserved

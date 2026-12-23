@@ -105,4 +105,4 @@ def _no_real_network_connect(monkeypatch):
     def refuse(*args, **kwargs):
         raise ConnectionRefusedError("Test-Sperre: keine echten Netzverbindungen")
 
-    monkeypatch.setattr(extraction, "_connect", refuse, raising=False)
+    monkeypatch.setattr(extraction, "_connect", refuse)
