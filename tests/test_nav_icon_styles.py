@@ -37,3 +37,16 @@ def test_more_menu_cancels_popover_centering():
     css = (ROOT / "static/style.css").read_text(encoding="utf-8")
     start = css.index(".nav-more .nav-more-menu {")
     assert "transform: none" in css[start:css.index("}", start)]
+
+
+def test_nav_circles_are_44px_on_touch_screens():
+    """Idee be0d439f: Tippflächen am Handy."""
+    css = (ROOT / "static/style.css").read_text(encoding="utf-8")
+    header = (ROOT / "static/header.js").read_text(encoding="utf-8")
+    nav = header[header.index("const NAV_LINKS"):]
+    ids = re.findall(r"id: '([\w-]+)'", nav[:nav.index("];")])
+    coarse = css[css.index("@media (pointer: coarse) {"):]
+    rules = re.findall(r"([^{}]+)\{([^{}]*)\}", coarse)
+    selectors = ",".join(s for s, body in rules if "min-width: 44px" in body and "min-height: 44px" in body)
+    found = {s.strip() for s in selectors.split(",")}
+    assert {f"#{i}" for i in ids} | {".nav-more-button"} <= found
