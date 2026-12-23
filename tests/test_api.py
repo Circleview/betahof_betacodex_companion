@@ -3,6 +3,7 @@ import json
 import re
 import threading
 import time
+import types
 import uuid
 from pathlib import Path
 
@@ -11441,7 +11442,9 @@ def test_track_rejects_invalid_bodies(anon_client, body):
     assert _tracking_days() == {}
 
 
-def test_track_rate_limit_61st_call_per_minute(anon_client):
+def test_track_rate_limit_61st_call_per_minute(anon_client, monkeypatch):
+    # Uhr anhalten: Unter Last dauern 61 Aufrufe sonst länger als das 60-s-Fenster.
+    monkeypatch.setattr(ratelimit, "time", types.SimpleNamespace(monotonic=lambda: 1000.0))
     for _ in range(60):
         assert anon_client.post("/api/track", json={"event": "list_summary"}).status_code == 204
     assert anon_client.post("/api/track", json={"event": "list_summary"}).status_code == 429
