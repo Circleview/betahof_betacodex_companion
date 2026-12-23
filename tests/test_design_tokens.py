@@ -697,8 +697,8 @@ def test_import_toolbar_grows_only_its_hit_area(sel):
 
 def test_embed_bar_leaves_room_above_the_chat_on_touch():
     d = _decls(_media_rules("(pointer: coarse)"), "body:has(#embed-toolbar)")
-    # Leiste: 0,5rem Abstand + 44px Knopf = 52px bei 16px Wurzelschrift.
-    assert float(d["padding-top"].removesuffix("rem")) * 16 >= 52
+    # Gemessene Unterkante der Leiste: 58,4px (0,5rem Abstand + 44px + Polster der Sprachwahl).
+    assert float(d["padding-top"].removesuffix("rem")) * 16 >= 59
 
 
 AUTHOR_LINK = ".link-button:not(.source-title-toggle)"
