@@ -25,7 +25,9 @@ export async function readNdjsonStream(
       if (!line.trim()) continue;
       const event = JSON.parse(line);
       if (event.type === 'error') {
-        throw new Error(event.message);
+        const error = new Error(event.message);
+        error.fromStream = true; // Meldung des Servers, kein Netz- oder HTTP-Fehler
+        throw error;
       } else if (event.type === 'done') {
         doneEvent = event;
       } else {

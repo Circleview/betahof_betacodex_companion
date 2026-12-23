@@ -80,6 +80,14 @@ test('8001 Zeichen: nichts senden, Text bleibt, Hinweis; nach dem Kürzen geht d
   assert.equal(s.asks[0].question, 'x'.repeat(100));
 });
 
+test('Der Hinweis wird ins Bild gescrollt (im Chat klebt das Feld sonst darüber)', async () => {
+  const s = await boot();
+  let scrolled = null;
+  s.hint().scrollIntoView = (options) => { scrolled = options; };
+  await s.type('x'.repeat(8001));
+  assert.deepEqual(scrolled, { block: 'nearest' });
+});
+
 test('Der Hinweis verschwindet beim nächsten Senden, auch ohne Eingabe-Ereignis (Begriff-Klick)', async () => {
   const s = await boot();
   await s.type('x'.repeat(8001));
@@ -162,7 +170,9 @@ for (const [name, respond] of [
 
 test('Wörterbuch hängt: die Meldung steht trotzdem sofort da', async () => {
   const s = await boot({ respond: STREAM_ERROR, ui: { lang: 'en', detected: 'de', hang: true } });
-  await s.type('Was ist eine Zelle?');
+  s.input.value = 'Was ist eine Zelle?';
+  s.form.requestSubmit(); // ohne await: der Handler wartet hier für immer auf das Wörterbuch
+  await tick(100);
   assert.equal(s.errorText(), 'Server-Text');
 });
 

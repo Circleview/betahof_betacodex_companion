@@ -314,6 +314,7 @@ questionInput.addEventListener('invalid', () => {
 });
 questionInput.addEventListener('input', () => {
   questionInput.setCustomValidity('');
+  questionError.classList.add('hidden');
 });
 
 // Baut sich über die gesamte Konversation auf (chunk_id -> Quelle) - einmal
@@ -369,9 +370,10 @@ const ASK_HISTORY_CUT_BLOCK = 10;
 // Feldgrenze je Frage/Antwort im Verlauf (muss zu app/models.py passen) -
 // sonst scheitert jede Folgefrage mit 422, wenn eine frühere Frage länger ist.
 const ASK_HISTORY_MAX_FIELD_CHARS = 8000;
-// Frage-Grenze (app/models.py QuestionIn.question); das Sprachdiktat setzt value
-// per Code, dort greift maxlength nicht.
+// Frage-Grenze (app/models.py QuestionIn.question). Bewusst kein maxlength am
+// Feld: Es würde eingefügten Text still abschneiden.
 const ASK_QUESTION_MAX_CHARS = 8000;
+const questionError = document.getElementById('question-error');
 
 // Gleiche Regel wie _trim_history in app/main.py: leere Turns raus, Felder
 // kürzen, Anfang blockweise kappen (Turn-Grenze, dann Byte-Budget; höchstens
@@ -687,6 +689,12 @@ function renderAskError(bubble, err, onRetry) {
   bubble.appendChild(button);
 }
 
+function showLangSwitchNotice(before) {
+  const { message, bubble } = buildChatMessage('system');
+  bubble.textContent = t('index.autoLangSwitchNotice');
+  chatMessages.insertBefore(message, before);
+}
+
 async function readAskStream(response, onDelta, onAnswer, onSources) {
   return readNdjsonStream(
     response,
@@ -701,7 +709,8 @@ async function readAskStream(response, onDelta, onAnswer, onSources) {
 
 questionForm.addEventListener('submit', async (e) => {
   e.preventDefault();
-  const question = questionInput.value.trim().slice(0, ASK_QUESTION_MAX_CHARS);
+  const question = questionInput.value.trim();
+  questionError.classList.add('hidden');
   if (!question) return;
 
   // Sofort lesen+zurücksetzen (nicht erst nach der Antwort) - eine neue,
@@ -717,6 +726,16 @@ questionForm.addEventListener('submit', async (e) => {
     pendingViaVoice || (recording && lastLiveTranscript !== '' && questionInput.value.trim() === lastLiveTranscript.trim());
   pendingViaVoice = false;
   if (recording) speechController.cancelListening();
+
+  // Zu lang: nichts senden und nichts abschneiden. Zählt wie der Server
+  // Codepunkte, nicht UTF-16-Einheiten.
+  const length = [...question].length;
+  if (length > ASK_QUESTION_MAX_CHARS) {
+    questionError.textContent = t('index.questionTooLong', { count: length, max: ASK_QUESTION_MAX_CHARS });
+    questionError.classList.remove('hidden');
+    questionError.scrollIntoView({ block: 'nearest' });
+    return;
+  }
 
   // Schaltet vom zentrierten Startzustand (nur Eingabefeld) auf die volle
   // Ansicht (Sidebar + Nachrichtenverlauf) um, sobald die erste Frage
@@ -786,7 +805,9 @@ questionForm.addEventListener('submit', async (e) => {
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
       // 422 liefert detail als Liste von Objekten - dann allgemeine Meldung.
-      throw new Error(typeof err.detail === 'string' ? err.detail : t('index.askFailed'));
+      const error = new Error(typeof err.detail === 'string' ? err.detail : t('index.askFailed'));
+      error.status = res.status;
+      throw error;
     }
 
     // Erstes Text-Fragment: Tippindikator durch die (noch unfertige)
@@ -855,9 +876,7 @@ questionForm.addEventListener('submit', async (e) => {
           await setLang(detectedLang);
           if (getLang() === detectedLang) {
             langSwitched = true;
-            const { message: noticeMessage, bubble: noticeBubble } = buildChatMessage('system');
-            noticeBubble.textContent = t('index.autoLangSwitchNotice');
-            chatMessages.insertBefore(noticeMessage, assistantMessage);
+            showLangSwitchNotice(assistantMessage);
           }
         }
         // Hat die Konversation schon eine Note, übernimmt die neue Antwort sie (Skala ausgeblendet).
@@ -913,14 +932,26 @@ questionForm.addEventListener('submit', async (e) => {
     renderSidebarSources();
     if (langSwitched && !earlySources) refreshCitedSourceSummaries().catch(() => {});
   } catch (err) {
-    renderAskError(assistantBubble, err, () => {
+    const retry = () => {
       userMessage.remove();
       assistantMessage.remove();
       questionSentInConversation = conversationHistory.length > 0;
       questionInput.value = question;
       pendingViaVoice = viaVoice;
       questionForm.requestSubmit();
-    });
+    };
+    renderAskError(assistantBubble, err, retry);
+    // Die Meldung steht sofort da; erst danach folgt sie der Sprache der Frage.
+    // Nur bei Texten, die auch im Wörterbuch stehen (sonst mischen sich Sprachen).
+    const key = err.status === 429 ? 'index.rateLimited' : err.fromStream ? 'index.askFailed' : null;
+    const detectedLang = key && detectTextLanguage(question);
+    if (detectedLang && detectedLang !== getLang()) {
+      await setLang(detectedLang);
+      if (getLang() === detectedLang && assistantMessage.isConnected) {
+        renderAskError(assistantBubble, new Error(t(key)), retry);
+        showLangSwitchNotice(assistantMessage);
+      }
+    }
   } finally {
     pendingAsks -= 1;
   }

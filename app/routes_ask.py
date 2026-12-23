@@ -115,6 +115,13 @@ def _done_event(
     return json.dumps({"type": "done", "sources": sources + [r.model_dump() for r in web_refs]}) + "\n"
 
 
+def _log_llm_failure(what: str, exc: Exception) -> None:
+    # Nur Typ und HTTP-Status: Fehlertext und Stacktrace können die Frage zitieren.
+    logging.getLogger("app.main").error(
+        "%s fehlgeschlagen: %s (HTTP %s)", what, type(exc).__name__, getattr(exc, "status_code", None)
+    )
+
+
 def _ask_event_stream(
     question_text,
     llm_chunks,
@@ -255,7 +262,8 @@ def _ask_event_stream(
                 )
                 yield json.dumps({"type": "answer", "answer": early_answer_text, **(answer_extra or {})}) + "\n"
                 answer_sent = True
-    except Exception:
+    except Exception as exc:
+        _log_llm_failure("Chat-Antwort", exc)
         if log_id and fallback:  # Idee 6293338a: A nach Fallback gescheitert - Grund und Kennung bleiben im Log
             question_log.set_answer(log_id, "", served="a", meta=fallback.get("meta"))
         yield json.dumps({"type": "error", "message": i18n.get_message("ask_llm_failed", lang)}) + "\n"
@@ -733,7 +741,8 @@ def _creative_event_stream(lang, betacodex_sources, creative_stream, usage_meta=
                 early_document, _ = llm.parse_document_and_sources(buffer)
                 yield json.dumps({"type": "document", "document": early_document}) + "\n"
                 document_sent = True
-    except Exception:
+    except Exception as exc:
+        _log_llm_failure("Kreativ-Text", exc)
         yield json.dumps({"type": "error", "message": i18n.get_message("creative_llm_failed", lang)}) + "\n"
         return
 

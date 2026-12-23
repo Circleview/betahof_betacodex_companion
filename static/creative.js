@@ -88,7 +88,8 @@ class RateLimitError extends Error {
 
 async function responseError(res) {
   const err = await res.json().catch(() => ({}));
-  const message = err.detail || t('creative.error');
+  // 422 liefert detail als Liste von Objekten - dann allgemeine Meldung.
+  const message = typeof err.detail === 'string' ? err.detail : t('creative.error');
   const retryAfter = Number(res.headers.get('Retry-After'));
   return res.status === 429 && retryAfter > 0 ? new RateLimitError(message, retryAfter) : new Error(message);
 }
@@ -193,7 +194,8 @@ function showError(err) {
     startCooldown(err.retryAfterSeconds);
     return;
   }
-  errorEl.textContent = t('common.errorPrefix') + err.message;
+  // fetch wirft bei Netzwerkfehlern einen TypeError (Safari: "Load failed").
+  errorEl.textContent = err instanceof TypeError ? t('index.askErrorNetwork') : err.message || t('creative.error');
   errorEl.classList.remove('hidden');
 }
 
