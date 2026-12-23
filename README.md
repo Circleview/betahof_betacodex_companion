@@ -552,7 +552,7 @@ einmal abrufbares Server-Handoff statt dauerhafter Speicherung, da
 Übergabe greift auch beim "Quelle ansehen/bearbeiten"-Link einer
 Zitatangabe, der ebenfalls in einem neuen Tab landet. Der Handoff-Speicher
 ist global (20 MB) und je Adresse (IPv6 als /64, 2 MB) begrenzt; Restrisiko:
-viele verschiedene Adressen können die globale Grenze gemeinsam füllen.
+mit mehreren /64-Netzen (z. B. 10) lässt sich die globale Grenze weiter füllen; Folge ist nur ein 503 der Übergabe, der Arbeitsspeicher bleibt gedeckelt.
 
 Das generierte `<iframe>`-Snippet passt sich dynamisch zur
 Einbettungsumgebung an: die Breite füllt per CSS den verfügbaren Platz bis
