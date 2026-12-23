@@ -1398,7 +1398,7 @@ def _pdf_with_outline(outline):
     for _ in range(4):
         w.add_blank_page(200, 200)
     for title, page in outline:
-        w.add_outline_item(title, page)
+        w.add_outline_item(title=title, page_number=page)
     buf = io.BytesIO()
     w.write(buf)
     return buf.getvalue()
