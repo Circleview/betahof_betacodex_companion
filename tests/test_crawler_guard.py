@@ -4,6 +4,7 @@ Gäste, kein Volltext für Gäste, serverseitige Gäste-Suche."""
 import logging
 import re
 import struct
+from types import SimpleNamespace
 from urllib.robotparser import RobotFileParser
 
 import pytest
@@ -30,6 +31,9 @@ def env(monkeypatch, tmp_path):
     monkeypatch.setattr(users, "USERS_FILE", tmp_path / "users.json")
     monkeypatch.setattr(ratelimit, "_request_log", {})
     monkeypatch.setattr(ratelimit, "_windows", {})
+    # Uhr einfrieren: 150 Anfragen dauern unter Last (pytest -n auto) länger als
+    # das 60-s-Fenster von search-ip, dann kam kein 429 (wackelte in der vollen Suite).
+    monkeypatch.setattr(ratelimit, "time", SimpleNamespace(monotonic=lambda: 1000.0))
     monkeypatch.setattr(main_module, "IS_DEV_ENVIRONMENT", True)
     sources = {
         "a": _src("a", "Alpha", "Das Wort Zebrafink steht nur hier."),
