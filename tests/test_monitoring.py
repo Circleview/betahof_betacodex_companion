@@ -315,7 +315,7 @@ def test_check_url_rejects_redirect_to_loopback(monkeypatch):
         resp.msg = "Found"
         return resp
 
-    with patch.object(urllib.request.HTTPSHandler, "https_open", fake_https_open):
+    with patch.object(extraction._SafeHTTPSHandler, "https_open", fake_https_open):
         result = check_url("https://oeffentlich.example/")
     assert result["reachable"] is False
     assert result["reason_code"] == "unknown_error"

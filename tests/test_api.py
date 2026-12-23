@@ -6675,6 +6675,20 @@ def test_add_web_allowlist_entry_rejects_invalid_url(client):
     assert response.status_code == 400
 
 
+@pytest.mark.parametrize("ip", ["127.0.0.1", "169.254.169.254", "10.0.0.5"])
+def test_add_web_allowlist_entry_rejects_internal_address(client, monkeypatch, ip):
+    # Idee 3b23b0e1 (S1): Sitemap-Abruf hat kein eigenes Pinning, daher Vorprüfung.
+    monkeypatch.setattr(
+        extraction, "_getaddrinfo", lambda *a, **k: [(2, 1, 6, "", (ip, 0))]
+    )
+    response = client.post(
+        "/api/web-allowlist",
+        json={"url_prefix": "https://intern.example.org/blog", "label": "", "reason": "Grund"},
+    )
+    assert response.status_code == 400
+    assert client.get("/api/web-allowlist").json() == []
+
+
 def test_add_web_allowlist_entry_requires_reason(client):
     response = client.post(
         "/api/web-allowlist",
