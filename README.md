@@ -552,12 +552,6 @@ einmal abrufbares Server-Handoff statt dauerhafter Speicherung, da
 Übergabe greift auch beim "Quelle ansehen/bearbeiten"-Link einer
 Zitatangabe, der ebenfalls in einem neuen Tab landet.
 
-Das Widget ist unabhängig von einer aktiven Early-Access-Sperre nutzbar -
-anonyme Besucher:innen können im Embed direkt fragen, ohne das
-Early-Access-Passwort zu kennen. Nur das "Vollständig öffnen"-Icon landet
-für sie weiterhin auf der Early-Access-Gate-Seite, da der vollständige
-Companion (`/`, `/import.html`) davon unberührt bleibt.
-
 Das generierte `<iframe>`-Snippet passt sich dynamisch zur
 Einbettungsumgebung an: die Breite füllt per CSS den verfügbaren Platz bis
 zu einer einstellbaren max-width, die Höhe wird per `postMessage` vom Embed
@@ -773,8 +767,7 @@ einen Alteintrag ohne Quellen an, dazu drei Konversationen mit Expertenbewertung
   Unterschiede zu Dev: `ENVIRONMENT` bleibt hier ungesetzt (nicht
   `"development"`), dadurch sind Cookies `Secure` und der
   `X-Robots-Tag` (verhindert sonst die Suchmaschinen-Indexierung)
-  entfällt; die Early-Access-Sperre ist seit 2026-09-10 aus
-  (`EARLY_ACCESS_PASSWORD` leer), Turnstile läuft mit einem echten, bei
+  entfällt; Turnstile läuft mit einem echten, bei
   Cloudflare registrierten Schlüsselpaar.
 
 #### Härtung und Deploy-Schlüssel
@@ -887,6 +880,7 @@ Commit-/Tag-Nachrichten in Git.
 
 | Version | Wesentliche Änderungen |
 |---|---|
+| v0.134.2 | **Early-Access-Sperre ausgebaut (Idee fbe44a86).** Passwortseite, Freischalt-Endpunkt, Cookie `early_access` und der Login im Deploy-Skript sind weg; ein gesetztes `EARLY_ACCESS_PASSWORD` wirkt nicht mehr. Nebenbei: Crawler-Schutz-Test wackelt unter Last nicht mehr. **Warum:** Die Sperre ist seit dem Livegang aus; ohne sie stimmt die Datenschutzerklärung („ein einziges technisch notwendiges Cookie“), ein Cookie-Banner ist nicht nötig. |
 | v0.134.0 | **Auswertung: Balken statt Glockenkurve auch beim Ø Rang.** Gleiche Darstellung wie bei der Nützlichkeit, je Variante eine Zeile, links Mülleimer, rechts Rang 1. **Warum:** Die Kurve täuschte bei wenigen Werten eine glatte Verteilung vor und zeigte Ränge, die es nicht gibt; die drei Flächen überdeckten sich. |
 | v0.133.0 | **Bewertungs-Rückstau und Expertenbewertung sichtbar (Idee be8e40ba)**: System-Admins sehen in der Antwortbewertung, wie viele Konversationen noch auf Bewertung warten (ohne jede, mit 1 von 2, fertig), wie viele Prüfer:innen in den letzten 30 Tagen aktiv waren und in wie vielen Wochen der Rückstau bei diesem Tempo weg ist. Das Fragen-Log zeigt je Konversation die Marke „Expert:innen n/2“, einen Filter dazu und aufklappbar Ränge, Mülleimer und Feedback mit Namen. Prüfer:innen sehen davon nichts; am Feedback-Feld steht jetzt, dass System-Admins es mit Namen sehen. Datenschutzerklärung DE/EN ergänzt. **Warum:** So ist erkennbar, ob mehr Expert:innen nötig sind. |
 | v0.132.0 | **Auswertung: Balken statt Glockenkurve bei der Nützlichkeit.** Je Variante eine eigene Zeile, je Note (halbe Schritte) ein Balken mit der Anzahl der Konversationen, dazu Ø und σ. **Warum:** Die Glockenkurve zeigte nur Ø und σ, nicht die einzelnen Noten, und bei ein oder zwei Werten nur eine Linie. Der Ø Rang behält die Kurve. |

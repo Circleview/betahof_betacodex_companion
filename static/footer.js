@@ -3,8 +3,7 @@ import { createTurnstileWidget } from '/turnstile.js';
 
 let currentVersion = '';
 // Backlog #75: Feature-Schalter serverseitig (EMBED_ENABLED-Env), damit der
-// Footer-Link auch während der Early-Access-Testphase komplett unsichtbar
-// bleibt - siehe app/main.py get_version().
+// Footer-Link ohne gesetzten Wert komplett unsichtbar bleibt - siehe app/main.py get_version().
 let embedEnabled = false;
 
 function buildLink(href, text, className) {

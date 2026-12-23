@@ -498,96 +498,44 @@ def admin_client(anon_client):
     return anon_client
 
 
-# Backlog #114: Early-Access-Passwort für die Produktivumgebung. Ohne
-# gesetztes EARLY_ACCESS_PASSWORD (Standardfall, entspricht Dev/Stabil) bleibt
-# die App komplett unangetastet - das deckt sich implizit mit ALLEN anderen
-# Tests in dieser Datei, die diesen Wert nie setzen. Die folgenden Tests
-# prüfen gezielt das Verhalten, wenn der Wert gesetzt ist.
-
-
-def test_early_access_inactive_by_default_leaves_app_fully_accessible(anon_client):
-    assert anon_client.get("/").status_code == 200
-    assert anon_client.get("/api/sources").status_code == 200
-
-
-def test_early_access_blocks_pages_when_password_set(anon_client, monkeypatch):
+def test_gate_removed_pages_stay_open_even_with_old_password_env(anon_client, monkeypatch):
+    # Die Early-Access-Sperre ist ausgebaut: eine alte Variable in der .env
+    # bleibt wirkungslos.
     monkeypatch.setenv("EARLY_ACCESS_PASSWORD", "geheim123")
+
+    response = anon_client.get("/")
+    assert response.status_code == 200
+    assert "early-access-form" not in response.text
+
+    sources = anon_client.get("/api/sources")
+    assert sources.status_code == 200
+    assert isinstance(sources.json(), (list, dict))
+
+
+@pytest.mark.parametrize("password_env", [None, "geheim123"])
+def test_gate_removed_login_endpoint_is_gone(anon_client, monkeypatch, password_env):
+    if password_env:
+        monkeypatch.setenv("EARLY_ACCESS_PASSWORD", password_env)
+
+    response = anon_client.post("/api/early-access", json={"password": "geheim123"})
+
+    assert response.status_code in (404, 405)
+    assert "early_access" not in response.headers.get("set-cookie", "")
+
+
+@pytest.mark.parametrize("path", ["/early-access.html", "/early-access.js"])
+def test_gate_removed_static_files_are_404(anon_client, path):
+    assert anon_client.get(path).status_code == 404
+
+
+def test_gate_removed_old_cookie_is_ignored(anon_client, monkeypatch):
+    monkeypatch.setenv("EARLY_ACCESS_PASSWORD", "geheim123")
+    anon_client.cookies.set("early_access", "xyz")
 
     response = anon_client.get("/")
 
     assert response.status_code == 200
-    assert 'id="early-access-form"' in response.text
-
-
-def test_early_access_exempts_gate_assets(anon_client, monkeypatch):
-    # Ohne diese Ausnahmen wuerde die Middleware auch fuer diese Assets die
-    # Gate-Seite (HTML) statt ihres eigentlichen Inhalts ausliefern - das
-    # Freischalt-Formular selbst waere dann funktionslos (kaputtes JS/CSS/i18n).
-    monkeypatch.setenv("EARLY_ACCESS_PASSWORD", "geheim123")
-
-    js_response = anon_client.get("/early-access.js")
-    assert js_response.status_code == 200
-    assert "early-access-form" in js_response.text
-    assert "<html" not in js_response.text.lower()
-
-    css_response = anon_client.get("/style.css")
-    assert css_response.status_code == 200
-    assert ".error-page" in css_response.text
-
-    i18n_response = anon_client.get("/i18n/de.json")
-    assert i18n_response.status_code == 200
-    assert i18n_response.json()["earlyAccess.heading"] == "Geschlossener Testzugang"
-
-
-def test_early_access_wrong_password_is_rejected(anon_client, monkeypatch):
-    monkeypatch.setenv("EARLY_ACCESS_PASSWORD", "geheim123")
-
-    response = anon_client.post("/api/early-access", json={"password": "falsch"})
-
-    assert response.status_code == 401
-
-
-def test_early_access_correct_password_unlocks_subsequent_requests(anon_client, monkeypatch):
-    monkeypatch.setenv("EARLY_ACCESS_PASSWORD", "geheim123")
-
-    unlock_response = anon_client.post("/api/early-access", json={"password": "geheim123"})
-    assert unlock_response.status_code == 204
-
-    # Dieselbe TestClient-Instanz behält das gesetzte Cookie über den
-    # nächsten Request hinweg bei - genau das Verhalten eines echten Browsers.
-    response = anon_client.get("/")
-    assert response.status_code == 200
-    assert 'id="early-access-form"' not in response.text
-
-
-def test_early_access_rate_limits_repeated_wrong_attempts(anon_client, monkeypatch):
-    monkeypatch.setenv("EARLY_ACCESS_PASSWORD", "geheim123")
-
-    for _ in range(5):
-        response = anon_client.post("/api/early-access", json={"password": "falsch"})
-        assert response.status_code == 401
-
-    response = anon_client.post("/api/early-access", json={"password": "falsch"})
-
-    assert response.status_code == 429
-
-
-def test_early_access_exempts_magic_link_verification(anon_client, monkeypatch):
-    """Regression-Schutz (2026-08-02): ohne diese Ausnahme fing die Early-
-    Access-Sperre auch /api/auth/verify ab, BEVOR der Token geprueft wurde -
-    wer noch kein Early-Access-Cookie hatte (praktisch jeder erste Klick auf
-    einen frisch verschickten Login-/Einladungslink) bekam statt der echten
-    Anmeldung die Passwort-Gate-Seite gezeigt, waehrend die URL weiterhin den
-    Auth-Token als Query-Parameter enthielt - ein Muster, das Chromes
-    Safe-Browsing-Heuristik als Phishing eingestuft hat."""
-    users.invite_user("neu@example.org", users.QUELLEN_PFLEGER, invited_by="test-bootstrap")
-    token = auth.create_magic_link_token("neu@example.org", auth.LOGIN_LINK_MAX_AGE_SECONDS)
-    monkeypatch.setenv("EARLY_ACCESS_PASSWORD", "geheim123")
-
-    response = anon_client.get(f"/api/auth/verify?token={token}", follow_redirects=False)
-
-    assert response.status_code == 307
-    assert auth.SESSION_COOKIE_NAME in anon_client.cookies
+    assert "early-access-form" not in response.text
 
 
 def test_add_source_creates_chunks(client):
@@ -5572,7 +5520,7 @@ def test_get_version_returns_a_string(client):
 
 # Backlog #75: Embed-Snippet für die Konversationsansicht. Ohne gesetztes
 # EMBED_ENABLED (Standardfall) bleibt /embed.html unerreichbar und der Footer-
-# Link unsichtbar - analog zum Early-Access-Muster. Die "...by_default"-Tests
+# Link unsichtbar - ohne Schalter kein Widget. Die "...by_default"-Tests
 # unten setzen den Wert bewusst per monkeypatch.delenv explizit auf "nicht
 # gesetzt", statt sich (wie ursprünglich) auf eine zufällig leere Ambient-
 # Umgebungsvariable zu verlassen - Bug (2026-08-29): schlug plötzlich fehl,
@@ -5629,44 +5577,6 @@ def test_other_pages_stay_denied_even_when_embed_enabled(client, monkeypatch):
     assert "frame-ancestors 'none'" in response.headers["Content-Security-Policy"]
 
 
-# Nutzerwunsch (2026-09-04): das Embed-Widget soll auch nutzbar sein, OHNE
-# die Early-Access-Sperre aufzuheben - vorher fing enforce_early_access
-# /embed.html und alle seine JS-/API-Abhängigkeiten ab, obwohl EMBED_ENABLED
-# und EARLY_ACCESS_PASSWORD technisch unabhängige Schalter sind.
-
-
-def test_embed_page_reachable_without_early_access_unlock(anon_client, monkeypatch):
-    monkeypatch.setenv("EMBED_ENABLED", "true")
-    monkeypatch.setenv("EARLY_ACCESS_PASSWORD", "geheim123")
-
-    response = anon_client.get("/embed.html")
-
-    assert response.status_code == 200
-    assert 'id="question-form"' in response.text
-
-
-def test_embed_static_dependencies_exempt_from_early_access(anon_client, monkeypatch):
-    monkeypatch.setenv("EMBED_ENABLED", "true")
-    monkeypatch.setenv("EARLY_ACCESS_PASSWORD", "geheim123")
-
-    for path in (
-        "/question.js",
-        "/markdown.js",
-        "/auth.js",
-        "/turnstile.js",
-        "/speech.js",
-        "/ndjson-stream.js",
-        "/conversation-handoff.js",
-    ):
-        response = anon_client.get(path)
-        assert response.status_code == 200, path
-        assert "early-access-form" not in response.text, path
-
-    favicon_response = anon_client.get("/icons/favicon.png")
-    assert favicon_response.status_code == 200
-    assert favicon_response.headers["content-type"].startswith("image/")
-
-
 def _embed_script_paths() -> set[str]:
     """Alle JS-Pfade, die /embed.html lädt - direkt per <script src> und
     transitiv über statische `import ... from '/x.js'` und dynamisches
@@ -5686,12 +5596,10 @@ def _embed_script_paths() -> set[str]:
     return found
 
 
-def test_embed_script_imports_exempt_from_early_access(anon_client, monkeypatch):
-    # Regression (Idee 313ad93d): /source-lang.js und /answer-feedback.js
-    # fehlten in der Ausnahmeliste, obwohl question.js sie importiert - die
-    # Pfade werden darum aus den Imports abgeleitet, nicht von Hand gepflegt.
+def test_embed_script_imports_reachable(anon_client, monkeypatch):
+    # Regression (Idee 313ad93d): die Pfade werden aus den Imports von
+    # question.js abgeleitet, nicht von Hand gepflegt.
     monkeypatch.setenv("EMBED_ENABLED", "true")
-    monkeypatch.setenv("EARLY_ACCESS_PASSWORD", "geheim123")
 
     paths = _embed_script_paths()
     assert {"/question.js", "/source-lang.js", "/answer-feedback.js", "/source-edit.js"} <= paths
@@ -5699,41 +5607,10 @@ def test_embed_script_imports_exempt_from_early_access(anon_client, monkeypatch)
     for path in sorted(paths):
         response = anon_client.get(path)
         assert response.status_code == 200, path
-        assert "early-access-form" not in response.text, path
 
-
-def test_embed_api_dependencies_exempt_from_early_access(anon_client, monkeypatch):
-    monkeypatch.setenv("EMBED_ENABLED", "true")
-    monkeypatch.setenv("EARLY_ACCESS_PASSWORD", "geheim123")
-
-    assert anon_client.get("/api/turnstile-config").status_code == 200
-    assert anon_client.get("/api/auth/whoami").status_code == 200
-    assert anon_client.get("/api/sources").status_code == 200
-
-    # /api/ask, /api/speech und /api/answer-feedback sind POST-only - ein GET
-    # darauf erreicht bei tatsächlichem Durchlassen trotzdem das FastAPI-
-    # Routing (404/405 statt der immer-200 Gate-Seite mit Formular).
-    for path in ("/api/ask", "/api/speech", "/api/answer-feedback", "/api/track"):
-        response = anon_client.get(path)
-        assert 'id="early-access-form"' not in response.text, path
-
-
-def test_embed_exemption_stays_narrow(anon_client, monkeypatch):
-    # Regression-Schutz für die bewusste Entscheidung (2026-09-04): das
-    # "Vollständig öffnen"-Icon im Embed-Widget soll für anonyme
-    # Besucher:innen weiterhin auf der Early-Access-Gate-Seite landen, statt
-    # den kompletten Companion mit freizuschalten.
-    monkeypatch.setenv("EMBED_ENABLED", "true")
-    monkeypatch.setenv("EARLY_ACCESS_PASSWORD", "geheim123")
-
-    index_response = anon_client.get("/")
-    assert 'id="early-access-form"' in index_response.text
-
-    import_response = anon_client.get("/import.html")
-    assert 'id="early-access-form"' in import_response.text
-
-    handoff_response = anon_client.get("/api/conversation-handoff/some-token")
-    assert 'id="early-access-form"' in handoff_response.text
+    favicon_response = anon_client.get("/icons/favicon.png")
+    assert favicon_response.status_code == 200
+    assert favicon_response.headers["content-type"].startswith("image/")
 
 
 def test_get_turnstile_config_returns_configured_site_key(client, monkeypatch):
@@ -11274,9 +11151,7 @@ def test_handoff_rejects_invalid_log_id_and_rating(client):
         assert res.status_code == 422, extra
 
 
-def test_answer_rating_endpoint_exempt_from_early_access(anon_client, monkeypatch):
-    # Wie /api/answer-feedback: ohne Ausnahme bekäme der POST die Gate-Seite (200).
-    monkeypatch.setenv("EARLY_ACCESS_PASSWORD", "geheim123")
+def test_answer_rating_endpoint_reachable_anonymously(anon_client, monkeypatch):
     monkeypatch.delenv("ANSWER_VARIANTS_ENABLED", raising=False)
     assert anon_client.post("/api/answer-rating", json={"log_id": "a" * 32, "rating": 3}).status_code == 404
 
@@ -11507,11 +11382,10 @@ def test_access_log_filter_drops_track_but_keeps_other_paths():
     assert f.filter(rec("/api/ask")) is True
 
 
-def test_track_endpoint_and_script_reachable_with_early_access(anon_client, monkeypatch):
-    monkeypatch.setenv("EARLY_ACCESS_PASSWORD", "geheim123")
+def test_track_endpoint_and_script_reachable_anonymously(anon_client):
     assert anon_client.post("/api/track", json={"event": "cite_open"}).status_code == 204
     response = anon_client.get("/source-tracking.js")
-    assert response.status_code == 200 and "early-access-form" not in response.text
+    assert response.status_code == 200
 
 
 def test_source_tracking_summary_requires_system_admin(anon_client):

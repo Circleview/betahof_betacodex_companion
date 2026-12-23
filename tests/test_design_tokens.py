@@ -143,13 +143,10 @@ def test_style_css_imports_fonts_first():
     assert CSS.lstrip().startswith('@import url("fonts/fonts.css");')
 
 
-def test_fonts_served_over_http_even_with_early_access_gate(monkeypatch):
-    monkeypatch.setenv("EARLY_ACCESS_PASSWORD", "geheim123")
+def test_fonts_served_over_http():
     c = TestClient(main_module.app)
     css = c.get("/fonts/fonts.css")
     assert css.status_code == 200 and css.headers["content-type"].startswith("text/css")
-    gate = c.get("/fonts/Inter/OFL.txt")
-    assert gate.headers["content-type"].startswith("text/html")
     for u in _font_urls():
         r = c.get("/fonts/" + u.removeprefix("./"))
         assert r.status_code == 200, u
@@ -175,7 +172,7 @@ def test_no_hard_coded_colors_outside_tokens():
 
 
 PAGE_TITLE_FILES = ["import", "explore", "creative", "costs", "changelog", "question-log", "evaluation", "users", "mcp",
-                    "404", "datenschutz", "privacy", "impressum", "legal-notice", "early-access"]
+                    "404", "datenschutz", "privacy", "impressum", "legal-notice"]
 
 
 @pytest.mark.parametrize("name", PAGE_TITLE_FILES)
@@ -364,7 +361,7 @@ def test_band_pages_wrap_title_in_colored_band(page, color):
         assert 'class="creative-steps"' in m.group(1)
 
 
-@pytest.mark.parametrize("page", ["costs", "mcp", "users", "question-log", "changelog", "datenschutz", "privacy", "impressum", "legal-notice", "404", "early-access", "embed", "index"])
+@pytest.mark.parametrize("page", ["costs", "mcp", "users", "question-log", "changelog", "datenschutz", "privacy", "impressum", "legal-notice", "404", "embed", "index"])
 def test_other_pages_have_no_band_markup(page):
     assert "page-band" not in (STATIC / f"{page}.html").read_text(encoding="utf-8")
 
@@ -466,8 +463,7 @@ def test_icon_files_exist_with_expected_sizes_and_manifest_matches():
     assert by_src["/icons/favicon.svg"] == {"src": "/icons/favicon.svg", "sizes": "any", "type": "image/svg+xml"}
 
 
-def test_favicon_svg_reachable_with_early_access_gate(monkeypatch):
-    monkeypatch.setenv("EARLY_ACCESS_PASSWORD", "geheim123")
+def test_favicon_svg_reachable():
     r = TestClient(main_module.app).get("/icons/favicon.svg")
     assert r.status_code == 200 and r.headers["content-type"].startswith("image/svg+xml")
 

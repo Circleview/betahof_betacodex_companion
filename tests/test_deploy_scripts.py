@@ -89,7 +89,6 @@ class Env:
         self._stub(
             "curl",
             'echo "curl $*" >> "$LOG"\n'
-            'case " $* " in *" @- "*) echo "curl-stdin $(cat)" >> "$LOG";; esac\n'
             'case "$*" in *api/version*) [ -f "$STUBS/unhealthy" ] && exit 22; cat "$STUBS/version_resp";; esac\n'
             "exit 0",
         )
@@ -236,15 +235,13 @@ def test_deploy_target_blue_uses_port_8000(env):
     assert "sudo -n /usr/local/sbin/companion-farbe blue" in log
 
 
-def test_deploy_password_via_stdin_not_argument(env):
+def test_deploy_ignores_legacy_password_in_env(env):
     env.setup(env_pw="Sup3rGeheim")
     r, log = env.run("v0.2.0")
     assert r.returncode == 0, r.stdout + r.stderr
-    assert "curl-stdin" in log and "Sup3rGeheim" in log
-    for line in log.splitlines():
-        if line.startswith("curl "):
-            assert "Sup3rGeheim" not in line
-    assert "Sup3rGeheim" not in r.stdout + r.stderr
+    assert "/api/early-access" not in log
+    assert "Sup3rGeheim" not in log + r.stdout + r.stderr
+    assert "http://127.0.0.1:8001/api/version" in log
 
 
 def test_deploy_health_failure_rolls_back(env):
@@ -325,10 +322,6 @@ def test_deploy_sh_static_rules():
             or c.startswith("/usr/bin/systemctl stop"), c
     assert "BASE=/home/betacodex" in t
     assert "${BASE" not in t.split("BASE=/home/betacodex")[0]  # BASE nicht aus der Umgebung
-    assert "--data @-" in t
-    for line in t.splitlines():
-        if "curl" in line and not line.lstrip().startswith("#"):
-            assert "early_access_password" not in line.split("curl", 1)[1]
 
 
 def test_wrapper_static_rules():
