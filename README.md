@@ -550,7 +550,9 @@ Konversation, wird sie dort nahtlos fortgesetzt (kurzlebiges,
 einmal abrufbares Server-Handoff statt dauerhafter Speicherung, da
 `sessionStorage` pro Tab/Browsing-Context isoliert ist). Dieselbe
 Übergabe greift auch beim "Quelle ansehen/bearbeiten"-Link einer
-Zitatangabe, der ebenfalls in einem neuen Tab landet.
+Zitatangabe, der ebenfalls in einem neuen Tab landet. Der Handoff-Speicher
+ist global (20 MB) und je Adresse (IPv6 als /64, 2 MB) begrenzt; Restrisiko:
+viele verschiedene Adressen können die globale Grenze gemeinsam füllen.
 
 Das generierte `<iframe>`-Snippet passt sich dynamisch zur
 Einbettungsumgebung an: die Breite füllt per CSS den verfügbaren Platz bis

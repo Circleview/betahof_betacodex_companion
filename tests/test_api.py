@@ -1877,6 +1877,7 @@ def test_conversation_handoff_owner_share_is_per_ipv6_prefix(client, monkeypatch
 
 
 def test_conversation_handoff_owner_share_does_not_block_other_owner(monkeypatch):
+    monkeypatch.setattr(conversation_handoff, "_store", {})
     monkeypatch.setattr(conversation_handoff, "MAX_BYTES_PER_OWNER", 100)
     conversation_handoff.create(_HO_HIST, None, 100, "a")
     with pytest.raises(conversation_handoff.StoreFull):
@@ -1885,6 +1886,7 @@ def test_conversation_handoff_owner_share_does_not_block_other_owner(monkeypatch
 
 
 def test_conversation_handoff_owner_share_freed_by_pop_and_expiry(monkeypatch):
+    monkeypatch.setattr(conversation_handoff, "_store", {})
     fake_now = [0.0]
     monkeypatch.setattr(conversation_handoff, "_now", lambda: fake_now[0])
     monkeypatch.setattr(conversation_handoff, "MAX_BYTES_PER_OWNER", 100)
@@ -1898,6 +1900,7 @@ def test_conversation_handoff_owner_share_freed_by_pop_and_expiry(monkeypatch):
 
 
 def test_conversation_handoff_owner_share_limit_is_exact(monkeypatch):
+    monkeypatch.setattr(conversation_handoff, "_store", {})
     monkeypatch.setattr(conversation_handoff, "MAX_BYTES_PER_OWNER", 100)
     conversation_handoff.create(_HO_HIST, None, 60, "a")
     conversation_handoff.create(_HO_HIST, None, 40, "a")  # genau 100: erlaubt
