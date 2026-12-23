@@ -45,6 +45,12 @@ Assistent das offen, statt zu spekulieren.
 
 ## Was der Assistent kann
 
+### Navigation
+
+Unter jedem Symbol der Kopfzeile steht ein kurzes Wort (DE/EN), weil es am Handy keinen Tooltip gibt. Beim
+Herunterscrollen blendet die kompakte Kopfzeile die Wörter aus. Lange Nutzernamen sind gekürzt; voll steht der
+Name im Konto-Menü. Passt die Leiste nicht in eine Zeile, liegen weitere Bereiche im Menü „Mehr“.
+
 ### Fragen & Antworten
 
 - Chat-Oberfläche, Antworten erscheinen als Stream Wort für Wort statt

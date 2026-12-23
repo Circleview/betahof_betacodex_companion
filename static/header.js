@@ -146,15 +146,15 @@ const MORE_ICON =
 // more: Idee dce2e57f - wandert der Eintrag, sobald die Leiste nicht in
 // eine Zeile passt (syncNavCollapse), aus der Leiste in das "Mehr"-Menü (siehe nav-more.js); am Desktop bleibt er in der Leiste.
 const NAV_LINKS = [
-  { id: 'conversation-link', href: '/', icon: CONVERSATION_ICON, titleKey: 'index.viewConversation', gated: false },
-  { id: 'creative-link', href: '/creative.html', icon: CREATIVE_ICON, titleKey: 'index.viewCreative', gated: false },
-  { id: 'explore-link', href: '/explore.html', icon: EXPLORE_ICON, titleKey: 'index.viewExplore', gated: false, more: true },
-  { id: 'import-link', href: '/import.html', icon: IMPORT_ICON, titleKey: 'index.viewSources', gated: false, badge: true },
-  { id: 'question-log-link', href: '/question-log.html', icon: QUESTION_LOG_ICON, titleKey: 'index.viewQuestionLog', gated: 'system_admin', more: true },
-  { id: 'changelog-link', href: '/changelog.html', icon: CHANGELOG_ICON, titleKey: 'index.viewChangelog', gated: 'quellen_pfleger', more: true },
-  { id: 'varianten-link', href: '/varianten', icon: VARIANTEN_ICON, titleKey: 'index.viewVarianten', gated: 'system_admin', more: true },
-  { id: 'answer-review-link', href: '/answer-review.html', icon: ANSWER_REVIEW_ICON, titleKey: 'index.viewAnswerReview', gated: 'antwort_pruefer', more: true },
-  { id: 'evaluation-link', href: '/evaluation.html', icon: EVALUATION_ICON, titleKey: 'index.viewEvaluation', gated: 'system_admin', more: true },
+  { id: 'conversation-link', href: '/', icon: CONVERSATION_ICON, titleKey: 'index.viewConversation', gated: false, wordKey: 'nav.word.conversation' },
+  { id: 'creative-link', href: '/creative.html', icon: CREATIVE_ICON, titleKey: 'index.viewCreative', gated: false, wordKey: 'nav.word.creative' },
+  { id: 'explore-link', href: '/explore.html', icon: EXPLORE_ICON, titleKey: 'index.viewExplore', gated: false, more: true, wordKey: 'nav.word.explore' },
+  { id: 'import-link', href: '/import.html', icon: IMPORT_ICON, titleKey: 'index.viewSources', gated: false, badge: true, wordKey: 'nav.word.sources' },
+  { id: 'question-log-link', href: '/question-log.html', icon: QUESTION_LOG_ICON, titleKey: 'index.viewQuestionLog', gated: 'system_admin', more: true, wordKey: 'nav.word.questions' },
+  { id: 'changelog-link', href: '/changelog.html', icon: CHANGELOG_ICON, titleKey: 'index.viewChangelog', gated: 'quellen_pfleger', more: true, wordKey: 'nav.word.changes' },
+  { id: 'varianten-link', href: '/varianten', icon: VARIANTEN_ICON, titleKey: 'index.viewVarianten', gated: 'system_admin', more: true, wordKey: 'nav.word.variants' },
+  { id: 'answer-review-link', href: '/answer-review.html', icon: ANSWER_REVIEW_ICON, titleKey: 'index.viewAnswerReview', gated: 'antwort_pruefer', more: true, wordKey: 'nav.word.review' },
+  { id: 'evaluation-link', href: '/evaluation.html', icon: EVALUATION_ICON, titleKey: 'index.viewEvaluation', gated: 'system_admin', more: true, wordKey: 'nav.word.stats' },
 ];
 
 // Gleiches Warndreieck-Motiv wie das bestehende Vorbild für fehlgeschlagene
@@ -167,6 +167,14 @@ const NAV_WARNING_BADGE_ICON =
   '<circle cx="12" cy="17" r="0.6" fill="currentColor" stroke="none"></circle>' +
   '</svg>';
 
+// Kurzes Wort unter dem Kreis (Idee be0d439f): am Handy gibt es keinen Tooltip. aria-label nennt den Bereich schon.
+function navWord() {
+  const word = document.createElement('span');
+  word.className = 'nav-word';
+  word.setAttribute('aria-hidden', 'true');
+  return word;
+}
+
 function buildNavLink({ id, href, icon, gated, badge, more }) {
   const a = document.createElement('a');
   a.id = id;
@@ -174,6 +182,7 @@ function buildNavLink({ id, href, icon, gated, badge, more }) {
   if (gated) a.classList.add('hidden');
   if (more) a.classList.add('nav-more-item');
   a.innerHTML = icon;
+  a.appendChild(navWord());
   if (badge) {
     const badgeEl = document.createElement('span');
     badgeEl.id = `${id}-badge`;
@@ -207,18 +216,20 @@ async function updateBrokenLinksBadge(visible) {
 }
 
 function applyNavTexts() {
-  NAV_LINKS.forEach(({ id, titleKey }) => {
+  NAV_LINKS.forEach(({ id, titleKey, wordKey }) => {
     const el = document.getElementById(id);
     if (!el) return;
     const label = t(titleKey);
     el.title = label;
     el.setAttribute('aria-label', label);
+    el.querySelector('.nav-word').textContent = t(wordKey);
   });
   document.querySelector('.header-actions')?.setAttribute('aria-label', t('nav.main'));
   const moreButton = document.getElementById('nav-more-button');
   if (moreButton) {
     moreButton.title = t('nav.moreTitle');
     moreButton.setAttribute('aria-label', t('nav.moreTitle'));
+    moreButton.querySelector('.nav-word').textContent = t('nav.more');
   }
   document.getElementById('nav-more-menu')?.setAttribute('aria-label', t('nav.moreTitle'));
   syncMoreMenu();
@@ -328,6 +339,7 @@ function renderHeaderShell() {
   moreButton.setAttribute('aria-haspopup', 'true');
   moreButton.setAttribute('aria-controls', 'nav-more-menu');
   moreButton.innerHTML = MORE_ICON;
+  moreButton.appendChild(navWord());
   const moreMenu = document.createElement('div');
   moreMenu.id = 'nav-more-menu';
   moreMenu.className = 'popover nav-more-menu';

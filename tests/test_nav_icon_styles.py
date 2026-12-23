@@ -1,6 +1,7 @@
 """Idee dce2e57f: Jedes Kopfzeilen-Icon aus NAV_LINKS braucht die gemeinsame
 Kreis-Regel in style.css - fehlte sie (Testbereich-Link), erschien das Icon
 blau und ohne Rahmen."""
+import json
 import re
 from pathlib import Path
 

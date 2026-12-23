@@ -531,7 +531,30 @@ header h1 {
   display: flex;
   align-items: center;
   gap: 1.25rem;
+  /* Bricht die Leiste um (320 px), braucht das Wort unter der oberen Zeile Platz. */
+  row-gap: 1.6rem;
   flex-wrap: wrap;
+}
+
+/* Idee be0d439f: kurzes Wort unter jedem Navigationskreis. Absolut, damit die Kreise (und die Messung in
+   nav-more.js) ihre Breite behalten. Gleiche Schrift und Höhe wie der Nutzername unter dem Anmelde-Symbol. */
+.nav-word {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  margin-top: 0.35rem;
+  font-size: 0.7rem;
+  font-weight: 400;
+  line-height: 1.2;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+  transition: opacity 0.25s ease;
+}
+
+#site-header.site-header--compact .nav-word {
+  opacity: 0;
+  pointer-events: none;
 }
 
 .auth-widget {
@@ -555,13 +578,13 @@ header h1 {
   position: absolute;
   top: 100%;
   right: 0;
-  /* Nutzerfeedback (2026-08-23): 0.4rem ließ den Namen zu nah am Icon und
-     zu weit oben im Freiraum vor der Trennlinie wirken - 0.75rem
-     zentriert ihn (bei header padding-bottom: 2.1rem auf Mobile, siehe
-     @media weiter unten) mittig zwischen Icon-Unterkante und Trennlinie,
-     ohne diesen Freiraum insgesamt zu vergrößern. */
-  margin-top: 0.75rem;
+  margin-top: 0.35rem;
   font-size: 0.7rem;
+  line-height: 1.2;
+  /* Lange Namen enden vor den Wörtern der Navigation; voll steht der Name im Konto-Menü. */
+  max-width: 6rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--color-text-muted);
   white-space: nowrap;
   pointer-events: none;
@@ -2073,6 +2096,12 @@ button.send-button {
 
   header h1 {
     font-size: 1.25rem;
+  }
+
+  /* Nutzerfeedback (2026-08-23): am Handy mittig zwischen Symbol und Trennlinie. */
+  .nav-word,
+  .auth-username-label {
+    margin-top: 0.6rem;
   }
 
   #frage-bereich {
@@ -8309,7 +8338,7 @@ body:has(#source-list:empty) .site-footer {
 
 /* Leerer Entwurf am Handy niedriger, damit das Anweisungsfeld näher rückt. Beim Erzeugen (readOnly) volle Höhe. */
 @media (max-width: 640px) {
-  #creative-document:placeholder-shown:not(:read-only) {
+  #creative-document:placeholder-shown:not(:read-only):not(:focus) {
     height: 8rem;
   }
 }
@@ -8369,8 +8398,10 @@ body:has(#source-list:empty) .site-footer {
 }
 
 @media (pointer: coarse) and (max-width: 640px) {
-  .header-actions {
-    gap: 0.35rem;
+  /* Eng nur mit Mehr-Menü (vier kurze Wörter). Die volle Leiste behält den weiten Abstand, sonst
+     überlappen die langen Admin-Wörter. */
+  #site-header.site-header--nav-collapsed .header-actions {
+    column-gap: 0.35rem;
   }
 
   #site-header:not(:has(h1)) {
