@@ -228,10 +228,15 @@ export function initI18n() {
     document.addEventListener('pointerdown', passTabLang, true);
     document.addEventListener('click', passTabLang, true);
     initPromise = (async () => {
-      dict = await loadDict(currentLang);
-      applyStaticTranslations();
-      renderLangSwitcher();
-      return dict;
+      try {
+        dict = await loadDict(currentLang);
+        applyStaticTranslations();
+        renderLangSwitcher();
+        return dict;
+      } finally {
+        // style.css versteckt bis hier die Bereiche, die beim Einsetzen der Texte springen.
+        document.documentElement.classList?.add('i18n-ready');
+      }
     })();
   }
   return initPromise;
