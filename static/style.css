@@ -565,6 +565,9 @@ header h1 {
      Containers - ohne column stünde das Popover fälschlich NEBEN statt
      UNTER dem Auth-Button. Auf Desktop (position:absolute) wirkungslos. */
   flex-direction: column;
+  /* So hoch wie die Navigationskreise: der Name darunter steht auf der Grundlinie der Wörter. */
+  min-height: 42px;
+  justify-content: center;
 }
 
 .auth-widget-button--active {
@@ -579,6 +582,8 @@ header h1 {
   top: 100%;
   right: 0;
   margin-top: 0.35rem;
+  /* Die Wörter hängen an der Innenkante der Kreise, also um den 1,5-px-Rand höher. */
+  transform: translateY(-1.5px);
   font-size: 0.7rem;
   line-height: 1.2;
   /* Lange Namen enden vor den Wörtern der Navigation; voll steht der Name im Konto-Menü. */
@@ -8312,16 +8317,16 @@ html:has(.source-edit-dialog[open]) {
 
 /* Bis die Texte stehen (i18n.js setzt i18n-ready), bleiben die springenden Bereiche unsichtbar. Lädt i18n.js nicht,
    macht die verzögerte Animation sie trotzdem sichtbar. */
-html:not(.i18n-ready) main,
-html:not(.i18n-ready) .site-footer {
+html:not(.i18n-ready) #creative-bereich,
+html:not(.i18n-ready) #quellen-liste-bereich {
   visibility: hidden;
   animation: i18n-fallback 0s 3s forwards;
 }
 
 /* Quellenseite: Werkzeugleiste und Liste füllen sich erst nach Anmeldung und Abruf. Was darunter springt, bleibt bis
-   dahin unsichtbar (spätestens 3 s, falls die Liste leer bleibt). */
-body:has(#source-list:empty) #autoren-bereich,
-body:has(#source-list:empty) .site-footer {
+   zum ersten Abruf unsichtbar (import-list.js setzt sources-loaded; ohne Skript nach 3 s). */
+body:not(.sources-loaded):has(#source-list) #autoren-bereich,
+body:not(.sources-loaded):has(#source-list) .site-footer {
   visibility: hidden;
   animation: i18n-fallback 0s 3s forwards;
 }
@@ -8338,7 +8343,7 @@ body:has(#source-list:empty) .site-footer {
 
 /* Leerer Entwurf am Handy niedriger, damit das Anweisungsfeld näher rückt. Beim Erzeugen (readOnly) volle Höhe. */
 @media (max-width: 640px) {
-  #creative-document:placeholder-shown:not(:read-only):not(:focus) {
+  #creative-document:placeholder-shown:not(:read-only) {
     height: 8rem;
   }
 }
@@ -8359,7 +8364,9 @@ body:has(#source-list:empty) .site-footer {
   .auth-widget-button,
   #creative-new-btn,
   .creative-toolbar button,
-  #embed-expand-button {
+  #embed-expand-button,
+  #mic-button,
+  #creative-mic-button {
     min-width: 44px;
     min-height: 44px;
   }

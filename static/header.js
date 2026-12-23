@@ -215,20 +215,25 @@ async function updateBrokenLinksBadge(visible) {
   }
 }
 
+// WCAG 2.5.3: der zugängliche Name enthält das sichtbare Wort.
+function navLabel(word, title) {
+  return title.toLowerCase().includes(word.toLowerCase()) ? title : `${word}: ${title}`;
+}
+
 function applyNavTexts() {
   NAV_LINKS.forEach(({ id, titleKey, wordKey }) => {
     const el = document.getElementById(id);
     if (!el) return;
     const label = t(titleKey);
     el.title = label;
-    el.setAttribute('aria-label', label);
+    el.setAttribute('aria-label', navLabel(t(wordKey), label));
     el.querySelector('.nav-word').textContent = t(wordKey);
   });
   document.querySelector('.header-actions')?.setAttribute('aria-label', t('nav.main'));
   const moreButton = document.getElementById('nav-more-button');
   if (moreButton) {
     moreButton.title = t('nav.moreTitle');
-    moreButton.setAttribute('aria-label', t('nav.moreTitle'));
+    moreButton.setAttribute('aria-label', navLabel(t('nav.more'), t('nav.moreTitle')));
     moreButton.querySelector('.nav-word').textContent = t('nav.more');
   }
   document.getElementById('nav-more-menu')?.setAttribute('aria-label', t('nav.moreTitle'));

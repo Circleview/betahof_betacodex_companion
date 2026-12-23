@@ -703,7 +703,7 @@ async function readAskStream(response, onDelta, onAnswer, onSources) {
       answer: (event) => onAnswer(event.answer, event.log_id),
       sources: (event) => onSources?.(event.sources),
     },
-    t('index.askFailed')
+    t('index.askErrorNetwork') // Stream ohne "done": Verbindung abgebrochen
   );
 }
 
@@ -805,7 +805,7 @@ questionForm.addEventListener('submit', async (e) => {
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
       // 422 liefert detail als Liste von Objekten - dann allgemeine Meldung.
-      const error = new Error(typeof err.detail === 'string' ? err.detail : t('index.askFailed'));
+      const error = new Error(typeof err.detail === 'string' ? err.detail : t(res.status === 422 ? 'index.invalidInput' : 'index.askFailed'));
       error.status = res.status;
       throw error;
     }
@@ -938,6 +938,7 @@ questionForm.addEventListener('submit', async (e) => {
       questionSentInConversation = conversationHistory.length > 0;
       questionInput.value = question;
       pendingViaVoice = viaVoice;
+      setLang(getLang()); // verwirft einen noch ladenden Sprachwechsel
       questionForm.requestSubmit();
     };
     renderAskError(assistantBubble, err, retry);
@@ -946,11 +947,12 @@ questionForm.addEventListener('submit', async (e) => {
     const key = err.status === 429 ? 'index.rateLimited' : err.fromStream ? 'index.askFailed' : null;
     const detectedLang = key && detectTextLanguage(question);
     if (detectedLang && detectedLang !== getLang()) {
-      await setLang(detectedLang);
-      if (getLang() === detectedLang && assistantMessage.isConnected) {
+      // Ohne await: ein hängendes Wörterbuch hielte sonst pendingAsks fest.
+      setLang(detectedLang).then(() => {
+        if (getLang() !== detectedLang || !assistantMessage.isConnected) return;
         renderAskError(assistantBubble, new Error(t(key)), retry);
         showLangSwitchNotice(assistantMessage);
-      }
+      });
     }
   } finally {
     pendingAsks -= 1;

@@ -89,7 +89,7 @@ class RateLimitError extends Error {
 async function responseError(res) {
   const err = await res.json().catch(() => ({}));
   // 422 liefert detail als Liste von Objekten - dann allgemeine Meldung.
-  const message = typeof err.detail === 'string' ? err.detail : t('creative.error');
+  const message = typeof err.detail === 'string' ? err.detail : t(res.status === 422 ? 'index.invalidInput' : 'creative.error');
   const retryAfter = Number(res.headers.get('Retry-After'));
   return res.status === 429 && retryAfter > 0 ? new RateLimitError(message, retryAfter) : new Error(message);
 }
@@ -192,11 +192,12 @@ function startCooldown(seconds) {
 function showError(err) {
   if (err instanceof RateLimitError) {
     startCooldown(err.retryAfterSeconds);
-    return;
+  } else {
+    // fetch wirft bei Netzwerkfehlern einen TypeError (Safari: "Load failed").
+    errorEl.textContent = err instanceof TypeError ? t('index.askErrorNetwork') : err.message || t('creative.error');
+    errorEl.classList.remove('hidden');
   }
-  // fetch wirft bei Netzwerkfehlern einen TypeError (Safari: "Load failed").
-  errorEl.textContent = err instanceof TypeError ? t('index.askErrorNetwork') : err.message || t('creative.error');
-  errorEl.classList.remove('hidden');
+  errorEl.scrollIntoView({ block: 'nearest' });
 }
 
 
@@ -687,7 +688,7 @@ async function submitSectionRevision(index) {
     const doneEvent = await readNdjsonStream(
       res,
       { document: (evt) => { revisedSectionText = evt.document; } },
-      t('creative.error')
+      t('index.askErrorNetwork') // Stream ohne "done": Verbindung abgebrochen
     );
     // Fix (Livegang-Vorbereitung, 2026-09-10): Sprache aus dem tatsächlich
     // überarbeiteten Abschnittstext erkennen, siehe Kommentar bei der
@@ -1108,7 +1109,7 @@ form.addEventListener('submit', async (event) => {
           documentField.value = liveText;
         },
       },
-      t('creative.error')
+      t('index.askErrorNetwork') // Stream ohne "done": Verbindung abgebrochen
     );
 
     // Fix (Livegang-Vorbereitung, 2026-09-10, gemeldeter Bug): Sprache aus
