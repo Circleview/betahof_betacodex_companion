@@ -1026,6 +1026,28 @@ def test_load_full_source_text_does_not_reapply_non_search_filter():
     assert output["appliedSearchQuery"] is None
 
 
+@pytest.mark.parametrize("fetch", [
+    "async () => ({ ok: false, status: 500, json: async () => ({ detail: 'x' }) })",
+    "async () => { throw new TypeError('Failed to fetch'); }",
+], ids=["500", "Abbruch"])
+@pytest.mark.parametrize("name", ["loadSources", "loadFullSourceText"])
+def test_source_loading_survives_server_errors_and_ends_the_loading_state(name, fetch):
+    """Idee be0d439f: kein "full.map is not a function", kein unbehandeltes "Failed to fetch"; Footer und
+    Autor:innen erscheinen auch nach einem Fehler (Klasse sources-loaded)."""
+    func = re.search(rf"async function {name}\b.*?\n\}}", _import_js_source(), re.S).group(0)
+    script = f"""
+let allSources = [];
+let activeFilter = null;
+const classes = [];
+const document = {{ body: {{ classList: {{ add: (c) => classes.push(c) }} }} }};
+function getLang() {{ return 'de'; }}
+global.fetch = {fetch};
+{func}
+{name}().then(() => console.log(JSON.stringify({{ classes }})));
+"""
+    assert _run_node(script) == {"classes": ["sources-loaded"] if name == "loadSources" else []}
+
+
 def test_regression_edit_entry_points_wait_for_full_source_text_before_opening():
     """Gezielter Regressionstest (2026-08-31): seit der zweiphasigen
     Ladereihenfolge (loadSources lädt zuerst ohne Volltext, loadFullSourceText
@@ -5546,7 +5568,7 @@ def test_question_js_handles_list_detail():
     js = _question_js_source()
     assert re.search(r"const ASK_QUESTION_MAX_CHARS = 8000;", js)
     # 422 liefert detail als Liste -> allgemeine Fehlermeldung statt [object Object]
-    assert "typeof err.detail === 'string' ? err.detail : t('index.askFailed')" in js
+    assert "typeof err.detail === 'string' ? err.detail : t(res.status === 422 ? 'index.invalidInput' : 'index.askFailed')" in js
     assert "throw new Error(err.detail || t('index.askError'))" not in js
 
 

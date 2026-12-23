@@ -677,7 +677,7 @@ def _decls(rules, selector):
 
 
 @pytest.mark.parametrize("sel", [".lang-button", ".auth-widget-button", "#creative-new-btn",
-                                 ".creative-toolbar button", "#embed-expand-button"])
+                                 ".creative-toolbar button", "#embed-expand-button", "#mic-button", "#creative-mic-button"])
 def test_touch_targets_are_at_least_44px(sel):
     d = _decls(_media_rules("(pointer: coarse)"), sel)
     assert (d.get("min-width"), d.get("min-height")) == ("44px", "44px")
@@ -717,7 +717,8 @@ def test_author_link_on_warning_tint_meets_aa(row, tokens):
 
 
 def test_empty_creative_draft_is_lower_on_mobile_but_not_while_generating():
-    d = _decls(_media_rules("(max-width: 640px)"), "#creative-document:placeholder-shown:not(:read-only):not(:focus)")
+    # Ohne :focus - sonst schrumpft das Feld beim Tippen auf "Erzeugen" und der Knopf springt unter dem Finger weg.
+    d = _decls(_media_rules("(max-width: 640px)"), "#creative-document:placeholder-shown:not(:read-only)")
     assert d.get("height") == "8rem"
 
 
@@ -729,18 +730,34 @@ def test_unrendered_header_already_has_its_height():
     assert _decls(_media_rules("(pointer: coarse) and (max-width: 640px)"), sel)["min-height"] == "119px"
 
 
+def _assert_hidden_with_fallback(selector):
+    d = _decls(_rules(), selector)
+    assert d.get("visibility") == "hidden", selector
+    assert re.fullmatch(r"i18n-fallback 0s \d+s forwards", d.get("animation", "")), selector
+
+
 def test_hidden_until_translated_with_css_only_fallback():
     css = " ".join(re.sub(r"/\*.*?\*/", "", CSS, flags=re.S).split())
-    for sel in ("html:not(.i18n-ready) main", "html:not(.i18n-ready) .site-footer"):
-        d = _decls(_rules(), sel)
-        assert d.get("visibility") == "hidden", sel
-        assert re.fullmatch(r"i18n-fallback 0s \d+s forwards", d.get("animation", "")), sel
+    for sel in ("html:not(.i18n-ready) #creative-bereich", "html:not(.i18n-ready) #quellen-liste-bereich"):
+        _assert_hidden_with_fallback(sel)
     assert re.search(r"@keyframes i18n-fallback \{ to \{ visibility: visible; \} \}", css)
-    assert not any("i18n-ready" in s and "body" in s for s, _ in _rules())
+    # Nie ganze Seiten: Rechtsseiten und dev_vergleich teilen sich style.css.
+    hidden = [s for s, _ in _rules() if "i18n-ready" in s]
+    assert not any(re.search(r"\bmain\b|body|\.site-footer", s) for s in hidden), hidden
 
 
-def test_import_page_hides_what_jumps_until_the_source_list_is_there():
-    for sel in ("body:has(#source-list:empty) #autoren-bereich", "body:has(#source-list:empty) .site-footer"):
-        d = _decls(_rules(), sel)
-        assert d.get("visibility") == "hidden", sel
-        assert re.fullmatch(r"i18n-fallback 0s \d+s forwards", d.get("animation", "")), sel
+def test_import_page_hides_what_jumps_only_until_the_first_load():
+    for sel in ("body:not(.sources-loaded):has(#source-list) #autoren-bereich",
+                "body:not(.sources-loaded):has(#source-list) .site-footer"):
+        _assert_hidden_with_fallback(sel)
+    assert not any("#source-list:empty" in s for s, _ in _rules())
+
+
+def test_username_shares_the_baseline_of_the_nav_words():
+    # Der Name hängt an .auth-widget: so hoch wie die Navigationskreise (42px), Symbol mittig.
+    d = next(_decls([(s, b)], ".auth-widget") for s, b in _rules() if s == ".auth-widget")
+    assert (d.get("min-height"), d.get("justify-content")) == ("42px", "center")
+
+
+def test_creative_error_is_announced_like_the_question_error():
+    assert re.search(r'<p id="creative-error"[^>]*role="alert"', CREATIVE)

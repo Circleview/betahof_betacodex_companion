@@ -15,7 +15,14 @@ function i18nStub(ui) {
     t: (k, params) => `${ui.lang}:${k}${params ? ` ${JSON.stringify(params)}` : ''}`,
     getLang: () => ui.lang,
     initI18n: async () => {},
-    setLang: async (lang) => { if (ui.hang) await new Promise(() => {}); ui.lang = lang; },
+    // wie i18n.js: der letzte Aufruf gewinnt, die Sprache gilt erst mit geladenem Wörterbuch.
+    setLang: async (lang) => {
+      const request = (ui.request = (ui.request ?? 0) + 1);
+      if (lang === ui.lang) return;
+      if (ui.hang) await new Promise(() => {});
+      await ui.gate;
+      if (request === ui.request) ui.lang = lang;
+    },
     detectTextLanguage: () => ui.detected,
   };
 }
@@ -52,6 +59,7 @@ async function boot({ respond = OK, ui = { lang: 'de', detected: null }, search 
     type: async (text) => { input.value = text; await input.dispatch('input'); await form.requestSubmit(); await tick(); },
     hint: () => dom.byId['question-error'],
     hintShown: () => !dom.byId['question-error'].classList.contains('hidden'),
+    retryButton: () => descendants(bubbles.findLast((b) => b.role === 'assistant').bubble).findLast((e) => String(e.className).includes('retry-button')),
     errorText: () => descendants(bubbles.findLast((b) => b.role === 'assistant').bubble).findLast((e) => e.tagName === 'P')?.textContent,
     notices: () => bubbles.filter((b) => b.role === 'system').map((b) => b.bubble.textContent),
   };
@@ -176,9 +184,45 @@ test('Wörterbuch hängt: die Meldung steht trotzdem sofort da', async () => {
   assert.equal(s.errorText(), 'Server-Text');
 });
 
+test('Wörterbuch hängt: der Absende-Vorgang endet trotzdem (pendingAsks wird frei)', async () => {
+  const s = await boot({ respond: STREAM_ERROR, ui: { lang: 'en', detected: 'de', hang: true } });
+  s.input.value = 'Was ist eine Zelle?';
+  const ended = await Promise.race([s.form.requestSubmit().then(() => 'zu Ende'), tick(300).then(() => 'hängt')]);
+  assert.equal(ended, 'zu Ende');
+});
+
+test('„Erneut versuchen“ vor dem Sprachwechsel: die Sprache wechselt nicht mehr', async () => {
+  let open;
+  const ui = { lang: 'en', detected: 'de', gate: new Promise((r) => { open = r; }) };
+  let n = 0;
+  const s = await boot({ respond: () => (n++ ? OK() : STREAM_ERROR()), ui });
+  s.input.value = 'Was ist eine Zelle?';
+  s.form.requestSubmit();
+  await tick(100);
+  ui.detected = null; // die zweite Antwort löst keinen eigenen Wechsel aus
+  await s.retryButton().dispatch('click');
+  await tick(100);
+  open();
+  await tick(100);
+  assert.equal(ui.lang, 'en');
+  assert.deepEqual(s.notices(), []);
+});
+
+test('Stream endet ohne done: Verbindungsmeldung, nicht KI-Ausfall', async () => {
+  const s = await boot({ respond: () => ndjson({ type: 'delta', text: 'Halb' }) });
+  await s.type('Was ist eine Zelle?');
+  assert.equal(s.errorText(), 'de:index.askErrorNetwork');
+});
+
+test('422: eigene Meldung zur Eingabe', async () => {
+  const s = await boot({ respond: () => new Response('{"detail":[{"msg":"x"}]}', { status: 422 }) });
+  await s.type('Was ist eine Zelle?');
+  assert.equal(s.errorText(), 'de:index.invalidInput');
+});
+
 // --- Kreativ --------------------------------------------------------------
 
-async function creativeError(respond) {
+async function creativeError(respond, spy = () => {}) {
   const dom = installDom();
   installFakeRecognition();
   globalThis.fetch = async (url) => (url === '/api/creative' ? respond() : new Response('{}', { status: 200 }));
@@ -191,6 +235,7 @@ async function creativeError(respond) {
     'source-lang.js': {},
   };
   await importStatic('creative.js');
+  spy(dom.byId['creative-error']);
   dom.byId['creative-instruction'].value = 'Schreib etwas';
   dom.byId['creative-document'].value = 'Alter Text';
   await dom.byId['creative-form'].requestSubmit();
@@ -201,7 +246,8 @@ async function creativeError(respond) {
 
 for (const [name, respond, expected] of [
   ['Netzfehler', () => { throw new TypeError('Failed to fetch'); }, 'index.askErrorNetwork'],
-  ['422 mit detail-Liste', () => new Response('{"detail":[{"msg":"zu lang"}]}', { status: 422 }), 'creative.error'],
+  ['422 mit detail-Liste', () => new Response('{"detail":[{"msg":"zu lang"}]}', { status: 422 }), 'index.invalidInput'],
+  ['Stream ohne done', () => ndjson({ type: 'delta', text: 'Halb' }), 'index.askErrorNetwork'],
   ['Stream-Fehler', STREAM_ERROR, 'Server-Text'],
   ['429 mit Countdown', () => new Response('{"detail":"Zu viele"}', { status: 429, headers: { 'Retry-After': '1' } }), 'creative.rateLimitedCountdown'],
 ]) {
@@ -209,3 +255,9 @@ for (const [name, respond, expected] of [
     assert.equal(await creativeError(respond), expected);
   });
 }
+
+test('Kreativ: die Meldung wird ins Bild gescrollt', async () => {
+  let scrolled = null;
+  await creativeError(STREAM_ERROR, (el) => { el.scrollIntoView = (o) => { scrolled = o; }; });
+  assert.deepEqual(scrolled, { block: 'nearest' });
+});

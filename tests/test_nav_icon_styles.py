@@ -3,7 +3,10 @@ Kreis-Regel in style.css - fehlte sie (Testbereich-Link), erschien das Icon
 blau und ohne Rahmen."""
 import json
 import re
+import subprocess
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -63,7 +66,7 @@ NAV_WORDS = {
     "changelog-link": ("Protokoll", "Changes"),
     "varianten-link": ("Varianten", "Variants"),
     "answer-review-link": ("Bewerten", "Review"),
-    "evaluation-link": ("Auswertung", "Stats"),
+    "evaluation-link": ("Analyse", "Stats"),
 }
 
 
@@ -106,3 +109,35 @@ def test_nav_word_hides_in_compact_header():
 def test_long_user_name_is_cut_off_with_ellipsis():
     body = _rule(".auth-username-label")
     assert "text-overflow: ellipsis" in body and "overflow: hidden" in body and "max-width:" in body
+
+
+@pytest.mark.parametrize("lang", ["de", "en"])
+def test_accessible_name_contains_the_visible_word(lang):
+    """WCAG 2.5.3: wer das sichtbare Wort sagt, trifft den Knopf."""
+    header = (ROOT / "static/header.js").read_text(encoding="utf-8")
+    nav = header[header.index("const NAV_LINKS"):]
+    links = re.findall(r"id: '([\w-]+)'.*?titleKey: '([\w.]+)'.*?wordKey: '([\w.]+)'", nav[:nav.index("];")])
+    links.append(("nav-more-button", "nav.moreTitle", "nav.more"))
+    start = header.index("function navLabel") if "function navLabel" in header else header.index("function applyNavTexts")
+    functions = header[start:header.index("function syncMoreMenu")]
+    dictionary = (ROOT / f"static/i18n/{lang}.json").read_text(encoding="utf-8")
+    script = f"""
+const dict = {dictionary};
+const t = (k) => dict[k];
+const NAV_LINKS = {json.dumps([{"id": i, "titleKey": k, "wordKey": w} for i, k, w in links[:-1]])};
+const els = {{}};
+const make = () => {{ const word = {{}}; const attrs = {{}}; return {{ attrs, setAttribute: (k, v) => {{ attrs[k] = v; }}, querySelector: () => word }}; }};
+const document = {{ getElementById: (id) => (els[id] ??= make()), querySelector: () => null }};
+function syncMoreMenu() {{}}
+function syncNavCollapse() {{}}
+{functions}
+applyNavTexts();
+console.log(JSON.stringify(Object.fromEntries(Object.entries(els).map(([id, e]) => [id, [e.title, e.attrs['aria-label']]]))));
+"""
+    result = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True)
+    got = json.loads(result.stdout)
+    texts = json.loads(dictionary)
+    for element_id, title_key, word_key in links:
+        word, title = texts[word_key], texts[title_key]
+        expected = title if word.lower() in title.lower() else f"{word}: {title}"
+        assert got[element_id] == [title, expected], element_id

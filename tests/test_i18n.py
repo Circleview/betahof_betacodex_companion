@@ -61,3 +61,11 @@ def test_llm_failure_text_is_the_same_for_chat_and_creative(lang):
 )
 def test_explore_empty_says_how_the_network_appears(lang, expected):
     assert json.loads((FRONTEND_I18N_DIR / f"{lang}.json").read_text())["explore.empty"] == expected
+
+
+def test_invalid_input_message_is_neutral_in_both_languages():
+    """Idee be0d439f: 422 ist kein KI-Ausfall."""
+    static = Path(__file__).resolve().parent.parent / "static" / "i18n"
+    texts = {lang: json.loads((static / f"{lang}.json").read_text(encoding="utf-8")) for lang in ("de", "en")}
+    assert texts["de"]["index.invalidInput"] == "Die Eingabe ist ungültig. Bitte prüfe sie und versuche es erneut."
+    assert texts["en"]["index.invalidInput"] == "The input is invalid. Please check it and try again."
