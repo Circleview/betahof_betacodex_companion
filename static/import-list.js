@@ -1017,43 +1017,50 @@ export function setSortMode(mode) {
 export let fullTextReady = null;
 
 export async function loadSources() {
-  const res = await fetch('/api/sources?include_text=false', {
-    headers: { 'X-Lang': getLang() },
-  });
-  if (res.status === 429) {
-    showTooManyRequests();
-    document.getElementById('source-filter-status').classList.remove('hidden');
-    return;
-  }
-  if (!res.ok) return;
-  allSources = await res.json();
-  // Ein aktiver Autor:innen-/Begriffs-/Broken-Links-Filter soll ein
-  // Neuladen (z.B. nach dem Aktualisieren oder Löschen einer Quelle)
-  // überleben, statt stillschweigend auf die ungefilterte Liste
-  // zurückzuspringen.
-  if (activeFilter?.type === 'author') {
-    await applyAuthorFilter(activeFilter.value);
-  } else if (activeFilter?.type === 'term') {
-    await applyTermFilter(activeFilter.value);
-  } else if (activeFilter?.type === 'search') {
-    applySearchFilter(activeFilter.value);
-  } else if (activeFilter?.type === 'broken-links') {
-    applyBrokenLinksFilter();
-  } else {
-    renderSourceList(allSources);
-    state.filteredAuthorEntry = null;
-    state.authorPanelEditMode = false;
-    renderAuthorInfoPanel();
-  }
-  updateBrokenLinksButton();
-  loadTermOverview();
+  try {
+    const res = await fetch('/api/sources?include_text=false', {
+      headers: { 'X-Lang': getLang() },
+    }).catch(() => null);
+    if (!res) return;
+    if (res.status === 429) {
+      showTooManyRequests();
+      document.getElementById('source-filter-status').classList.remove('hidden');
+      return;
+    }
+    if (!res.ok) return;
+    allSources = await res.json();
+    // Ein aktiver Autor:innen-/Begriffs-/Broken-Links-Filter soll ein
+    // Neuladen (z.B. nach dem Aktualisieren oder Löschen einer Quelle)
+    // überleben, statt stillschweigend auf die ungefilterte Liste
+    // zurückzuspringen.
+    if (activeFilter?.type === 'author') {
+      await applyAuthorFilter(activeFilter.value);
+    } else if (activeFilter?.type === 'term') {
+      await applyTermFilter(activeFilter.value);
+    } else if (activeFilter?.type === 'search') {
+      applySearchFilter(activeFilter.value);
+    } else if (activeFilter?.type === 'broken-links') {
+      applyBrokenLinksFilter();
+    } else {
+      renderSourceList(allSources);
+      state.filteredAuthorEntry = null;
+      state.authorPanelEditMode = false;
+      renderAuthorInfoPanel();
+    }
+    updateBrokenLinksButton();
+    loadTermOverview();
 
-  if (currentUserEmail()) fullTextReady = loadFullSourceText();
+    if (currentUserEmail()) fullTextReady = loadFullSourceText();
+  } finally {
+    // Ladezustand endet mit der ersten Antwort, auch bei Fehler (style.css).
+    document.body.classList.add('sources-loaded');
+  }
 }
 
 async function loadFullSourceText() {
-  const res = await fetch('/api/sources', { headers: { 'X-Lang': getLang() } });
-  const full = await res.json();
+  const res = await fetch('/api/sources', { headers: { 'X-Lang': getLang() } }).catch(() => null);
+  const full = await res?.json().catch(() => null);
+  if (!Array.isArray(full)) return;
   const textById = new Map(full.map((s) => [s.id, s.text]));
   allSources.forEach((s) => {
     if (textById.has(s.id)) s.text = textById.get(s.id);

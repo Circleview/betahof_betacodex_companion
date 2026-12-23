@@ -254,6 +254,8 @@ ACCENT_ALLOWED = {
     "#chat-messages .citation-summary-link:hover, .citation-summary-links .citation-summary-link:hover",
     # Idee f92ffd8c: laufende Aufnahme beim Varianten-Feedback, so im Klickdummy abgenommen.
     ".review-feedback-mic.recording", ".review-feedback-live",
+    # Idee be0d439f: Autorenlinks auf der Warnfläche.
+    "#source-list li.source-row--unreachable .link-button:not(.source-title-toggle), .term-overview-sources li.source-row--unreachable .link-button:not(.source-title-toggle)",
 }
 
 
@@ -652,3 +654,110 @@ def test_continue_field_stands_out_on_mobile_and_main_has_no_focus_frame():
 def test_excerpt_links_hidden_while_summary_is_open():
     sel = ".citation-card-summary:not([hidden]) ~ .citation-card-text .citation-excerpt-link"
     assert "display: none" in _field_rule(sel)
+
+
+# --- Idee be0d439f: Bedienung am Handy ---
+def _media_rules(query):
+    """(Selektor, Deklarationen) aller @media-Blöcke mit genau dieser Bedingung."""
+    css = re.sub(r"/\*.*?\*/", "", CSS, flags=re.S)
+    out = []
+    for m in re.finditer(r"@media " + re.escape(query) + r"\s*\{", css):
+        block = _block(css, m.end() - 1)
+        out += [(" ".join(r.group(1).split()), r.group(2)) for r in re.finditer(r"([^{}]+)\{([^{}]*)\}", block)]
+    return out
+
+
+def _decls(rules, selector):
+    """Zusammengeführte Deklarationen aller Regeln, deren Selektorliste `selector` enthält."""
+    out = {}
+    for sel, body in rules:
+        if selector in [s.strip() for s in sel.split(",")]:
+            out.update({k.strip(): v.strip() for k, v in (d.split(":", 1) for d in body.split(";") if ":" in d)})
+    return out
+
+
+@pytest.mark.parametrize("sel", [".lang-button", ".auth-widget-button", "#creative-new-btn",
+                                 ".creative-toolbar button", "#embed-expand-button", "#mic-button", "#creative-mic-button"])
+def test_touch_targets_are_at_least_44px(sel):
+    d = _decls(_media_rules("(pointer: coarse)"), sel)
+    assert (d.get("min-width"), d.get("min-height")) == ("44px", "44px")
+
+
+@pytest.mark.parametrize("sel", [".section-heading-actions .circle-button--sm", ".section-heading-actions .sort-button"])
+def test_import_toolbar_grows_only_its_hit_area(sel):
+    rules = _media_rules("(pointer: coarse)")
+    assert not {"width", "height", "min-width", "min-height"} & _decls(rules, sel).keys()
+    assert _decls(rules, sel).get("position") == "relative"
+    after = _decls(rules, sel + "::after")
+    assert after.get("position") == "absolute" and "content" in after
+    # Feste Maße um die Mitte: unabhängig davon, wie der Browser den 1,5px-Rand rundet. 40px = halber 8px-Abstand je Seite.
+    assert (after.get("width"), after.get("height")) == ("40px", "44px")
+    assert (after.get("top"), after.get("left"), after.get("transform")) == ("50%", "50%", "translate(-50%, -50%)")
+
+
+def test_embed_bar_leaves_room_above_the_chat_on_touch():
+    d = _decls(_media_rules("(pointer: coarse)"), "body:has(#embed-toolbar)")
+    # Gemessene Unterkante der Leiste: 58,4px (0,5rem Abstand + 44px + Polster der Sprachwahl).
+    assert float(d["padding-top"].removesuffix("rem")) * 16 >= 59
+
+
+AUTHOR_LINK = ".link-button:not(.source-title-toggle)"
+
+
+@pytest.mark.parametrize("tokens", [_light, _dark], ids=["hell", "dunkel"])
+@pytest.mark.parametrize("row", ["#source-list li.source-row--unreachable",
+                                 ".term-overview-sources li.source-row--unreachable"])
+def test_author_link_on_warning_tint_meets_aa(row, tokens):
+    selector = f"{row} {AUTHOR_LINK}"
+    assert _decls(_rules(), selector).get("color") == "var(--color-accent-hover)"
+    t = tokens()
+    *tint, alpha = (float(x) for x in re.findall(r"[\d.]+", t["--color-warning-tint"]))
+    surface = tuple(alpha * c + (1 - alpha) * b for c, b in zip(tint, _rgb(t["--color-bg"])))
+    assert contrast(t["--color-accent-hover"], surface) >= 4.5
+
+
+def test_empty_creative_draft_is_lower_on_mobile_but_not_while_generating():
+    # Ohne :focus - sonst schrumpft das Feld beim Tippen auf "Erzeugen" und der Knopf springt unter dem Finger weg.
+    d = _decls(_media_rules("(max-width: 640px)"), "#creative-document:placeholder-shown:not(:read-only)")
+    assert d.get("height") == "8rem"
+
+
+def test_unrendered_header_already_has_its_height():
+    # Gemessene Endhöhen: 66px breit, 117px schmal, 119px mit 44px-Knöpfen.
+    sel = "#site-header:not(:has(h1))"
+    assert re.search(r"min-height:\s*66px", _field_rule(sel))
+    assert _decls(_media_rules("(max-width: 640px)"), sel)["min-height"] == "117px"
+    assert _decls(_media_rules("(pointer: coarse) and (max-width: 640px)"), sel)["min-height"] == "119px"
+
+
+def _assert_hidden_with_fallback(selector):
+    d = _decls(_rules(), selector)
+    assert d.get("visibility") == "hidden", selector
+    assert re.fullmatch(r"i18n-fallback 0s \d+s forwards", d.get("animation", "")), selector
+
+
+def test_hidden_until_translated_with_css_only_fallback():
+    css = " ".join(re.sub(r"/\*.*?\*/", "", CSS, flags=re.S).split())
+    for sel in ("html:not(.i18n-ready) #creative-bereich", "html:not(.i18n-ready) #quellen-liste-bereich"):
+        _assert_hidden_with_fallback(sel)
+    assert re.search(r"@keyframes i18n-fallback \{ to \{ visibility: visible; \} \}", css)
+    # Nie ganze Seiten: Rechtsseiten und dev_vergleich teilen sich style.css.
+    hidden = [s for s, _ in _rules() if "i18n-ready" in s]
+    assert not any(re.search(r"\bmain\b|body|\.site-footer", s) for s in hidden), hidden
+
+
+def test_import_page_hides_what_jumps_only_until_the_first_load():
+    for sel in ("body:not(.sources-loaded):has(#source-list) #autoren-bereich",
+                "body:not(.sources-loaded):has(#source-list) .site-footer"):
+        _assert_hidden_with_fallback(sel)
+    assert not any("#source-list:empty" in s for s, _ in _rules())
+
+
+def test_username_shares_the_baseline_of_the_nav_words():
+    # Der Name hängt an .auth-widget: so hoch wie die Navigationskreise (42px), Symbol mittig.
+    d = next(_decls([(s, b)], ".auth-widget") for s, b in _rules() if s == ".auth-widget")
+    assert (d.get("min-height"), d.get("justify-content")) == ("42px", "center")
+
+
+def test_creative_error_is_announced_like_the_question_error():
+    assert re.search(r'<p id="creative-error"[^>]*role="alert"', CREATIVE)

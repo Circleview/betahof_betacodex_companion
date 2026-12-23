@@ -531,7 +531,30 @@ header h1 {
   display: flex;
   align-items: center;
   gap: 1.25rem;
+  /* Bricht die Leiste um (320 px), braucht das Wort unter der oberen Zeile Platz. */
+  row-gap: 1.6rem;
   flex-wrap: wrap;
+}
+
+/* Idee be0d439f: kurzes Wort unter jedem Navigationskreis. Absolut, damit die Kreise (und die Messung in
+   nav-more.js) ihre Breite behalten. Gleiche Schrift und Höhe wie der Nutzername unter dem Anmelde-Symbol. */
+.nav-word {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  margin-top: 0.35rem;
+  font-size: 0.7rem;
+  font-weight: 400;
+  line-height: 1.2;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+  transition: opacity 0.25s ease;
+}
+
+#site-header.site-header--compact .nav-word {
+  opacity: 0;
+  pointer-events: none;
 }
 
 .auth-widget {
@@ -542,6 +565,9 @@ header h1 {
      Containers - ohne column stünde das Popover fälschlich NEBEN statt
      UNTER dem Auth-Button. Auf Desktop (position:absolute) wirkungslos. */
   flex-direction: column;
+  /* So hoch wie die Navigationskreise: der Name darunter steht auf der Grundlinie der Wörter. */
+  min-height: 42px;
+  justify-content: center;
 }
 
 .auth-widget-button--active {
@@ -555,13 +581,15 @@ header h1 {
   position: absolute;
   top: 100%;
   right: 0;
-  /* Nutzerfeedback (2026-08-23): 0.4rem ließ den Namen zu nah am Icon und
-     zu weit oben im Freiraum vor der Trennlinie wirken - 0.75rem
-     zentriert ihn (bei header padding-bottom: 2.1rem auf Mobile, siehe
-     @media weiter unten) mittig zwischen Icon-Unterkante und Trennlinie,
-     ohne diesen Freiraum insgesamt zu vergrößern. */
-  margin-top: 0.75rem;
+  margin-top: 0.35rem;
+  /* Die Wörter hängen an der Innenkante der Kreise, also um den 1,5-px-Rand höher. */
+  transform: translateY(-1.5px);
   font-size: 0.7rem;
+  line-height: 1.2;
+  /* Lange Namen enden vor den Wörtern der Navigation; voll steht der Name im Konto-Menü. */
+  max-width: 6rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--color-text-muted);
   white-space: nowrap;
   pointer-events: none;
@@ -2073,6 +2101,12 @@ button.send-button {
 
   header h1 {
     font-size: 1.25rem;
+  }
+
+  /* Nutzerfeedback (2026-08-23): am Handy mittig zwischen Symbol und Trennlinie. */
+  .nav-word,
+  .auth-username-label {
+    margin-top: 0.6rem;
   }
 
   #frage-bereich {
@@ -8268,3 +8302,116 @@ html:has(.source-edit-dialog[open]) {
   }
 }
 /* /be8e40ba */
+
+/* Idee be0d439f: kein Layout-Sprung beim Laden. header.js baut die Kopfzeile erst nach Wörterbuch und Anmeldung -
+   bis dahin hält der leere Header seine gemessene Höhe frei. */
+#site-header:not(:has(h1)) {
+  min-height: 66px;
+}
+
+@media (max-width: 640px) {
+  #site-header:not(:has(h1)) {
+    min-height: 117px;
+  }
+}
+
+/* Bis die Texte stehen (i18n.js setzt i18n-ready), bleiben die springenden Bereiche unsichtbar. Lädt i18n.js nicht,
+   macht die verzögerte Animation sie trotzdem sichtbar. */
+html:not(.i18n-ready) #creative-bereich,
+html:not(.i18n-ready) #quellen-liste-bereich {
+  visibility: hidden;
+  animation: i18n-fallback 0s 3s forwards;
+}
+
+/* Quellenseite: Werkzeugleiste und Liste füllen sich erst nach Anmeldung und Abruf. Was darunter springt, bleibt bis
+   zum ersten Abruf unsichtbar (import-list.js setzt sources-loaded; ohne Skript nach 3 s). */
+body:not(.sources-loaded):has(#source-list) #autoren-bereich,
+body:not(.sources-loaded):has(#source-list) .site-footer {
+  visibility: hidden;
+  animation: i18n-fallback 0s 3s forwards;
+}
+
+@keyframes i18n-fallback {
+  to { visibility: visible; }
+}
+
+/* Idee be0d439f: Autorenlinks auf der Warnfläche - Akzentrot lag dort unter 4,5. */
+#source-list li.source-row--unreachable .link-button:not(.source-title-toggle),
+.term-overview-sources li.source-row--unreachable .link-button:not(.source-title-toggle) {
+  color: var(--color-accent-hover);
+}
+
+/* Leerer Entwurf am Handy niedriger, damit das Anweisungsfeld näher rückt. Beim Erzeugen (readOnly) volle Höhe. */
+@media (max-width: 640px) {
+  #creative-document:placeholder-shown:not(:read-only) {
+    height: 8rem;
+  }
+}
+
+/* Idee be0d439f: Tippflächen mindestens 44x44 px auf Touch-Geräten. */
+@media (pointer: coarse) {
+  #conversation-link,
+  #import-link,
+  #explore-link,
+  #creative-link,
+  #question-log-link,
+  #changelog-link,
+  #varianten-link,
+  #answer-review-link,
+  #evaluation-link,
+  .nav-more-button,
+  .lang-button,
+  .auth-widget-button,
+  #creative-new-btn,
+  .creative-toolbar button,
+  #embed-expand-button,
+  #mic-button,
+  #creative-mic-button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .auth-widget-button {
+    justify-content: center;
+  }
+
+  /* Die Knöpfe haben jetzt echte Breite; die größere ::after-Fläche würde in den Nachbarn ragen. */
+  .lang-button::after {
+    content: none;
+  }
+
+  /* Import-Leiste: Layoutbreite bleibt 32 px (sonst blendet import.js mehr Symbole aus), nur die Trefferfläche
+     wächst auf 40x44 px. Feste Maße um die Mitte, weil Browser den 1,5-px-Rand verschieden runden. */
+  .section-heading-actions .circle-button--sm,
+  .section-heading-actions .sort-button {
+    position: relative;
+  }
+
+  .section-heading-actions .circle-button--sm::after,
+  .section-heading-actions .sort-button::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 40px;
+    height: 44px;
+    transform: translate(-50%, -50%);
+  }
+
+  /* Die 44-px-Leiste oben rechts darf den Anfang des Chats nicht verdecken. */
+  body:has(#embed-toolbar) {
+    padding-top: 3.75rem;
+  }
+}
+
+@media (pointer: coarse) and (max-width: 640px) {
+  /* Eng nur mit Mehr-Menü (vier kurze Wörter). Die volle Leiste behält den weiten Abstand, sonst
+     überlappen die langen Admin-Wörter. */
+  #site-header.site-header--nav-collapsed .header-actions {
+    column-gap: 0.35rem;
+  }
+
+  #site-header:not(:has(h1)) {
+    min-height: 119px;
+  }
+}
