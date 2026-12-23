@@ -767,7 +767,7 @@ einen Alteintrag ohne Quellen an, dazu drei Konversationen mit Expertenbewertung
   Unterschiede zu Dev: `ENVIRONMENT` bleibt hier ungesetzt (nicht
   `"development"`), dadurch sind Cookies `Secure` und der
   `X-Robots-Tag` (verhindert sonst die Suchmaschinen-Indexierung)
-  entfällt; die Early-Access-Sperre ist ausgebaut, Turnstile läuft mit einem echten, bei
+  entfällt; Turnstile läuft mit einem echten, bei
   Cloudflare registrierten Schlüsselpaar.
 
 #### Härtung und Deploy-Schlüssel

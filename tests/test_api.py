@@ -528,7 +528,8 @@ def test_gate_removed_static_files_are_404(anon_client, path):
     assert anon_client.get(path).status_code == 404
 
 
-def test_gate_removed_old_cookie_is_ignored(anon_client):
+def test_gate_removed_old_cookie_is_ignored(anon_client, monkeypatch):
+    monkeypatch.setenv("EARLY_ACCESS_PASSWORD", "geheim123")
     anon_client.cookies.set("early_access", "xyz")
 
     response = anon_client.get("/")

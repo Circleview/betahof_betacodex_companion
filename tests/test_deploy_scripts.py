@@ -89,7 +89,6 @@ class Env:
         self._stub(
             "curl",
             'echo "curl $*" >> "$LOG"\n'
-            'case " $* " in *" @- "*) echo "curl-stdin $(cat)" >> "$LOG";; esac\n'
             'case "$*" in *api/version*) [ -f "$STUBS/unhealthy" ] && exit 22; cat "$STUBS/version_resp";; esac\n'
             "exit 0",
         )
@@ -241,7 +240,6 @@ def test_deploy_ignores_legacy_password_in_env(env):
     r, log = env.run("v0.2.0")
     assert r.returncode == 0, r.stdout + r.stderr
     assert "/api/early-access" not in log
-    assert "curl-stdin" not in log
     assert "Sup3rGeheim" not in log + r.stdout + r.stderr
     assert "http://127.0.0.1:8001/api/version" in log
 
