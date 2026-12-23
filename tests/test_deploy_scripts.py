@@ -247,6 +247,16 @@ def test_deploy_password_via_stdin_not_argument(env):
     assert "Sup3rGeheim" not in r.stdout + r.stderr
 
 
+def test_deploy_ignores_legacy_password_in_env(env):
+    env.setup(env_pw="Sup3rGeheim")
+    r, log = env.run("v0.2.0")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "/api/early-access" not in log
+    assert "curl-stdin" not in log
+    assert "Sup3rGeheim" not in log + r.stdout + r.stderr
+    assert "http://127.0.0.1:8001/api/version" in log
+
+
 def test_deploy_health_failure_rolls_back(env):
     env.setup()
     r, log = env.run("v0.2.0", healthy=False)

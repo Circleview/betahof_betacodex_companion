@@ -590,6 +590,45 @@ def test_early_access_exempts_magic_link_verification(anon_client, monkeypatch):
     assert auth.SESSION_COOKIE_NAME in anon_client.cookies
 
 
+def test_gate_removed_pages_stay_open_even_with_old_password_env(anon_client, monkeypatch):
+    # Die Early-Access-Sperre ist ausgebaut: eine alte Variable in der .env
+    # bleibt wirkungslos.
+    monkeypatch.setenv("EARLY_ACCESS_PASSWORD", "geheim123")
+
+    response = anon_client.get("/")
+    assert response.status_code == 200
+    assert "early-access-form" not in response.text
+
+    sources = anon_client.get("/api/sources")
+    assert sources.status_code == 200
+    assert isinstance(sources.json(), (list, dict))
+
+
+@pytest.mark.parametrize("password_env", [None, "geheim123"])
+def test_gate_removed_login_endpoint_is_gone(anon_client, monkeypatch, password_env):
+    if password_env:
+        monkeypatch.setenv("EARLY_ACCESS_PASSWORD", password_env)
+
+    response = anon_client.post("/api/early-access", json={"password": "geheim123"})
+
+    assert response.status_code in (404, 405)
+    assert "early_access" not in response.headers.get("set-cookie", "")
+
+
+@pytest.mark.parametrize("path", ["/early-access.html", "/early-access.js"])
+def test_gate_removed_static_files_are_404(anon_client, path):
+    assert anon_client.get(path).status_code == 404
+
+
+def test_gate_removed_old_cookie_is_ignored(anon_client):
+    anon_client.cookies.set("early_access", "xyz")
+
+    response = anon_client.get("/")
+
+    assert response.status_code == 200
+    assert "early-access-form" not in response.text
+
+
 def test_add_source_creates_chunks(client):
     response = client.post(
         "/api/sources",
