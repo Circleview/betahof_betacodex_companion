@@ -236,17 +236,6 @@ def test_deploy_target_blue_uses_port_8000(env):
     assert "sudo -n /usr/local/sbin/companion-farbe blue" in log
 
 
-def test_deploy_password_via_stdin_not_argument(env):
-    env.setup(env_pw="Sup3rGeheim")
-    r, log = env.run("v0.2.0")
-    assert r.returncode == 0, r.stdout + r.stderr
-    assert "curl-stdin" in log and "Sup3rGeheim" in log
-    for line in log.splitlines():
-        if line.startswith("curl "):
-            assert "Sup3rGeheim" not in line
-    assert "Sup3rGeheim" not in r.stdout + r.stderr
-
-
 def test_deploy_ignores_legacy_password_in_env(env):
     env.setup(env_pw="Sup3rGeheim")
     r, log = env.run("v0.2.0")
@@ -335,10 +324,6 @@ def test_deploy_sh_static_rules():
             or c.startswith("/usr/bin/systemctl stop"), c
     assert "BASE=/home/betacodex" in t
     assert "${BASE" not in t.split("BASE=/home/betacodex")[0]  # BASE nicht aus der Umgebung
-    assert "--data @-" in t
-    for line in t.splitlines():
-        if "curl" in line and not line.lstrip().startswith("#"):
-            assert "early_access_password" not in line.split("curl", 1)[1]
 
 
 def test_wrapper_static_rules():

@@ -7,8 +7,6 @@ tag_re='^v[0-9]+\.[0-9]+\.[0-9]+$'
 [[ "$TAG" =~ $tag_re ]] || { echo "FEHLER: ungueltiger Tag '$TAG'" >&2; exit 1; }
 BASE=/home/betacodex
 ACTIVE_FILE="$BASE/active_color"
-COOKIE_JAR="$(mktemp)"
-trap 'rm -f "$COOKIE_JAR"' EXIT
 current="$(cat "$ACTIVE_FILE")"
 if [ "$current" = "blue" ]; then target="green"; target_port=8001; else target="blue"; target_port=8000; fi
 echo "==> Aktuell aktiv: $current | Deploy-Ziel: $target (Port $target_port), Tag $TAG"
@@ -26,15 +24,10 @@ pip install -q -r requirements.txt
 deactivate
 echo "==> Starte $target neu"
 sudo -n /usr/bin/systemctl restart "betacodex-$target.service"
-# Early-Access-Login (Backlog #114): Passwort nur per stdin an curl, nie als Argument.
-early_access_password="$(grep -m1 '^EARLY_ACCESS_PASSWORD=' "$BASE/shared/.env" | cut -d= -f2-)"
 echo "==> Warte auf Health-Check (bis zu 60s)"
 healthy=false
 for _ in $(seq 1 30); do
-  if [ -n "$early_access_password" ]; then
-    printf '{"password":"%s"}' "$early_access_password" | curl -sf -c "$COOKIE_JAR" -X POST "http://127.0.0.1:$target_port/api/early-access" -H "Content-Type: application/json" --data @- > /dev/null 2>&1 || true
-  fi
-  if response="$(curl -sf -b "$COOKIE_JAR" "http://127.0.0.1:$target_port/api/version" 2>/dev/null)" && printf '%s' "$response" | grep -qF "\"$TAG\""; then healthy=true; break; fi
+  if response="$(curl -sf "http://127.0.0.1:$target_port/api/version" 2>/dev/null)" && printf '%s' "$response" | grep -qF "\"$TAG\""; then healthy=true; break; fi
   sleep 2
 done
 if [ "$healthy" != "true" ]; then echo "FEHLER: $target antwortet nicht auf /api/version - Cutover abgebrochen, $current bleibt live." >&2; sudo -n /usr/bin/systemctl stop "betacodex-$target.service" || true; exit 1; fi

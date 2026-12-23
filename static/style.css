@@ -335,8 +335,7 @@ header {
    Herunterscrollen leicht nach oben mit und bleibt dann dicht am oberen
    Rand (nicht bündig, siehe top-Wert) hängen (position: sticky übernimmt
    beides von allein: das "Mitlaufen" UND das Einrasten, kein JS nötig).
-   Bewusst NICHT auf die schlichten Rechts-/Fehlerseiten (404, Datenschutz,
-   Early-Access) angewendet, die nur den bloßen Marken-Namen ohne Icons
+   Bewusst NICHT auf die schlichten Rechts-/Fehlerseiten (404, Datenschutz) angewendet, die nur den bloßen Marken-Namen ohne Icons
    zeigen. Eigenes Hintergrund nötig, sonst scheint darunter wegscrollender
    Inhalt durch die (nur beim Nicht-Sticky-Zustand unsichtbare) Lücke über
    der Trennlinie.

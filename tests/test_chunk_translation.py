@@ -354,11 +354,6 @@ def test_cache_entry_shape_and_compact_file(anon_client, client, fake):
     assert "\n" not in chunk_translation.FILE.read_text()
 
 
-def test_early_access_exempts_endpoint_and_module(anon_client, monkeypatch):
-    for path in ("/api/chunk-translation", "/source-translation.js"):
-        assert path in main_module._EARLY_ACCESS_EXEMPT_PATHS
-
-
 # ---- Gezeigte Stelle und Zitat (v0.128.2) ----
 LONG = "# Kapitel\nErster Satz im Text. Zweiter Satz mit Beleg. Dritter Satz am Ende."
 EXCERPT, QUOTE = "Zweiter Satz mit Beleg. Dritter Satz am Ende.", "Zweiter Satz mit Beleg."

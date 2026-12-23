@@ -1,6 +1,5 @@
 import contextlib
 import hashlib
-import hmac
 import itertools
 import json
 import logging
@@ -22,7 +21,7 @@ from dotenv import load_dotenv
 from fastapi import BackgroundTasks, Depends, FastAPI, File, Header, HTTPException, Query, Request, UploadFile
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.routing import Route
 
@@ -80,7 +79,6 @@ from app.models import (
     ChunkRef,
     ConversationHandoffIn,
     CreativeRequestIn,
-    EarlyAccessIn,
     ExtractedSource,
     ExtractedUpload,
     FeedbackIn,
@@ -388,92 +386,6 @@ async def add_security_headers(request: Request, call_next):
     return response
 
 
-# Backlog #114: Pfade, die auch bei aktiver Early-Access-Sperre erreichbar
-# bleiben müssen - die Gate-Seite selbst, ihr JS, der Freischalt-Endpoint und
-# die für ihre Darstellung nötigen, bereits bestehenden statischen Assets.
-# Bewusst eine kleine, feste Liste statt eines Musters/Präfix-Checks - jeder
-# zusätzliche Eintrag hier ist eine bewusste Entscheidung, kein Nebeneffekt.
-_EARLY_ACCESS_EXEMPT_PATHS = {
-    "/early-access.html",
-    "/early-access.js",
-    "/api/early-access",
-    "/style.css",
-    "/fonts/fonts.css",
-    "/fonts/Inter/inter-latin-400-normal.woff2",
-    "/fonts/Inter/inter-latin-600-normal.woff2",
-    "/fonts/Inter/inter-latin-700-normal.woff2",
-    "/fonts/Inter/inter-latin-ext-400-normal.woff2",
-    "/fonts/Inter/inter-latin-ext-600-normal.woff2",
-    "/fonts/Inter/inter-latin-ext-700-normal.woff2",
-    "/fonts/Oswald/oswald-latin-600-normal.woff2",
-    "/fonts/Oswald/oswald-latin-ext-600-normal.woff2",
-    "/i18n.js",
-    "/i18n/de.json",
-    "/i18n/en.json",
-    # Nutzerwunsch (2026-09-04): das Einbetten-Widget soll unabhängig vom
-    # Aufheben der Early-Access-Sperre nutzbar sein - EMBED_ENABLED
-    # entscheidet weiterhin allein, ob /embed.html überhaupt existiert (statt
-    # 404, siehe get_embed_page). Liste enthält bewusst NUR, was für die
-    # eigentliche Frage-Antwort-Funktion des Widgets nötig ist - das
-    # "Vollständig öffnen"-Icon (Backlog #75, conversation-handoff.js) führt
-    # für anonyme Embed-Besucher:innen weiterhin zur Early-Access-Gate-Seite
-    # von index.html, da /api/conversation-handoff absichtlich NICHT
-    # exemptiert ist (createConversationHandoffToken() fängt das bereits
-    # ab und navigiert stattdessen ohne Token, siehe dortiger Kommentar).
-    "/embed.html",
-    "/icons/favicon.png",
-    "/icons/favicon.svg",
-    "/question.js",
-    "/embed-resize.js",
-    "/markdown.js",
-    "/auth.js",
-    "/turnstile.js",
-    "/speech.js",
-    "/ndjson-stream.js",
-    "/autosize-input.js",
-    "/conversation-handoff.js",
-    "/source-lang.js",
-    "/answer-feedback.js",
-    "/answer-rating.js",
-    "/question-sources.js",
-    "/source-tracking.js",
-    "/source-translation.js",
-    "/source-edit.js",
-    "/source-images-panel.js",
-    "/api/ask",
-    "/api/turnstile-config",
-    "/api/auth/whoami",
-    "/api/sources",
-    "/api/speech",
-    "/api/answer-feedback",
-    "/api/answer-rating",
-    "/api/track",
-    "/api/chunk-translation",
-    # Fix (2026-08-02): ohne diese Ausnahme griff die Sperre auch hier - der
-    # Magic-Link-Token in der URL wurde nie geprüft, stattdessen bekam jede
-    # Person ohne Early-Access-Cookie (also praktisch jeder erste Klick auf
-    # einen frisch verschickten Login-/Einladungslink) die Passwort-Gate-
-    # Seite gezeigt, während die URL weiterhin den Auth-Token als
-    # Query-Parameter enthielt. Diese Kombination (Token-Parameter + bloße
-    # Passwortabfrage) wurde von Chrome als Phishing-Muster eingestuft.
-    "/api/auth/verify",
-}
-
-
-@app.middleware("http")
-async def enforce_early_access(request: Request, call_next):
-    # Bewusst pro Anfrage aus os.environ gelesen (nicht als Modul-Konstante
-    # beim Start zwischengespeichert) - analog zu captcha.verify_turnstile_token:
-    # ohne gesetzten Wert (Dev/Stabil) bleibt die Sperre inaktiv, die App
-    # funktioniert exakt wie zuvor. Erst auf dem künftigen Produktiv-Server,
-    # wo dieser Wert gesetzt wird, greift sie.
-    early_access_password = os.environ.get("EARLY_ACCESS_PASSWORD", "")
-    if early_access_password and request.url.path not in _EARLY_ACCESS_EXEMPT_PATHS:
-        if not auth.verify_early_access_token(request.cookies.get(auth.EARLY_ACCESS_COOKIE_NAME)):
-            return FileResponse(STATIC_DIR / "early-access.html")
-    return await call_next(request)
-
-
 # Backlog (2026-09-20): ohne Obergrenze las der Server jeden Body komplett
 # ein, bevor Zeichenlimits oder Rate-Limits griffen. Als reine ASGI-
 # Middleware, damit sie auch /mcp und Bodies ohne Content-Length (chunked)
@@ -547,35 +459,6 @@ class RequestBodyLimitMiddleware:
 app.add_middleware(RequestBodyLimitMiddleware)
 
 
-@app.post("/api/early-access")
-def submit_early_access_password(
-    body: EarlyAccessIn, request: Request, x_lang: str = Header(default=i18n.DEFAULT_LANG)
-):
-    # Ein einziges, allen bekanntes Passwort ist ein klassisches Brute-Force-
-    # Ziel - deutlich strenger begrenzt als das allgemeine /api/ask-Limit
-    # (siehe ratelimit.is_rate_limited), eigener Schlüssel-Namensraum, damit
-    # sich beide Limits nicht gegenseitig beeinflussen.
-    client_ip = request.client.host if request.client else "unknown"
-    if ratelimit.is_rate_limited(f"early-access:{client_ip}", max_requests=5, window_seconds=300):
-        raise HTTPException(429, i18n.get_message("early_access_rate_limited", x_lang))
-
-    expected_password = os.environ.get("EARLY_ACCESS_PASSWORD", "")
-    if not expected_password or not hmac.compare_digest(body.password, expected_password):
-        raise HTTPException(401, i18n.get_message("early_access_wrong_password", x_lang))
-
-    response = Response(status_code=204)
-    response.set_cookie(
-        auth.EARLY_ACCESS_COOKIE_NAME,
-        auth.create_early_access_token(),
-        max_age=auth.EARLY_ACCESS_MAX_AGE_SECONDS,
-        httponly=True,
-        samesite="lax",
-        secure=not IS_DEV_ENVIRONMENT,
-        path="/",
-    )
-    return response
-
-
 @app.get("/api/version", response_model=VersionOut)
 def get_version():
     return VersionOut(
@@ -587,9 +470,8 @@ def get_version():
 @app.get("/embed.html")
 def get_embed_page():
     # Backlog #75: eigener Schalter statt allein über frame-ancestors/CSP zu
-    # steuern - während der aktuellen Early-Access-Testphase soll das
-    # öffentlich einbettbare Widget noch gar nicht existieren, nicht nur
-    # gesperrt sein. Ohne gesetzten Wert bleibt die Seite unerreichbar.
+    # steuern - das öffentlich einbettbare Widget soll ohne gesetzten Wert
+    # nicht existieren, nicht nur gesperrt sein.
     if os.environ.get("EMBED_ENABLED", "") != "true":
         raise HTTPException(404)
     return FileResponse(STATIC_DIR / "embed.html")

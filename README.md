@@ -552,12 +552,6 @@ einmal abrufbares Server-Handoff statt dauerhafter Speicherung, da
 Übergabe greift auch beim "Quelle ansehen/bearbeiten"-Link einer
 Zitatangabe, der ebenfalls in einem neuen Tab landet.
 
-Das Widget ist unabhängig von einer aktiven Early-Access-Sperre nutzbar -
-anonyme Besucher:innen können im Embed direkt fragen, ohne das
-Early-Access-Passwort zu kennen. Nur das "Vollständig öffnen"-Icon landet
-für sie weiterhin auf der Early-Access-Gate-Seite, da der vollständige
-Companion (`/`, `/import.html`) davon unberührt bleibt.
-
 Das generierte `<iframe>`-Snippet passt sich dynamisch zur
 Einbettungsumgebung an: die Breite füllt per CSS den verfügbaren Platz bis
 zu einer einstellbaren max-width, die Höhe wird per `postMessage` vom Embed
@@ -773,8 +767,7 @@ einen Alteintrag ohne Quellen an, dazu drei Konversationen mit Expertenbewertung
   Unterschiede zu Dev: `ENVIRONMENT` bleibt hier ungesetzt (nicht
   `"development"`), dadurch sind Cookies `Secure` und der
   `X-Robots-Tag` (verhindert sonst die Suchmaschinen-Indexierung)
-  entfällt; die Early-Access-Sperre ist seit 2026-09-10 aus
-  (`EARLY_ACCESS_PASSWORD` leer), Turnstile läuft mit einem echten, bei
+  entfällt; die Early-Access-Sperre ist ausgebaut, Turnstile läuft mit einem echten, bei
   Cloudflare registrierten Schlüsselpaar.
 
 #### Härtung und Deploy-Schlüssel

@@ -353,10 +353,6 @@ class RequestLinkIn(BaseModel):
     email: str
 
 
-class EarlyAccessIn(BaseModel):
-    password: str
-
-
 class InviteIn(BaseModel):
     email: str
     # 2026-09-26: mehrere Rollen beim Einladen - "role" bleibt für ältere
