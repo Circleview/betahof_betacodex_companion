@@ -717,7 +717,7 @@ def test_author_link_on_warning_tint_meets_aa(row, tokens):
 
 
 def test_empty_creative_draft_is_lower_on_mobile_but_not_while_generating():
-    d = _decls(_media_rules("(max-width: 640px)"), "#creative-document:placeholder-shown:not(:read-only)")
+    d = _decls(_media_rules("(max-width: 640px)"), "#creative-document:placeholder-shown:not(:read-only):not(:focus)")
     assert d.get("height") == "8rem"
 
 
