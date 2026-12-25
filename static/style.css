@@ -4902,6 +4902,10 @@ details a {
   display: none;
 }
 
+.footer-short {
+  display: none;
+}
+
 @media (max-width: 480px) {
   .popover {
     position: static;
@@ -4935,6 +4939,20 @@ details a {
   #web-allowlist-bereich,
   #typ-broken-links {
     display: none !important;
+  }
+
+  /* Slogan allein, sonst rutscht je nach Breite ein einzelner Link neben ihn. */
+  .footer-tagline {
+    flex-basis: 100%;
+  }
+
+  /* Kurze Wörter, damit alle Fußzeilen-Links in eine Zeile passen. */
+  .footer-long {
+    display: none;
+  }
+
+  .footer-short {
+    display: inline;
   }
 
   /* Backlog #75: Embed-Snippet ist für die Website-Pflege am Desktop gedacht

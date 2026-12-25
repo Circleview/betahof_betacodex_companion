@@ -730,6 +730,20 @@ def test_footer_rows_and_panel_close_button_on_touch():
     assert [d.get(k) for k in ("top", "right", "width", "height")] == ["0", "0", "44px", "44px"]
 
 
+def test_footer_links_use_short_words_on_mobile_only():
+    # Alle Links in einer Zeile: "Legal"/"Privacy" und "betacodex" nur bis 480px.
+    phone = _media_rules("(max-width: 480px)")
+    assert _decls(phone, ".footer-long").get("display") == "none"
+    assert _decls(phone, ".footer-tagline").get("flex-basis") == "100%"
+    assert _decls(phone, ".footer-short").get("display") == "inline"
+    assert "display: none" in _field_rule(".footer-short")  # erste Regel = Basis, vor der Media Query
+    assert (I18N["en"]["footer.impressumShort"], I18N["en"]["footer.privacyPolicyShort"]) == ("Legal", "Privacy")
+    # Deutsch bleibt rechtlich klar erkennbar.
+    assert (I18N["de"]["footer.impressumShort"], I18N["de"]["footer.privacyPolicyShort"]) == ("Impressum", "Datenschutz")
+    for call in ("'betacodex.org', 'betacodex')", "t('footer.impressumShort')", "t('footer.privacyPolicyShort')"):
+        assert call in FOOTER_JS
+
+
 def test_embed_bar_leaves_room_above_the_chat_on_touch():
     d = _decls(_media_rules("(pointer: coarse)"), "body:has(#embed-toolbar)")
     # Gemessene Unterkante der Leiste: 58,4px (0,5rem Abstand + 44px + Polster der Sprachwahl).

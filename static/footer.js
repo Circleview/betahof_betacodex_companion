@@ -16,6 +16,18 @@ function buildLink(href, text, className) {
   return a;
 }
 
+// Kurzer Text am Handy (.footer-short), voller Text ab 481px (.footer-long) - siehe style.css.
+function buildShortenedLink(href, longText, shortText) {
+  const a = buildLink(href, '');
+  for (const [className, text] of [['footer-long', longText], ['footer-short', shortText]]) {
+    const span = document.createElement('span');
+    span.className = className;
+    span.textContent = text;
+    a.appendChild(span);
+  }
+  return a;
+}
+
 // Spam-/Bot-Schutz fürs Feedback-Formular (Backlog #85) - nutzt dieselbe
 // Turnstile-Anbindung wie das Frage-Formular (siehe question.js/turnstile.js).
 // Wird erst beim ERSTEN Öffnen des Panels gerendert (nicht schon beim
@@ -441,23 +453,25 @@ function renderFooter() {
   // i18n-Keys, da eine Datenschutzerklärung als zusammenhängendes,
   // korrektes Dokument gelesen werden muss statt aus einzeln übersetzten
   // Fragmenten zu bestehen.
-  const privacyPolicyLink = buildLink(
+  const privacyPolicyLink = buildShortenedLink(
     getLang() === 'en' ? '/privacy.html' : '/datenschutz.html',
-    t('footer.privacyPolicy')
+    t('footer.privacyPolicy'),
+    t('footer.privacyPolicyShort')
   );
 
   // Nutzerwunsch (Livegang-Vorbereitung, 2026-09-10): eigene, lokale
   // Impressum-Seite statt externem Link auf betahof.de/impressum/ - Daten
   // von dort übernommen (siehe static/impressum.html/legal-notice.html),
   // gleiches Zwei-Datei-Prinzip wie bei der Datenschutzerklärung oben.
-  const impressumLink = buildLink(
+  const impressumLink = buildShortenedLink(
     getLang() === 'en' ? '/legal-notice.html' : '/impressum.html',
-    t('footer.impressum')
+    t('footer.impressum'),
+    t('footer.impressumShort')
   );
 
   // Nutzerwunsch (2026-08-30): Reihenfolge Feedback -> betacodex.org ->
   // Einbetten (nur falls aktiv) -> Version, Rest unverändert.
-  const children = [taglineSpan, buildFeedbackTrigger(), buildLink('https://betacodex.org', 'betacodex.org')];
+  const children = [taglineSpan, buildFeedbackTrigger(), buildShortenedLink('https://betacodex.org', 'betacodex.org', 'betacodex')];
   if (embedEnabled) children.push(buildEmbedTrigger());
   children.push(versionLink, impressumLink, privacyPolicyLink);
   footer.replaceChildren(...children);
