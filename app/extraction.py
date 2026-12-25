@@ -58,9 +58,7 @@ class UnsafeUrlError(ValueError):
 # der Verbindungsaufbau löst selbst genau einmal auf, prüft alle Einträge und
 # verbindet nur an geprüfte IPs. Diese Vorprüfung bleibt für die frühe,
 # klare Meldung. Grenze: Umgebungs-Proxys (HTTP(S)_PROXY) werden bewusst
-# ignoriert. Ohne Pinning bleibt der Sitemap-Abruf von trafilatura
-# (app/web_crawler.py): dort gibt es nur die Vorprüfung, und trafilatura
-# folgt Weiterleitungen ungeprüft (Rest-Risiko).
+# ignoriert. Auch der Sitemap-Abruf (app/web_crawler.py) läuft hierüber.
 def _is_unsafe_ip(ip_text: str) -> bool:
     ip = ipaddress.ip_address(ip_text)  # IPv6-Scope (%en0) kennt Python 3.11
     if ip.version == 6:
@@ -192,6 +190,12 @@ def _fetch_html(url: str) -> bytes | None:
     und folgt Weiterleitungen am SSRF-Schutz vorbei. trafilatura.extract()
     erkennt die Zeichenkodierung der Bytes selbst."""
     try:
+        # urllib schickt nur ASCII: Umlaute in Pfad und Query kodieren.
+        parts = urllib.parse.urlsplit(url)
+        safe = "/%:@!$&'()*+,;=?~"
+        url = parts._replace(
+            path=urllib.parse.quote(parts.path, safe=safe), query=urllib.parse.quote(parts.query, safe=safe)
+        ).geturl()
         req = urllib.request.Request(url, headers=_REQUEST_HEADERS)
         with _safe_urlopen(req, timeout=30) as resp:
             return _read_limited(resp, _MAX_HTML_BYTES)

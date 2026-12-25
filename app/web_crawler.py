@@ -11,7 +11,9 @@ Konversation verzögern könnte (Nutzerwunsch: "Dieser zusätzliche Lauf
 muss sehr schnell gehen").
 """
 import time
+import urllib.request
 import uuid
+import zlib
 from datetime import datetime, timezone
 from urllib.parse import urljoin, urlparse
 
@@ -61,12 +63,37 @@ POSITIVE_SELECTION_MAX_DISCOVERED = 2
 CANDIDATE_SNIPPET_LENGTH = 300
 
 
+def _fetch_sitemap(url: str) -> str | None:
+    data = extraction._fetch_html(url)
+    if data and data[:2] == b"\x1f\x8b":  # sitemap.xml.gz, begrenzt entpackt
+        try:
+            data = zlib.decompressobj(31).decompress(data, extraction._MAX_HTML_BYTES + 1)
+        except zlib.error:
+            return None
+        if len(data) > extraction._MAX_HTML_BYTES:
+            return None
+    # Sitemaps und robots.txt sind laut Standard UTF-8.
+    return None if data is None else data.decode("utf-8", errors="replace")
+
+
+def _is_live_page(url: str) -> bool:
+    try:
+        req = urllib.request.Request(url, headers=extraction._REQUEST_HEADERS)
+        with extraction._safe_urlopen(req, timeout=30):
+            return True
+    except Exception:
+        return False
+
+
+# trafilatura holt Sitemaps und robots.txt sonst über eigenes Networking am
+# SSRF-Schutz vorbei: Eine fremde robots.txt oder Weiterleitung könnte auf
+# interne Adressen zeigen. sitemap_search() ruft genau diese beiden Namen auf;
+# test_web_crawler.py schlägt an, falls ein Update das ändert.
+trafilatura.sitemaps.fetch_url = _fetch_sitemap
+trafilatura.sitemaps.is_live_page = _is_live_page
+
+
 def _sitemap_urls(url: str) -> list[str]:
-    # ponytail: trafilatura holt Sitemaps über eigenes Networking (urllib3):
-    # nur Vorprüfung (auch im wöchentlichen Sweep), kein Pinning, und
-    # trafilatura folgt Weiterleitungen ungeprüft - Rest-Risiko Rebinding/
-    # Redirect für Sitemap-Abrufe; Upgrade: eigener Abruf über
-    # extraction._safe_urlopen.
     try:
         extraction._assert_safe_url(url)
         return trafilatura.sitemaps.sitemap_search(url)

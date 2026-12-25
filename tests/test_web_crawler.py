@@ -1,4 +1,9 @@
+import gzip
+import io
+import urllib.error
+
 import pytest
+import trafilatura.downloads
 import trafilatura.sitemaps
 
 from app import embeddings, extraction, vectorstore, web_allowlist, web_candidates, web_crawler, web_index
@@ -20,6 +25,98 @@ def test_sitemap_urls_skips_internal_hosts_without_fetching(monkeypatch, ip):
     monkeypatch.setattr(trafilatura.sitemaps, "sitemap_search", lambda url, **kw: fetched.append(url) or ["x"])
     assert web_crawler._sitemap_urls("https://intern.example.org") == []
     assert fetched == []
+
+
+class _FakeResponse(io.BytesIO):
+    status = 200
+
+
+def _fake_web(monkeypatch, pages):
+    """Netz-Attrappe unter dem echten SSRF-Schutz: `pages` je URL Bytes oder
+    Exception. Liefert die Liste der wirklich geöffneten URLs."""
+    opened = []
+
+    def resolve(host, *args, **kwargs):
+        ip = host if host[0].isdigit() else "93.184.216.34"
+        return [(2, 1, 6, "", (ip, 0))]
+
+    def fake_open(req, timeout=None):
+        opened.append(req.full_url)
+        page = pages.get(req.full_url, urllib.error.URLError("nicht da"))
+        if isinstance(page, Exception):
+            raise page
+        return _FakeResponse(page)
+
+    def no_own_network(*args, **kwargs):
+        raise AssertionError("trafilatura darf nicht selbst ins Netz")
+
+    monkeypatch.setattr(extraction, "_getaddrinfo", resolve)
+    monkeypatch.setattr(extraction._safe_opener, "open", fake_open)
+    monkeypatch.setattr(trafilatura.downloads, "fetch_response", no_own_network)
+    monkeypatch.setattr(trafilatura.downloads, "_urllib3_is_live_page", no_own_network)
+    monkeypatch.setattr(trafilatura.sitemaps, "sleep", lambda s: None)
+    return opened
+
+
+_SITEMAP = (
+    b'<?xml version="1.0"?><urlset><url><loc>https://beispiel.org/a</loc></url>'
+    b"<url><loc>https://beispiel.org/b</loc></url></urlset>"
+)
+
+
+@pytest.mark.parametrize("body", [_SITEMAP, gzip.compress(_SITEMAP)], ids=["xml", "gzip"])
+def test_sitemap_is_fetched_through_ssrf_guard(monkeypatch, body):
+    opened = _fake_web(
+        monkeypatch, {"https://beispiel.org": b"", "https://beispiel.org/post-sitemap.xml": body}
+    )
+    urls = web_crawler._sitemap_urls("https://beispiel.org/post-sitemap.xml")
+    assert sorted(urls) == ["https://beispiel.org/a", "https://beispiel.org/b"]
+    assert "https://beispiel.org/post-sitemap.xml" in opened
+
+
+def test_robots_txt_cannot_point_sitemap_fetch_to_internal_address(monkeypatch):
+    opened = _fake_web(
+        monkeypatch,
+        {
+            "https://beispiel.org": b"",
+            "https://beispiel.org/robots.txt": (
+                b"Sitemap: http://169.254.169.254/sitemap.xml\nSitemap: https://beispiel.org/s.xml\n"
+            ),
+            "https://beispiel.org/s.xml": _SITEMAP,
+        },
+    )
+    urls = web_crawler._sitemap_urls("https://beispiel.org")
+    assert sorted(urls) == ["https://beispiel.org/a", "https://beispiel.org/b"]
+    assert not [u for u in opened if "169.254" in u]
+
+
+def test_sitemap_path_with_umlaut_is_encoded(monkeypatch):
+    # urllib verschickt nur ASCII-Pfade; bereits kodierte Zeichen bleiben.
+    opened = _fake_web(
+        monkeypatch,
+        {
+            "https://beispiel.org": b"",
+            "https://beispiel.org/robots.txt": "Sitemap: https://beispiel.org/über%20uns.xml?a=1&b=ü".encode(),
+            "https://beispiel.org/%C3%BCber%20uns.xml?a=1&b=%C3%BC": _SITEMAP,
+        },
+    )
+    urls = web_crawler._sitemap_urls("https://beispiel.org")
+    assert sorted(urls) == ["https://beispiel.org/a", "https://beispiel.org/b"]
+    assert all(u.isascii() for u in opened)
+
+
+def test_unreachable_site_stops_before_sitemap_guesses(monkeypatch):
+    opened = _fake_web(monkeypatch, {})
+    assert web_crawler._sitemap_urls("https://beispiel.org") == []
+    assert opened == ["https://beispiel.org"]
+
+
+def test_sitemap_gzip_bomb_is_rejected(monkeypatch):
+    monkeypatch.setattr(extraction, "_MAX_HTML_BYTES", 10_000)
+    bomb = gzip.compress(_SITEMAP + b" " * 1_000_000)
+    assert len(bomb) < 10_000
+    _fake_web(monkeypatch, {"https://beispiel.org": b"", "https://beispiel.org/s.xml.gz": bomb})
+    assert web_crawler._sitemap_urls("https://beispiel.org/s.xml.gz") == []
 
 
 MANY_URLS = [f"https://beispiel.org/{i}" for i in range(5)]

@@ -81,8 +81,10 @@ def _strip_answer_label(text: str) -> str:
 # static/speech.js splitSentences: Abkürzungen mit Punkt (z.B. "z.B.")
 # werden fälschlich als Satzende erkannt - kein neues Problem, sondern
 # dieselbe, bereits akzeptierte Grenze naiver Satzerkennung.
+# Possessive Quantoren (*+, ++, ab Python 3.11): ohne sie probiert die Regex bei
+# vielen Leerzeichen oder Verweisen quadratisch viele Aufteilungen (CodeQL #57).
 _LEADING_CITATION_RE = re.compile(
-    r'(?P<sep>\A|(?<=[.!?])\s+)(?P<citations>(?:\[\d+\]\s*)+)(?P<sentence>[^.!?\n]+[.!?])'
+    r'(?P<sep>\A|(?<=[.!?])\s+)(?P<citations>(?:\[\d+\]\s*+)++)(?P<sentence>[^.!?\n]+[.!?])'
 )
 
 
