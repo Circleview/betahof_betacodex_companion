@@ -633,7 +633,7 @@ export function initTermMerge() {
     termMergeList.innerHTML = '';
     let anyGroup = false;
     try {
-      await Promise.all(
+      const results = await Promise.allSettled(
         ['de', 'en'].map((lang) =>
           streamTermMergeSuggestions(lang, (group) => {
             anyGroup = true;
@@ -641,6 +641,7 @@ export function initTermMerge() {
           })
         )
       );
+      if (results.some((r) => r.status === 'rejected')) throw new Error();
       if (!anyGroup) termMergeEmpty.classList.remove('hidden');
     } catch {
       termMergeStatus.textContent = t('import.termMergeAnalyzeFailed');
