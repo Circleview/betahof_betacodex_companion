@@ -713,9 +713,12 @@ def test_footer_links_are_at_least_44px_on_touch(sel):
     assert (d.get("display"), d.get("align-items")) == ("inline-flex", "center")
 
 
-@pytest.mark.parametrize("sel", [".alphabet-jump-btn", ".site-footer a", ".footer-trigger"])
+@pytest.mark.parametrize("sel", [".alphabet-jump-bar", ".alphabet-jump-btn", ".site-footer a", ".footer-trigger",
+                                 ".site-footer .footer-trigger"])
 def test_letter_bar_and_footer_keep_their_size_on_desktop(sel):
-    assert "min-height" not in _field_rule(sel)
+    touch = _media_rules("(pointer: coarse)")
+    d = _decls([r for r in _rules() if r not in touch], sel)
+    assert "min-height" not in d and d.get("display") not in ("grid", "inline-flex")
 
 
 def test_embed_bar_leaves_room_above_the_chat_on_touch():
