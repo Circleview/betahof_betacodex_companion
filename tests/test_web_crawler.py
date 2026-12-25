@@ -64,7 +64,7 @@ _SITEMAP = (
 )
 
 
-@pytest.mark.parametrize("body", [_SITEMAP, gzip.compress(_SITEMAP)])
+@pytest.mark.parametrize("body", [_SITEMAP, gzip.compress(_SITEMAP)], ids=["xml", "gzip"])
 def test_sitemap_is_fetched_through_ssrf_guard(monkeypatch, body):
     opened = _fake_web(
         monkeypatch, {"https://beispiel.org": b"", "https://beispiel.org/post-sitemap.xml": body}

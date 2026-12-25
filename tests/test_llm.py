@@ -365,6 +365,7 @@ def test_parse_answer_and_quotes_preserves_citation_order_for_same_number():
         "[1]" * 16_000,
         "[1] " * 16_000 + "x",
     ],
+    ids=["leer", "leer-text", "satz-leer", "verweise", "verweise-leer"],
 )
 def test_leading_citation_regex_is_linear(raw):
     """CodeQL #57 (py/polynomial-redos): eine Modell-Antwort mit sehr vielen
