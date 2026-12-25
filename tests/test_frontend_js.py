@@ -4558,6 +4558,29 @@ def test_term_overview_filters_by_lang_hides_unknown_sources_and_sorts():
     assert [e["letter"] for e in result] == ["", "A", "B", "Z"]
 
 
+def test_term_jump_bar_is_hidden_without_any_letter():
+    """Idee 51d32f0f: eine Leiste nur aus gesperrten Buchstaben kostet am Handy 90 px und hilft niemandem."""
+    js_source = _import_js_source()
+    letter = re.search(r"function termLetter.*?\n\}", js_source, re.S).group(0)
+    render = re.search(r"function renderTermJumpBar.*?\n\}", js_source, re.S).group(0)
+    script = f"""
+const JUMP_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+let overviewTerms = [];
+let hidden;
+const bar = {{ replaceChildren() {{}}, classList: {{ toggle(name, on) {{ if (name === 'hidden') hidden = on; }} }} }};
+const document = {{
+  getElementById: () => bar,
+  createElement: () => ({{ setAttribute() {{}}, addEventListener() {{}} }}),
+}};
+const t = (key) => key;
+{letter}
+{render}
+const run = (terms) => {{ hidden = undefined; overviewTerms = terms.map((term) => ({{ term }})); renderTermJumpBar(); return hidden; }};
+console.log(JSON.stringify([run([]), run(['3-Ebenen']), run(['3-Ebenen', 'beta'])]));
+"""
+    assert _run_node(script) == [True, True, False]
+
+
 def test_format_countdown_shows_minutes_and_zero_padded_seconds():
     js_source = (STATIC_DIR / "creative.js").read_text()
     match = re.search(r"export function formatCountdown.*?\n\}", js_source, re.S)
