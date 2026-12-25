@@ -127,7 +127,7 @@
       "id": "claude_api",
       "type": "cloud",
       "label": "Claude API",
-      "sublabel": "Haiku 4.5, Sonnet 5/5.5, Opus 5.5",
+      "sublabel": "Haiku 4.5, Sonnet 5/5.6, Opus 5.5",
       "pos": [
         720,
         260
@@ -288,7 +288,7 @@
       "dot": "cyan",
       "title": "Testbereich /varianten (nur System-Admin)",
       "items": [
-        "Variante A heutiger Chat (Haiku), B Sonnet 5.5 mit Skill, C Opus 5.5 frei; B und C mit Websuche",
+        "Variante A heutiger Chat (Haiku), B Sonnet 5.6 mit Skill, C Opus 5.5 frei; B und C mit Websuche",
         "Nie im Fragen-Log; Kosten unter eigenen Kanälen (varianten_*), 40 Aufrufe je 10 Minuten",
         "Web-Bilder: og:image-Abruf mit SSRF-Schutz, Auslieferung nur über signierten, neu kodierten Bild-Proxy",
         "Feintuning: Feedback je Karte A/B (C bleibt unverfälscht), Opus-Vorschlag, Version übernehmen (current) und im Chat live schalten (live); Dateien data/prompt_versions.json und prompt_feedback.json, Feedback nach zwei Jahren gelöscht"
