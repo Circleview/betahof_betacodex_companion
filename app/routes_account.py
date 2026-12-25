@@ -199,7 +199,7 @@ DEV_VERGLEICH_FILES = {
 DEV_VERGLEICH_VARIANTS = {
     "basis": (llm.MODEL_NAME, llm.ASK_MAX_TOKENS, False),
     "stimme": (llm.MODEL_NAME, llm.ASK_MAX_TOKENS, True),
-    "sonnet": ("claude-sonnet-5", 4096, True),
+    "sonnet": ("claude-sonnet-5-6", 4096, True),
 }
 
 

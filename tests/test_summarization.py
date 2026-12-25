@@ -1,4 +1,7 @@
+import json
 from unittest.mock import MagicMock, patch
+
+import pytest
 
 from app import summarization
 
@@ -409,13 +412,18 @@ def test_translate_summary_defaults_to_german_for_unknown_target_lang():
     assert client.messages.create.call_args.kwargs["system"] == summarization.TRANSLATE_SYSTEM_PROMPTS["de"]
 
 
-def _fake_merge_groups_client(groups):
-    block = MagicMock()
-    block.type = "tool_use"
-    block.input = {"groups": groups}
+def _fake_merge_client(text, stop="end_turn"):
+    """Strukturierte Ausgabe: thinking-Block, dann der Textblock mit JSON."""
     client = MagicMock()
-    client.messages.create.return_value.content = [block]
+    message = client.messages.create.return_value
+    message.content = [MagicMock(type="thinking", text=None), MagicMock(type="text", text=text)]
+    message.stop_reason = stop
+    message._request_id = "req_1"
     return client
+
+
+def _fake_merge_groups_client(groups):
+    return _fake_merge_client(json.dumps({"groups": groups}))
 
 
 def test_find_similar_term_groups_returns_groups():
@@ -436,22 +444,24 @@ def test_find_similar_term_groups_drops_hallucinated_canonical():
     # Begriff, der gar nicht in der Liste stand), wird die Gruppe verworfen,
     # statt einen Begriff einzuführen, der in keiner Quelle je vorkam.
     client = _fake_merge_groups_client(
-        [{"canonical": "Erfundener Begriff", "variants": ["Agilität"]}]
+        [{"canonical": "Erfundener Begriff", "variants": ["Agilität"]},
+         {"canonical": "Selbstorganisation", "variants": ["Selbstorganisierung"]}]
     )
     with patch.object(summarization, "_get_client", return_value=client):
-        result = summarization.find_similar_term_groups(["Agilität", "Selbstorganisation"], "de")
+        result = summarization.find_similar_term_groups(["Agilität", "Selbstorganisation", "Selbstorganisierung"], "de")
 
-    assert result == []
+    assert result == [{"canonical": "Selbstorganisation", "variants": ["Selbstorganisierung"]}]
 
 
 def test_find_similar_term_groups_drops_hallucinated_variants_and_empty_groups():
     client = _fake_merge_groups_client(
-        [{"canonical": "Agilität", "variants": ["Nicht in der Liste"]}]
+        [{"canonical": "Agilität", "variants": ["Nicht in der Liste"]},
+         {"canonical": "Selbstorganisation", "variants": ["Selbstorganisierung"]}]
     )
     with patch.object(summarization, "_get_client", return_value=client):
-        result = summarization.find_similar_term_groups(["Agilität", "Selbstorganisation"], "de")
+        result = summarization.find_similar_term_groups(["Agilität", "Selbstorganisation", "Selbstorganisierung"], "de")
 
-    assert result == []
+    assert result == [{"canonical": "Selbstorganisation", "variants": ["Selbstorganisierung"]}]
 
 
 def test_find_similar_term_groups_returns_empty_for_fewer_than_two_terms():
@@ -463,13 +473,49 @@ def test_find_similar_term_groups_returns_empty_for_fewer_than_two_terms():
     client.messages.create.assert_not_called()
 
 
-def test_find_similar_term_groups_returns_empty_on_api_error():
-    client = MagicMock()
-    client.messages.create.side_effect = RuntimeError("boom")
+def test_find_similar_term_groups_request_uses_structured_output_without_tools():
+    client = _fake_merge_groups_client([])
     with patch.object(summarization, "_get_client", return_value=client):
-        result = summarization.find_similar_term_groups(["A", "B"], "de")
+        summarization.find_similar_term_groups(["A", "B"], "de")
 
-    assert result == []
+    kw = client.messages.create.call_args.kwargs
+    assert kw["model"] == "claude-sonnet-5-6" and kw["max_tokens"] == 16000
+    assert "tools" not in kw and "tool_choice" not in kw
+    assert kw["output_config"]["effort"] == "medium"
+    schema = kw["output_config"]["format"]["schema"]
+    assert kw["output_config"]["format"]["type"] == "json_schema"
+    assert schema["additionalProperties"] is False
+    assert schema["properties"]["groups"]["items"]["additionalProperties"] is False
+
+
+@pytest.mark.parametrize("stop,text", [
+    ("max_tokens", '{"groups": []}'),
+    ("refusal", ""),
+    ("schema_enforcement_failed", "{}"),
+    ("end_turn", '{"groups": [Geheimbegriff'),
+])
+def test_find_similar_term_groups_raises_and_logs_without_terms(caplog, stop, text):
+    client = _fake_merge_client(text, stop)
+    with patch.object(summarization, "_get_client", return_value=client), \
+            patch.object(summarization.usage_log, "track_anthropic") as track:
+        with pytest.raises(summarization.MergeSuggestionsError):
+            summarization.find_similar_term_groups(["Geheimbegriff", "Zweitbegriff"], "de")
+
+    assert track.call_count == 1  # Verbrauch auch bei Abbruch buchen
+    assert [r.levelname for r in caplog.records] == ["WARNING"]
+    assert stop in caplog.text and "req_1" in caplog.text
+    assert "begriff" not in caplog.text
+
+
+def test_find_similar_term_groups_raises_on_api_error_without_terms(caplog):
+    client = MagicMock()
+    client.messages.create.side_effect = RuntimeError("Geheimbegriff")
+    with patch.object(summarization, "_get_client", return_value=client):
+        with pytest.raises(summarization.MergeSuggestionsError):
+            summarization.find_similar_term_groups(["Geheimbegriff", "B"], "de")
+
+    assert [r.levelname for r in caplog.records] == ["WARNING"]
+    assert "RuntimeError" in caplog.text and "Geheimbegriff" not in caplog.text
 
 
 def test_find_similar_term_groups_uses_sonnet_model():

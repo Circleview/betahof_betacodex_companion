@@ -112,7 +112,7 @@ def test_sonnet_only_when_requested_with_own_model_and_tokens(env):
     env["calls"]["stream"].clear()
     cols = post(env, variants=["basis", "stimme", "sonnet"]).json()["columns"]
     assert set(cols) == {"basis", "stimme", "sonnet"}
-    sonnet = [s for s in env["calls"]["stream"] if s["model"] == "claude-sonnet-5"]
+    sonnet = [s for s in env["calls"]["stream"] if s["model"] == "claude-sonnet-5-6"]
     assert len(sonnet) == 1 and sonnet[0]["max_tokens"] == 4096
     assert sonnet[0]["system"] == llm.build_chat_system("de", "STIMME VERSION EINS")
 

@@ -42,7 +42,7 @@ def env(tmp_path, monkeypatch):
                 state.gate.wait(10)
             if state.raise_b:
                 raise state.raise_b
-            return routes_varianten._result("b", "claude-sonnet-5-5", routes_varianten._now(), answer="Text B", cost_eur=0.2)
+            return routes_varianten._result("b", "claude-sonnet-5-6", routes_varianten._now(), answer="Text B", cost_eur=0.2)
         finally:
             with state.lock:
                 state.active -= 1
@@ -130,7 +130,7 @@ def test_b_then_c_run_with_history_without_email_and_with_image_search(env):
 def test_results_land_in_variants_and_meta(env):
     e = run(new_entry())
     assert e["variants"] == {"b": "Text B", "c": "Text C"}
-    for key, model, cost in (("b", "claude-sonnet-5-5", 0.2), ("c", "claude-opus-5-5", 0.3)):
+    for key, model, cost in (("b", "claude-sonnet-5-6", 0.2), ("c", "claude-opus-5-5", 0.3)):
         m = e["variant_meta"][key]
         assert m["status"] == "ok" and m["model"] == model and m["cost_eur"] == cost
         assert isinstance(m["seconds"], (int, float)) and datetime.fromisoformat(m["started"]).tzinfo
@@ -640,13 +640,13 @@ def test_b_and_c_meta_carry_all_cost_fields(env, monkeypatch):
             **routes_varianten._with_cost(_usage_of(model, cache_w=0, cache_r=0, searches=2, incomplete=(variant == "c"))),
         )
 
-    monkeypatch.setattr(routes_varianten, "_run_b", with_usage("b", "claude-sonnet-5-5"))
+    monkeypatch.setattr(routes_varianten, "_run_b", with_usage("b", "claude-sonnet-5-6"))
     monkeypatch.setattr(routes_varianten, "_run_c", with_usage("c", "claude-opus-5-5"))
     meta = run(new_entry())["variant_meta"]
     b, c = meta["b"], meta["c"]
     assert COST_FIELDS <= set(b) and COST_FIELDS <= set(c)
     # Von Hand (Sonnet 2/10): (1000*2 + 500*10)/1e6 + 2 Suchen*0,01 = 0,027 USD; Kurs 0,9 (Fixture), Datum 2026-09-23.
-    assert b["model"] == "claude-sonnet-5-5" and b["status"] == "ok"
+    assert b["model"] == "claude-sonnet-5-6" and b["status"] == "ok"
     assert b["cost_usd"] == pytest.approx(0.027) and b["cost_eur"] == pytest.approx(0.0243)
     assert not {"usd_to_eur", "fx_date", "cache_creation_input_tokens", "cache_read_input_tokens"} & set(b)
     assert (b["input_tokens"], b["output_tokens"], b["web_search_requests"]) == (1000, 500, 2)

@@ -6989,3 +6989,13 @@ def test_hidden_translation_note_stays_hidden_despite_display_flex():
     """v0.128.2: display: flex am Hinweis hob das hidden-Attribut auf, „AI translation“ stand unter dem Original."""
     css = (STATIC_DIR / "style.css").read_text()
     assert re.search(r"\.citation-card-content \.source-translation \[hidden\] \{\s*display: none;", css)
+
+
+def test_term_merge_analysis_waits_for_both_languages_even_if_one_fails():
+    """Promise.all bricht beim ersten Fehler ab: Der Knopf wäre wieder aktiv, während die
+    andere Sprache noch streamt - ein zweiter Klick mischte dann Gruppen beider Läufe."""
+    js = (STATIC_DIR / "import-terms.js").read_text()
+    handler = js[js.index("termMergeAnalyzeBtn.addEventListener('click'"):]
+    assert "await Promise.allSettled(" in handler
+    assert "Promise.all(" not in handler
+    assert "status === 'rejected'" in handler

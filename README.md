@@ -483,7 +483,7 @@ Andere MCP-Clients brauchen die Adresse `https://companion.betahof.com/mcp`
 - Antwort-Varianten im Hintergrund (Idee bcf23cb8, gleicher Schalter
   `ANSWER_VARIANTS_ENABLED`): Zu jeder geloggten Frage (erste und Folgefragen)
   erzeugt ein Hintergrundlauf nach der gespeicherten Chat-Antwort auch die nicht ausgespielten
-  Varianten aus A (Haiku, kuratierte Quellen), B (Sonnet 5.5 mit
+  Varianten aus A (Haiku, kuratierte Quellen), B (Sonnet 5.6 mit
   Skill) und C (Opus 5.5 frei, mit Themencheck) und legt sie im Fragen-Log ab
   (`variants`, `variant_meta` mit Status, Modell, Kosten). Jede Variante führt das
   Gespräch mit ihren EIGENEN früheren Antworten aus dem Fragen-Log fort (Verlauf
@@ -888,6 +888,7 @@ Commit-/Tag-Nachrichten in Git.
 
 | Version | Wesentliche Änderungen |
 |---|---|
+| v0.135.0 | **Sonnet 5.6 für Variante B, Schlagwort-Analyse und Dev-Vergleich (Idee f9d2096d).** Variante B und der Dev-Vergleich laufen mit `claude-sonnet-5-6`. Die Vorschläge zum Zusammenführen von Schlagworten auch; sie nutzen dafür strukturierte Ausgabe statt Werkzeug-Zwang, den 5.6 ablehnt. Scheitert die Analyse, steht dort „Analyse fehlgeschlagen“ statt einer leeren Liste. Der erste Kreativ-Entwurf bleibt auf Sonnet 5, weil 5.6 den Text vor einer Websuche nicht mehr sofort ausgibt. **Warum:** In der Messung (12 Einzelantworten und 2 Gespräche, alt gegen neu) belegte B sauberer und hielt im Gespräch den Faden besser. Dafür kostete ein Gespräch 0,28 statt 0,22 USD, und der Text kam etwa 4 s später. |
 | v0.134.6 | **Bedienung am Handy und verständliche Fehlermeldungen (Idee be0d439f).** Unter den Navigations-Symbolen steht ein kurzes Wort, Knöpfe sind bei Touch 44 px groß, der leere Kreativ-Entwurf ist mobil niedriger, Kreativ und Quellenseite springen beim Laden kaum noch. Fragen über 8000 Zeichen werden nicht mehr still gekürzt, sondern mit Hinweis zurückgehalten. Chat-Fehler folgen der Sprache der Frage; KI-Fehler stehen mit Typ und HTTP-Status im Server-Log, nie mit Fragetext. **Warum:** Ein UX-Test fand zu kleine Tippflächen, stilles Kürzen und technische oder englische Meldungen auf deutsche Fragen. |
 | v0.134.5 | **pypdf 7.4.2 (Dependabot, hoch).** Schließt die Lücke, durch die eine präparierte PDF-CMap übermäßig Speicher belegen konnte (betroffen < 7.2.0). Pillow-Meldung (ImageMath) bleibt offen, weil es noch keine gepatchte Version gibt; die App nutzt `ImageMath` nicht. **Warum:** PDFs kommen beim Quellen-Import von außen. |
 | v0.134.4 | **Sicherheit: Chat-Übergabe begrenzt den Speicher je Adresse (Idee c21879d5).** Eine Adresse (IPv6: ihr /64-Netz) darf höchstens 2 MB im Übergabe-Speicher belegen; Rate-Limit nutzt denselben Schlüssel, die Größe zählt erst nach dem Setzen der Bilder, `create` verlangt Größe und Besitzer. **Warum:** Eine Adresse konnte den gemeinsamen 20-MB-Speicher fast allein füllen (Sicherheits-Nachtlauf). |

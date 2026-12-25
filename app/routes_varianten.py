@@ -39,7 +39,7 @@ SKILL_B_FILE = PROMPTS_DIR / "variante_b.md"
 SKILL_C_FILE = {"de": PROMPTS_DIR / "variante_c.md", "en": PROMPTS_DIR / "variante_c.en.md"}
 TONALITAET_FILE = PROMPTS_DIR / "tonalitaet.md"
 
-MODEL_B = "claude-sonnet-5-5"  # nicht Haiku: das suchte trotz Anweisung kaum im Netz und lehnte Fragen im Rahmen ab (v0.129.9)
+MODEL_B = "claude-sonnet-5-6"  # nicht Haiku: das suchte trotz Anweisung kaum im Netz und lehnte Fragen im Rahmen ab (v0.129.9)
 MODEL_C = "claude-opus-5-5"
 _NO_EFFORT = ("claude-haiku-",)  # Haiku lehnt output_config.effort mit 400 ab
 MAX_TOKENS = 8192

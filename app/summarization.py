@@ -1,3 +1,5 @@
+import json
+import logging
 import re
 
 import anthropic
@@ -14,7 +16,7 @@ MODEL_NAME = "claude-haiku-4-5-20251001"
 # "Synonym" würde zwei unterschiedliche Konzepte vermischen) das bessere
 # Modell, wie schon beim ersten Kreativ-Entwurf (siehe app/llm.py,
 # CREATIVE_FIRST_DRAFT_MODEL).
-MERGE_SUGGESTIONS_MODEL = "claude-sonnet-5"
+MERGE_SUGGESTIONS_MODEL = "claude-sonnet-5-6"
 
 SYSTEM_PROMPTS = {
     "de": """Du erstellst eine sachliche Zusammenfassung von ungefähr 120 Wörtern für den folgenden Text und rufst dafür das bereitgestellte Werkzeug auf.
@@ -90,46 +92,51 @@ _KEY_TERMS_TOOL = {
     },
 }
 
-_MERGE_SUGGESTIONS_TOOL = {
-    "name": "provide_merge_suggestions",
-    "description": "Liefert Gruppen von Schlagworten, die dasselbe Konzept bezeichnen.",
-    "input_schema": {
-        "type": "object",
-        "properties": {
-            "groups": {
-                "type": "array",
-                "items": {
-                    "type": "object",
-                    "properties": {
-                        "canonical": {
-                            "type": "string",
-                            "description": "Einer der gegebenen Begriffe, unverändert übernommen - kein neu formulierter Begriff.",
-                        },
-                        "variants": {
-                            "type": "array",
-                            "items": {"type": "string"},
-                            "description": "Andere gegebene Begriffe, die durch 'canonical' ersetzt werden sollen.",
-                        },
+# Strukturierte Ausgabe statt Werkzeug-Zwang: Sonnet 5.6 lehnt tool_choice
+# "tool" mit 400 ab.
+_MERGE_SUGGESTIONS_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "groups": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "canonical": {
+                        "type": "string",
+                        "description": "Einer der gegebenen Begriffe, unverändert übernommen - kein neu formulierter Begriff.",
                     },
-                    "required": ["canonical", "variants"],
+                    "variants": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "description": "Andere gegebene Begriffe, die durch 'canonical' ersetzt werden sollen.",
+                    },
                 },
+                "required": ["canonical", "variants"],
+                "additionalProperties": False,
             },
         },
-        "required": ["groups"],
     },
+    "required": ["groups"],
+    "additionalProperties": False,
 }
+
+
+class MergeSuggestionsError(Exception):
+    """Ein Häppchen der Schlagwort-Analyse lieferte kein brauchbares Ergebnis."""
+
 
 MERGE_SUGGESTIONS_SYSTEM_PROMPTS = {
     "de": """Du bekommst eine Liste von Schlagworten aus einer kuratierten Quellensammlung, einen pro Zeile. Finde Gruppen von mindestens zwei Begriffen, die dasselbe inhaltliche Konzept bezeichnen, sich aber in Schreibweise oder Formulierung unterscheiden (z.B. Singular/Plural, unterschiedliche Wortbildung wie "hierarchiefrei" vs. "hierarchielos", Bindestrich-/Leerzeichen-Varianten, Abkürzung vs. ausgeschriebene Form).
 
-Rufe das bereitgestellte Werkzeug auf. Für jede Gruppe:
+Für jede Gruppe:
 - "canonical": EINER der gegebenen Begriffe unverändert (die klarste/gebräuchlichste Schreibweise) - erfinde keine neue Formulierung.
 - "variants": die ÜBRIGEN Begriffe derselben Gruppe (nicht den canonical-Begriff selbst).
 
 Nimm eine Gruppe nur auf, wenn du wirklich sicher bist, dass es dasselbe Konzept ist - im Zweifel lieber weglassen, als zwei unterschiedliche Themen fälschlich zusammenzulegen. Begriffe, für die es keine passende Gruppe gibt, einfach nicht erwähnen.""",
     "en": """You receive a list of tags from a curated source collection, one per line. Find groups of two or more terms that refer to the same underlying concept but differ in spelling or phrasing (e.g. singular/plural, different word formation, hyphen/space variants, abbreviation vs. spelled-out form).
 
-Call the provided tool. For each group:
+For each group:
 - "canonical": ONE of the given terms, unchanged (the clearest/most common spelling) - do not invent new wording.
 - "variants": the OTHER terms in the same group (not the canonical term itself).
 
@@ -349,38 +356,44 @@ def find_similar_term_groups(term_list: list[str], lang: str = DEFAULT_LANG) -> 
     if len(term_list) < 2:
         return []
 
-    client = _get_client()
+    message = None
     try:
-        message = client.messages.create(
+        message = _get_client().messages.create(
             model=MERGE_SUGGESTIONS_MODEL,
-            max_tokens=4000,
+            max_tokens=16000,  # Thinking zählt mit
             system=MERGE_SUGGESTIONS_SYSTEM_PROMPTS[lang],
-            tools=[_MERGE_SUGGESTIONS_TOOL],
-            tool_choice={"type": "tool", "name": _MERGE_SUGGESTIONS_TOOL["name"]},
+            output_config={"effort": "medium", "format": {"type": "json_schema", "schema": _MERGE_SUGGESTIONS_SCHEMA}},
             messages=[{"role": "user", "content": "\n".join(term_list)}],
         )
-    except Exception:
-        return []
-    usage_log.track_anthropic(MERGE_SUGGESTIONS_MODEL, message.usage, "summary")
+        usage_log.track_anthropic(MERGE_SUGGESTIONS_MODEL, message.usage, "summary")
+        if message.stop_reason != "end_turn":
+            raise ValueError
+        found = json.loads(next(b.text for b in message.content if b.type == "text"))["groups"]
+    except Exception as exc:
+        # Keine Begriffe ins Log (kein Fehlertext, kein logger.exception).
+        logging.getLogger("app.main").warning(
+            "Schlagwort-Analyse fehlgeschlagen: %s, Status %s, request_id %s, stop_reason %s",
+            type(exc).__name__,
+            getattr(exc, "status_code", None),
+            getattr(message, "_request_id", None) or getattr(exc, "request_id", None),
+            getattr(message, "stop_reason", None),
+        )
+        raise MergeSuggestionsError from None
 
     known_terms = set(term_list)
     groups = []
-    for block in message.content:
-        if block.type != "tool_use":
+    for group in found:
+        canonical = (group.get("canonical") or "").strip()
+        # Nur Begriffe akzeptieren, die tatsächlich in der Eingabe standen
+        # - schützt gegen ein vom Modell trotz Anweisung neu formuliertes
+        # "canonical" sowie gegen halluzinierte Varianten.
+        if canonical not in known_terms:
             continue
-        for group in block.input.get("groups") or []:
-            canonical = (group.get("canonical") or "").strip()
-            # Nur Begriffe akzeptieren, die tatsächlich in der Eingabe standen
-            # - schützt gegen ein vom Modell trotz Anweisung neu formuliertes
-            # "canonical" sowie gegen halluzinierte Varianten.
-            if canonical not in known_terms:
-                continue
-            variants = sorted(
-                {v.strip() for v in group.get("variants") or [] if v and v.strip() in known_terms and v.strip() != canonical}
-            )
-            if variants:
-                groups.append({"canonical": canonical, "variants": variants})
-        break
+        variants = sorted(
+            {v.strip() for v in group.get("variants") or [] if v and v.strip() in known_terms and v.strip() != canonical}
+        )
+        if variants:
+            groups.append({"canonical": canonical, "variants": variants})
     return groups
 
 

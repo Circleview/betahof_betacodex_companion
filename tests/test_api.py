@@ -5867,6 +5867,28 @@ def test_get_term_merge_suggestions_streams_results_batch_by_batch(client, monke
     assert [e["type"] for e in events] == ["group", "group", "done"]
 
 
+def test_get_term_merge_suggestions_failed_batch_keeps_other_groups_and_ends_with_error(client, monkeypatch):
+    monkeypatch.setattr(main_module, "_TERM_MERGE_BATCH_SIZE", 2)
+    source_id = client.post("/api/sources", json={"title": "Q", "text": "T."}).json()["id"]
+    sources = main_module._load_sources()
+    sources[source_id]["key_terms_de"] = ["A1", "A2", "B1", "B2", "C1", "C2"]
+    main_module._save_sources(sources)
+    main_module._register_all_terms(source_id, sources[source_id])
+
+    def fake_find_groups(term_list, lang):
+        if "B1" in term_list:
+            raise summarization.MergeSuggestionsError()
+        return [{"canonical": term_list[0], "variants": term_list[1:]}]
+
+    monkeypatch.setattr(summarization, "find_similar_term_groups", fake_find_groups)
+
+    response = client.post("/api/terms/merge-suggestions", json={"lang": "de"})
+
+    events = [json.loads(line) for line in response.text.split("\n") if line.strip()]
+    assert [e["type"] for e in events] == ["group", "group", "error"]
+    assert [e["canonical"] for e in events[:2]] == ["A1", "C1"]
+
+
 def test_merge_terms_requires_pfleger_role(anon_client):
     response = anon_client.post(
         "/api/terms/merge", json={"lang": "de", "canonical": "A", "variants": ["B"]}
