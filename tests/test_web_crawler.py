@@ -90,6 +90,21 @@ def test_robots_txt_cannot_point_sitemap_fetch_to_internal_address(monkeypatch):
     assert not [u for u in opened if "169.254" in u]
 
 
+def test_sitemap_path_with_umlaut_is_encoded(monkeypatch):
+    # urllib verschickt nur ASCII-Pfade; bereits kodierte Zeichen bleiben.
+    opened = _fake_web(
+        monkeypatch,
+        {
+            "https://beispiel.org": b"",
+            "https://beispiel.org/robots.txt": "Sitemap: https://beispiel.org/über%20uns.xml?a=1&b=ü".encode(),
+            "https://beispiel.org/%C3%BCber%20uns.xml?a=1&b=%C3%BC": _SITEMAP,
+        },
+    )
+    urls = web_crawler._sitemap_urls("https://beispiel.org")
+    assert sorted(urls) == ["https://beispiel.org/a", "https://beispiel.org/b"]
+    assert all(u.isascii() for u in opened)
+
+
 def test_unreachable_site_stops_before_sitemap_guesses(monkeypatch):
     opened = _fake_web(monkeypatch, {})
     assert web_crawler._sitemap_urls("https://beispiel.org") == []

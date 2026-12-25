@@ -190,6 +190,12 @@ def _fetch_html(url: str) -> bytes | None:
     und folgt Weiterleitungen am SSRF-Schutz vorbei. trafilatura.extract()
     erkennt die Zeichenkodierung der Bytes selbst."""
     try:
+        # urllib schickt nur ASCII: Umlaute in Pfad und Query kodieren.
+        parts = urllib.parse.urlsplit(url)
+        safe = "/%:@!$&'()*+,;=?~"
+        url = parts._replace(
+            path=urllib.parse.quote(parts.path, safe=safe), query=urllib.parse.quote(parts.query, safe=safe)
+        ).geturl()
         req = urllib.request.Request(url, headers=_REQUEST_HEADERS)
         with _safe_urlopen(req, timeout=30) as resp:
             return _read_limited(resp, _MAX_HTML_BYTES)
