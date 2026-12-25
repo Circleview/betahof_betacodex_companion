@@ -330,6 +330,7 @@ export async function loadTermOverview() {
 function renderTermJumpBar() {
   const bar = document.getElementById('term-jump-bar');
   const available = new Set(overviewTerms.map((e) => termLetter(e.term)));
+  bar.classList.toggle('hidden', !JUMP_ALPHABET.some((letter) => available.has(letter)));
   bar.replaceChildren(
     ...JUMP_ALPHABET.map((letter) => {
       const btn = document.createElement('button');

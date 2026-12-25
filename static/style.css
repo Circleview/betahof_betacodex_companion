@@ -8423,6 +8423,19 @@ body:not(.sources-loaded):has(#source-list) .site-footer {
     min-height: 44px;
   }
 
+  /* Die Links tragen den Zeilenabstand jetzt selbst. */
+  .site-footer {
+    row-gap: 0;
+  }
+
+  /* Das Kreuz bleibt an seiner Stelle, nur die Fläche wächst in die Ecke. */
+  .footer-panel-close {
+    top: 0;
+    right: 0;
+    width: 44px;
+    height: 44px;
+  }
+
   /* Die 44-px-Leiste oben rechts darf den Anfang des Chats nicht verdecken. */
   body:has(#embed-toolbar) {
     padding-top: 3.75rem;
