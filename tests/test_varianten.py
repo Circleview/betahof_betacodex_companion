@@ -285,7 +285,7 @@ def _b_ok(env, text, **kw):
 def test_b_request_kwargs_and_system(env):
     body = _b_ok(env, "Antwort [1].")
     kw = env.claude.calls[0]
-    assert kw["model"] == "claude-sonnet-5-5" and kw["max_tokens"] == 8192
+    assert kw["model"] == "claude-sonnet-5-6" and kw["max_tokens"] == 8192
     assert kw["system"] == "SKILL-B-TEXT\n\nTONALITAET-TEXT\n\n" + routes_varianten.B_QUOTES_RULE + "\n\n" + llm.QUELLEN_REGEL["de"]
     assert "---QUOTES---" in routes_varianten.B_QUOTES_RULE
     # Schreibweise-/Tonalitätsregeln der B-Versionen dürfen die Zitate nicht ändern, sonst findet der Klick den Satz nicht
@@ -417,7 +417,7 @@ def test_b_records_cost_with_web_search_and_channel(env):
     body = _b_ok(env, "x", searches=2)
     entry = usage.list_entries()[-1]
     assert entry["channel"] == "varianten_b" and entry["web_search_enabled"] is True
-    assert entry["model"] == "claude-sonnet-5-5" and entry["web_search_requests"] == 2 and entry["email"] == ADMIN
+    assert entry["model"] == "claude-sonnet-5-6" and entry["web_search_requests"] == 2 and entry["email"] == ADMIN
     expected = (2000 * 2.0 + 1000 * 10.0) / 1_000_000 + 0.02
     assert entry["cost_usd"] == pytest.approx(expected) and body["cost_usd"] == pytest.approx(expected)
 
@@ -425,6 +425,12 @@ def test_b_records_cost_with_web_search_and_channel(env):
 def test_usage_record_failure_never_breaks_the_column(env, monkeypatch):
     monkeypatch.setattr(usage, "record", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("kaputt")))
     assert _b_ok(env, "x")["status"] == "ok"
+
+
+def test_b_empty_thinking_block_does_not_change_answer(env):
+    blocks = [SimpleNamespace(type="thinking", thinking="", signature="s"), SimpleNamespace(type="text", text="Antwort [1].")]
+    body = _b_ok(env, "", blocks=blocks)
+    assert body["status"] == "ok" and body["answer"] == "Antwort [1]."
 
 
 # --- Variante C ---

@@ -416,6 +416,7 @@ def test_stream_creative_response_uses_sonnet_for_empty_document():
 
     assert client.messages.stream.call_args.kwargs["model"] == llm.CREATIVE_FIRST_DRAFT_MODEL
     assert stream.model == llm.CREATIVE_FIRST_DRAFT_MODEL
+    assert stream.model == "claude-sonnet-5"  # Idee f9d2096d: Entwurf bleibt bewusst auf Sonnet 5
 
 
 def test_stream_creative_response_uses_haiku_for_non_empty_document():
