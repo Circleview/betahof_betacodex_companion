@@ -68,13 +68,19 @@ def list_terms():
 
 
 def _term_merge_suggestions_stream(lang: str, term_list: list[str]):
+    failed = False
     for i in range(0, len(term_list), main._TERM_MERGE_BATCH_SIZE):
         batch = term_list[i : i + main._TERM_MERGE_BATCH_SIZE]
-        for group in summarization.find_similar_term_groups(batch, lang):
+        try:
+            groups = summarization.find_similar_term_groups(batch, lang)
+        except summarization.MergeSuggestionsError:  # ist dort schon geloggt
+            failed = True
+            continue
+        for group in groups:
             yield json.dumps(
                 {"type": "group", "lang": lang, "canonical": group["canonical"], "variants": group["variants"]}
             ) + "\n"
-    yield json.dumps({"type": "done"}) + "\n"
+    yield json.dumps({"type": "error" if failed else "done"}) + "\n"
 
 
 # Bewusst zweigeteilt (Vorschlag vs. Anwenden, siehe /api/terms/merge unten)

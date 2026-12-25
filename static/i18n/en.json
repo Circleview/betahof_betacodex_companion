@@ -353,7 +353,7 @@
   "varianten.propA.web": "No",
   "varianten.propA.proofs": "Required, [n] with highlighting",
   "varianten.propA.history": "None in the test area (every question starts fresh)",
-  "varianten.propB.model": "Sonnet 5.5 (medium effort)",
+  "varianten.propB.model": "Sonnet 5.6 (medium effort)",
   "varianten.propB.frame": "Skill “BetaCodex open” with embedded tone skill",
   "varianten.propB.knowledge": "Curated sources (same search as A), then web",
   "varianten.propB.web": "Yes, at most 3 searches",
