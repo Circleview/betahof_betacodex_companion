@@ -695,6 +695,41 @@ def test_import_toolbar_grows_only_its_hit_area(sel):
     assert (after.get("top"), after.get("left"), after.get("transform")) == ("50%", "50%", "translate(-50%, -50%)")
 
 
+# Idee 51d32f0f: Buchstabenleiste und Fußzeile.
+def test_letter_bar_is_44px_high_in_two_rows_on_touch():
+    rules = _media_rules("(pointer: coarse)")
+    bar = _decls(rules, ".alphabet-jump-bar")
+    assert (bar.get("display"), bar.get("grid-template-columns")) == ("grid", "repeat(13, minmax(0, 1fr))")
+    btn = _decls(rules, ".alphabet-jump-btn")
+    assert (btn.get("min-width"), btn.get("min-height")) == ("0", "44px")
+    # Die ::after-Fläche der Basisregel ragt sonst in die Nachbarbuchstaben.
+    assert _decls(rules, ".alphabet-jump-btn::after").get("content") == "none"
+
+
+@pytest.mark.parametrize("sel", [".site-footer a", ".site-footer .footer-trigger"])
+def test_footer_links_are_at_least_44px_on_touch(sel):
+    d = _decls(_media_rules("(pointer: coarse)"), sel)
+    assert (d.get("min-width"), d.get("min-height")) == ("44px", "44px")
+    assert (d.get("display"), d.get("align-items")) == ("inline-flex", "center")
+
+
+@pytest.mark.parametrize("sel", [".alphabet-jump-bar", ".alphabet-jump-btn", ".site-footer a", ".footer-trigger",
+                                 ".site-footer .footer-trigger"])
+def test_letter_bar_and_footer_keep_their_size_on_desktop(sel):
+    touch = _media_rules("(pointer: coarse)")
+    d = _decls([r for r in _rules() if r not in touch], sel)
+    assert "min-height" not in d and d.get("display") not in ("grid", "inline-flex")
+
+
+def test_footer_rows_and_panel_close_button_on_touch():
+    rules = _media_rules("(pointer: coarse)")
+    # Die 44-px-Links tragen den Zeilenabstand schon selbst.
+    assert _decls(rules, ".site-footer").get("row-gap") == "0"
+    # top/right 0: Das Kreuz bleibt optisch an seiner Stelle (Mitte 22 px vom Rand).
+    d = _decls(rules, ".footer-panel-close")
+    assert [d.get(k) for k in ("top", "right", "width", "height")] == ["0", "0", "44px", "44px"]
+
+
 def test_embed_bar_leaves_room_above_the_chat_on_touch():
     d = _decls(_media_rules("(pointer: coarse)"), "body:has(#embed-toolbar)")
     # Gemessene Unterkante der Leiste: 58,4px (0,5rem Abstand + 44px + Polster der Sprachwahl).
