@@ -1,3 +1,4 @@
+import time
 import pytest
 from unittest.mock import MagicMock, patch
 
@@ -353,6 +354,36 @@ def test_parse_answer_and_quotes_preserves_citation_order_for_same_number():
 
     assert answer == "Erste Aussage [1]. Zweite Aussage bezieht sich auch [1] darauf."
     assert quotes == {1: ["Beleg für Erste Aussage.", "Beleg für Zweite Aussage."]}
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "[0]" + " " * 48_000,
+        "[0]" + " " * 48_000 + "x",
+        "Satz." + " " * 48_000 + "[0]" + " " * 48_000,
+        "[1]" * 16_000,
+        "[1] " * 16_000 + "x",
+    ],
+)
+def test_leading_citation_regex_is_linear(raw):
+    """CodeQL #57 (py/polynomial-redos): eine Modell-Antwort mit sehr vielen
+    Leerzeichen oder Verweisen blockierte den Prozess für viele Sekunden."""
+    start = time.perf_counter()
+    assert llm._move_leading_citations_to_sentence_end(raw) == raw
+    assert time.perf_counter() - start < 1
+
+
+@pytest.mark.parametrize(
+    "raw, expected",
+    [
+        ("[1] [Anmerkung] Teams entscheiden.", "[Anmerkung] Teams entscheiden [1]."),
+        ("[1]\n\nTeams entscheiden.", "Teams entscheiden [1]."),
+        ("[1] [2].", "[1] [2]."),
+    ],
+)
+def test_leading_citation_edge_cases(raw, expected):
+    assert llm._move_leading_citations_to_sentence_end(raw) == expected
 
 
 # --- Kreativ-Modus (2026-08-26) ---
